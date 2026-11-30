@@ -2,10 +2,11 @@
 
 Responsibilities:
 - Parse Header, Footer, Index Block, KeySlots Block.
-- For **unsealed** containers: decompress (Zstd) and return raw bytes.
+- For **unsealed** containers: verify the Index SHA-256, decompress (Zstd),
+  return raw bytes.
 - For **sealed** containers: unwrap DEK from KeySlots via Argon2id,
   derive blob keys via HKDF, decrypt ChaCha20-Poly1305 chunks.
-- Range reads for sealed media: O(1) chunk decode without reading the file.
+- Range reads for sealed media: O(1) chunk decode without reading the blob.
 
 The reader is deliberately modular: callers pass a `passphrase_fn` callback
 that resolves the passphrase for a given container_id. This keeps the reader
@@ -14,34 +15,39 @@ free of vault-specific logic (inbox_private_key, collection passphrase, etc.).
 Lives in core: any module that needs to read an NSP2 package uses this.
 """
 
+import hashlib
 import json
 import math
 import struct
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import BinaryIO
 
-import argon2
 import zstandard as zstd
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from app.core.crypto.codec import decode_b64
 from app.core.nsp2 import (
+    CHUNK_SIZE_SEALED,
     DEK_BYTES,
+    FLAG_PADDED,
+    FLAG_SEALED,
     FOOTER_SIZE,
+    FORMAT_VERSION,
     HEADER_SIZE,
     INDEX_MAX_LEN,
+    INDEX_NONCE,
     KEYSLOTS_MAX_LEN,
-    NONCE_SIZE,
-    SALT_BYTES,
     NSP2Error,
     NSP2SealedError,
     NSP2UnsealedError,
+    inspect_nsp2 as inspect_nsp2,
     parse_footer,
     parse_header,
+    unwrap_dek_from_keyslots as unwrap_dek_from_keyslots,
+    validate_keyslots as _validate_slot_list,
 )
 
 # ---------------------------------------------------------------------------
@@ -49,6 +55,7 @@ from app.core.nsp2 import (
 # ---------------------------------------------------------------------------
 
 _ZSTD_DECOMPRESSOR = zstd.ZstdDecompressor()
+_READ_CHUNK = 65536
 
 
 # ---------------------------------------------------------------------------
@@ -59,111 +66,20 @@ _ZSTD_DECOMPRESSOR = zstd.ZstdDecompressor()
 def _validate_keyslots(json_str: str, keyslots_len: int) -> dict:
     """Validate KeySlots limits before any expensive KDF calls.
 
-    Returns the parsed JSON dict.
+    Compatibility wrapper around :func:`app.core.nsp2.validate_keyslots`;
+    returns the parsed JSON dict.
     """
+    try:
+        raw = json_str.encode("utf-8") if isinstance(json_str, str) else json_str
+    except UnicodeEncodeError as exc:
+        raise NSP2SealedError("Invalid KeySlots encoding") from exc
     if keyslots_len > KEYSLOTS_MAX_LEN:
         raise NSP2SealedError(f"KeySlots too large: {keyslots_len}")
+    _validate_slot_list(raw)
     try:
-        data = json.loads(json_str)
-    except json.JSONDecodeError as exc:
+        return json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise NSP2SealedError("Invalid KeySlots JSON") from exc
-
-    slots = data.get("slots", [])
-    if not isinstance(slots, list) or not (1 <= len(slots) <= 8):
-        raise NSP2SealedError("KeySlots: 1..8 slots expected")
-
-    slot = slots[0]  # we only support 1 slot for now
-
-    kdf = slot.get("kdf", {})
-    version = int(kdf.get("version", 0))
-    m_cost = int(kdf.get("m_cost_kib", 0))
-    t_cost = int(kdf.get("t_cost", 0))
-    p_cost = int(kdf.get("p_cost", 0))
-
-    if version != 19:
-        raise NSP2SealedError(f"Unsupported KDF version: {version}")
-    if not (16384 <= m_cost <= 524288):
-        raise NSP2SealedError(f"Unsafe m_cost: {m_cost}")
-    if not (1 <= t_cost <= 16):
-        raise NSP2SealedError(f"Unsafe t_cost: {t_cost}")
-    if not (1 <= p_cost <= 8):
-        raise NSP2SealedError(f"Unsafe p_cost: {p_cost}")
-
-    salt_b64 = slot.get("salt_b64", "")
-    nonce_b64 = slot.get("nonce_b64", "")
-    wrapped_b64 = slot.get("wrapped_dek_b64", "")
-
-    # Strip padding for length checks
-    salt = decode_b64(salt_b64 + "=" * (4 - len(salt_b64) % 4))
-    nonce = decode_b64(nonce_b64 + "=" * (4 - len(nonce_b64) % 4))
-    wrapped = decode_b64(wrapped_b64 + "=" * (4 - len(wrapped_b64) % 4))
-
-    if len(salt) != SALT_BYTES:
-        raise NSP2SealedError(f"Bad salt length: {len(salt)}")
-    if len(nonce) != NONCE_SIZE:
-        raise NSP2SealedError(f"Bad nonce length: {len(nonce)}")
-    if len(wrapped) != DEK_BYTES + 16:  # DEK + tag
-        raise NSP2SealedError(f"Bad wrapped_DEK length: {len(wrapped)}")
-
-    return data
-
-
-# ---------------------------------------------------------------------------
-# Unwrap DEK from KeySlots
-# ---------------------------------------------------------------------------
-
-
-def unwrap_dek_from_keyslots(
-    keyslots_bytes: bytes,
-    header_bytes: bytes,
-    passphrase: str,
-) -> bytes:
-    """Unwrap the package DEK from the KeySlots block.
-
-    Raises NSP2SealedError on any failure.
-    """
-    keyslots_json = keyslots_bytes.decode("utf-8")
-    data = _validate_keyslots(keyslots_json, len(keyslots_bytes))
-
-    slot = data["slots"][0]
-    kdf = slot["kdf"]
-    version = int(kdf["version"])
-    m_cost = int(kdf["m_cost_kib"])
-    t_cost = int(kdf["t_cost"])
-    p_cost = int(kdf["p_cost"])
-
-    salt = decode_b64(slot["salt_b64"] + "=" * (4 - len(slot["salt_b64"]) % 4))
-    nonce = decode_b64(slot["nonce_b64"] + "=" * (4 - len(slot["nonce_b64"]) % 4))
-    wrapped = decode_b64(slot["wrapped_dek_b64"] + "=" * (4 - len(slot["wrapped_dek_b64"]) % 4))
-
-    # Derive KEK
-    kek = argon2.low_level.hash_secret_raw(
-        passphrase.encode("utf-8"),
-        salt,
-        time_cost=t_cost,
-        memory_cost=m_cost,
-        parallelism=p_cost,
-        hash_len=DEK_BYTES,
-        type=argon2.low_level.Type.ID,
-        version=version,
-    )
-
-    # Slot AAD (82 bytes)
-    slot_aad = (
-        header_bytes[:HEADER_SIZE]
-        + b"nsp2:slot:argon2id"
-        + struct.pack("<IIII", version, m_cost, t_cost, p_cost)
-        + salt
-    )
-
-    try:
-        dek = ChaCha20Poly1305(kek).decrypt(nonce, wrapped, slot_aad)
-    except InvalidTag as exc:
-        raise NSP2SealedError("Wrong passphrase for this sealed container") from exc
-
-    if len(dek) != DEK_BYTES:
-        raise NSP2SealedError("Unwrapped DEK has wrong length")
-    return dek
 
 
 # ---------------------------------------------------------------------------
@@ -190,12 +106,49 @@ def _make_chunk_aad(container_id: bytes, blob_id: int, chunk_index: int, is_last
     return container_id + struct.pack("<QQB", blob_id, chunk_index, int(is_last))
 
 
+def _container_size(file_obj: BinaryIO) -> int:
+    current = file_obj.tell()
+    file_obj.seek(0, 2)
+    total = file_obj.tell()
+    file_obj.seek(current)
+    return total
+
+
+def _check_bounds(footer: dict, total_size: int) -> None:
+    """Refuse a footer whose blocks do not fit inside the file."""
+    index_offset = footer["index_offset"]
+    index_len = footer["index_len"]
+    keyslots_offset = footer["keyslots_offset"]
+    keyslots_len = footer["keyslots_len"]
+    content_end = total_size - FOOTER_SIZE
+
+    if index_offset < HEADER_SIZE:
+        raise NSP2Error(f"Index offset {index_offset} points into the header")
+    if index_len > INDEX_MAX_LEN:
+        raise NSP2Error(f"Index too large: {index_len}")
+    if index_offset + index_len > content_end:
+        raise NSP2Error("Index Block extends past the footer")
+
+    if footer["flags"] & FLAG_SEALED:
+        if keyslots_offset < index_offset + index_len:
+            raise NSP2Error("KeySlots overlap the Index Block")
+        if keyslots_len > KEYSLOTS_MAX_LEN:
+            raise NSP2Error(f"KeySlots too large: {keyslots_len}")
+        if keyslots_offset + keyslots_len > content_end:
+            raise NSP2Error("KeySlots extend past the footer")
+    else:
+        if keyslots_offset != 0 or keyslots_len != 0:
+            raise NSP2Error("Unsealed container must not carry KeySlots")
+
+
 def read_index_block(
     file_obj: BinaryIO,
     footer: dict,
     container_id: bytes,
     dek: bytes | None = None,
     header_bytes: bytes | None = None,
+    *,
+    file_size: int | None = None,
 ) -> dict:
     """Read and (if sealed) decrypt the Index Block.
 
@@ -203,49 +156,67 @@ def read_index_block(
     ----------
     header_bytes:
         The full 32-byte Header. Required for sealed containers to
-        compute the ChaCha20-Poly1305 AAD (header[:32] + footer[:72]).
+        compute the ChaCha20-Poly1305 AAD (header[:32] + footer[:72]) and to
+        cross-check ``footer.flags``.
+    file_size:
+        Total file size, when the caller already knows it.
     """
+    total_size = _container_size(file_obj) if file_size is None else file_size
+
+    if header_bytes is not None:
+        fmt_ver, header_flags, header_container_id = parse_header(header_bytes)
+        if header_container_id != container_id:
+            raise NSP2Error("Header container_id mismatch")
+        if fmt_ver != FORMAT_VERSION:
+            raise NSP2Error(f"Unsupported format version: {fmt_ver}")
+        if header_flags != footer["flags"]:
+            raise NSP2Error(
+                f"Header/Footer flags disagreement: {header_flags:#06x} != {footer['flags']:#06x}"
+            )
+
+    if footer["format_version"] != FORMAT_VERSION:
+        raise NSP2Error(f"Unsupported footer format version: {footer['format_version']}")
+    _check_bounds(footer, total_size)
+
     index_offset = footer["index_offset"]
     index_len = footer["index_len"]
-
-    if index_len > INDEX_MAX_LEN:
-        raise NSP2Error(f"Index too large: {index_len}")
-
     file_obj.seek(index_offset)
     raw_index = file_obj.read(index_len)
+    if len(raw_index) != index_len:
+        raise NSP2Error("Truncated Index Block")
 
-    is_sealed = bool(footer["flags"] & 0x0001)
-
+    is_sealed = bool(footer["flags"] & FLAG_SEALED)
     if is_sealed:
         if dek is None:
             raise NSP2UnsealedError("Sealed container requires DEK")
-        index_salt = footer["index_hash_or_salt"]
-        index_key = HKDF(
-            algorithm=hashes.SHA256(),
-            length=DEK_BYTES,
-            salt=container_id,
-            info=b"nsp2:index:" + index_salt,
-        ).derive(dek)
-        # AAD = header[0:32] + footer[0:72] = 104 bytes
+        footer_raw = footer.get("_footer_raw")
+        if not isinstance(footer_raw, bytes) or len(footer_raw) != FOOTER_SIZE:
+            raise NSP2SealedError("Footer bytes required for sealed index decryption")
         if header_bytes is None:
             raise NSP2SealedError("Header bytes required for sealed index decryption")
-        footer_raw = footer.get("_footer_raw", b"")
-        aad = header_bytes[:HEADER_SIZE] + footer_raw[:FOOTER_SIZE]
+        index_key = _hkdf_index_key(dek, container_id, footer["index_hash_or_salt"])
         try:
-            raw_index = ChaCha20Poly1305(index_key).decrypt(b"\x00" * 12, raw_index, aad)
+            raw_index = ChaCha20Poly1305(index_key).decrypt(
+                INDEX_NONCE, raw_index, header_bytes[:HEADER_SIZE] + footer_raw
+            )
         except InvalidTag as exc:
             raise NSP2SealedError("Index block authentication failed") from exc
+    else:
+        if hashlib.sha256(raw_index).digest() != footer["index_hash_or_salt"]:
+            raise NSP2Error("Unsealed Index Block SHA-256 mismatch")
 
-    # Decompress (Zstd)
     try:
         index_bytes = _ZSTD_DECOMPRESSOR.decompress(raw_index)
-    except Exception as exc:
+    except zstd.ZstdError as exc:
         raise NSP2Error(f"Index decompression failed: {exc}") from exc
 
     try:
-        return json.loads(index_bytes.decode("utf-8"))
+        index = json.loads(index_bytes.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise NSP2Error(f"Index parsing failed: {exc}") from exc
+    if not isinstance(index, dict):
+        raise NSP2Error("Index must be a JSON object")
+    return index
 
 
 # ---------------------------------------------------------------------------
@@ -262,53 +233,29 @@ def _hkdf_blob_key(dek: bytes, container_id: bytes, blob_id: int) -> bytes:
     ).derive(dek)
 
 
-@dataclass
-class _ChunkRange:
-    """Byte range within the sealed file covering one plaintext chunk."""
-
-    start: int
-    length: int
-
-
-def _chunk_file_range(
-    blob_meta: dict,
+def _decrypt_sealed_chunk(
+    file_obj: BinaryIO,
+    blob_key: bytes,
     container_id: bytes,
-    start: int,
-    length: int,
-) -> list[tuple[int, int, int]]:
-    """Compute sealed file chunks needed for plaintext range [start, start+length).
-
-    Returns list of (chunk_index, plaintext_start_in_chunk, plaintext_len).
-    """
-    chunk_size = blob_meta.get("chunk_size", 0)
-    if chunk_size == 0:
-        return [(0, start, length)]
-
-    encoded_len = blob_meta["encoded_len"]
-    if encoded_len == 0:
-        return []
-
-    num_chunks = math.ceil(encoded_len / chunk_size)
-
-    # Each sealed chunk: nonce(12) + pt_chunk + tag(16)
-    # But first chunks are always chunk_size plaintext → stored = 12 + chunk_size + 16 = chunk_size + 28
-    # Last chunk: 12 + last_plain + 16
-    # Actually for the stored_len calculation, let's use: each chunk on disk = nonce(12) + (pt + tag)
-    # pt is at most chunk_size bytes.
-
-    result = []
-    wanted_end = start + length
-    first_chunk = start // chunk_size
-    last_chunk = (wanted_end - 1) // chunk_size if wanted_end <= encoded_len else num_chunks - 1
-
-    for ci in range(first_chunk, last_chunk + 1):
-        pt_start_in_blob = ci * chunk_size
-        pt_start_in_chunk = max(0, start - pt_start_in_blob)
-        pt_avail = min(chunk_size, encoded_len - pt_start_in_blob)
-        pt_needed = min(pt_avail - pt_start_in_chunk, wanted_end - max(start, pt_start_in_blob))
-        result.append((ci, pt_start_in_chunk, pt_needed))
-
-    return result
+    blob_id: int,
+    chunk_index: int,
+    plaintext_len: int,
+    is_last: bool,
+) -> bytes:
+    """Read exactly one stored chunk (pt_len + 16) and authenticate it."""
+    ciphertext = file_obj.read(plaintext_len + 16)
+    if len(ciphertext) != plaintext_len + 16:
+        raise NSP2SealedError(
+            f"Truncated sealed chunk {chunk_index}: expected {plaintext_len + 16}, got {len(ciphertext)}"
+        )
+    try:
+        return ChaCha20Poly1305(blob_key).decrypt(
+            _make_chunk_nonce(chunk_index),
+            ciphertext,
+            _make_chunk_aad(container_id, blob_id, chunk_index, is_last),
+        )
+    except InvalidTag as exc:
+        raise NSP2SealedError(f"Chunk {chunk_index} authentication failed") from exc
 
 
 def read_blob(
@@ -321,8 +268,10 @@ def read_blob(
 ) -> bytes:
     """Read (and optionally decrypt/decompress) a blob.
 
-    For sealed containers, only the needed chunks are decrypted.
-    For unsealed, the whole blob is decompressed.
+    For sealed containers only the chunks covering the requested range are
+    read and authenticated. For unsealed no-compression blobs the read seeks
+    directly to the byte range; an unsealed Zstd blob is decompressed whole
+    (a compressed frame is not seekable).
 
     Parameters
     ----------
@@ -336,99 +285,100 @@ def read_blob(
     is_sealed = dek is not None
     stored_offset = blob_meta["offset"]
     stored_len = blob_meta["stored_len"]
-    compression = blob_meta.get("compression", "none")
-    chunk_size = blob_meta.get("chunk_size", 0)
     encoded_len = blob_meta["encoded_len"]
+    raw_len = blob_meta["raw_len"]
+    compression = blob_meta.get("compression", "none")
 
+    start = max(0, int(start))
+    end = raw_len if length is None else min(start + max(0, int(length)), raw_len)
+    if start > raw_len:
+        return b""
+
+    if not is_sealed:
+        if compression == "zstd":
+            file_obj.seek(stored_offset)
+            stored = file_obj.read(stored_len)
+            if len(stored) != stored_len:
+                raise NSP2Error("Truncated blob")
+            try:
+                raw = _ZSTD_DECOMPRESSOR.decompress(stored)
+            except zstd.ZstdError as exc:
+                raise NSP2Error(f"Blob decompression failed: {exc}") from exc
+            if len(raw) != raw_len:
+                raise NSP2Error(f"Blob length mismatch: {len(raw)} != {raw_len}")
+            return raw[start:end]
+
+        if start >= end:
+            return b""
+        file_obj.seek(stored_offset + start)
+        chunk = file_obj.read(end - start)
+        if len(chunk) != end - start:
+            raise NSP2Error("Truncated blob")
+        return chunk
+
+    # ── sealed ────────────────────────────────────────────────────────
+    if not (blob_meta.get("chunk_size") or CHUNK_SIZE_SEALED):
+        raise NSP2Error("Sealed blob has no chunk size")
+    chunk_size = int(blob_meta.get("chunk_size") or CHUNK_SIZE_SEALED)
+    blob_id = int(blob_meta["id"])
+    blob_key = _hkdf_blob_key(dek, container_id, blob_id)
+
+    if encoded_len == 0:
+        # An empty blob is exactly one tag-only chunk (16 bytes on disk).
+        # Authenticate it even though the answer is empty.
+        file_obj.seek(stored_offset)
+        _decrypt_sealed_chunk(file_obj, blob_key, container_id, blob_id, 0, 0, True)
+        return b""
+
+    num_chunks = math.ceil(encoded_len / chunk_size)
+
+    def pt_len(chunk_index: int) -> int:
+        if chunk_index == num_chunks - 1:
+            return encoded_len - chunk_index * chunk_size
+        return chunk_size
+
+    if compression == "none":
+        if start >= end:
+            return b""
+        first_chunk = start // chunk_size
+        last_chunk = (end - 1) // chunk_size
+        file_obj.seek(stored_offset + first_chunk * (chunk_size + 16))
+        buffer = bytearray()
+        for ci in range(first_chunk, last_chunk + 1):
+            buffer += _decrypt_sealed_chunk(
+                file_obj,
+                blob_key,
+                container_id,
+                blob_id,
+                ci,
+                pt_len(ci),
+                ci == num_chunks - 1,
+            )
+        base = first_chunk * chunk_size
+        return bytes(buffer[start - base : end - base])
+
+    # Zstd is not seekable: decrypt the chunks in one sequential pass, then
+    # decompress the frame once and slice the requested raw range. Missing
+    # integrity or decompression failures are hard errors, never swallowed.
     file_obj.seek(stored_offset)
-    stored_data = file_obj.read(stored_len)
-
-    if is_sealed:
-        # Decrypt chunks on demand
-        # For sealed containers, start/length refer to raw (decompressed) coords,
-        # but we must decrypt in encoded (compressed) coords first.
-        encoded_len = blob_meta["encoded_len"]
-        chunk_size = blob_meta.get("chunk_size", 0)
-
-        if encoded_len == 0:
-            # Empty blob — return empty raw
-            return b""
-
-        # Determine which encoded bytes we need based on raw range [start, end)
-        raw_len = blob_meta["raw_len"]
-        end = raw_len if length is None else min(start + length, raw_len)
-        if start >= end:
-            return b""
-
-        # Map raw range to encoded range:
-        # For zstd-compressed blobs, a raw range might span multiple compressed chunks.
-        # For simplicity, decrypt all chunks that could contain the requested range.
-        # The zstd decompressor handles this internally.
-        if compression == "zstd" and length is not None:
-            # Partial read of compressed blob: decrypt everything, then slice
-            num_chunks = math.ceil(encoded_len / chunk_size) if chunk_size else 1
-        else:
-            # Full read or no compression: decrypt only needed chunks
-            num_chunks = math.ceil(encoded_len / chunk_size) if chunk_size else 1
-
-        blob_key = _hkdf_blob_key(dek, container_id, blob_meta["id"])
-        result = bytearray()
-
-        for ci in range(num_chunks):
-            is_last = (ci + 1) * chunk_size >= encoded_len if chunk_size else True
-            if is_last:
-                last_plain = encoded_len - ci * chunk_size if chunk_size else encoded_len
-            else:
-                last_plain = chunk_size
-            chunk_stored = last_plain + 16  # NO nonce on disk
-
-            # Find this chunk in stored_data
-            pos = 0
-            for i in range(ci):
-                if (i + 1) * chunk_size >= encoded_len:
-                    pos += (encoded_len - i * chunk_size) + 16
-                else:
-                    pos += chunk_size + 16
-
-            chunk_blob = stored_data[pos : pos + chunk_stored]
-            nonce = _make_chunk_nonce(ci)
-            ct = chunk_blob
-            try:
-                pt = ChaCha20Poly1305(blob_key).decrypt(
-                    nonce,
-                    ct,
-                    _make_chunk_aad(container_id, blob_meta["id"], ci, is_last),
-                )
-            except InvalidTag as exc:
-                raise NSP2SealedError("Chunk authentication failed") from exc
-            result += pt
-
-        # Decompress if needed (sealed blobs may be zstd-compressed)
-        if compression == "zstd":
-            try:
-                decompressed = _ZSTD_DECOMPRESSOR.decompress(bytes(result))
-            except Exception:
-                # If decompression fails, return raw decrypted data
-                decompressed = bytes(result)
-            # Slice to requested range
-            end = raw_len if length is None else min(start + length, raw_len)
-            return decompressed[start:end]
-
-        # No compression: slice to requested range
-        end = raw_len if length is None else min(start + length, raw_len)
-        return bytes(result[: end - start])
-
-    else:
-        # Unsealed: decompress
-        if compression == "zstd":
-            raw_data = _ZSTD_DECOMPRESSOR.decompress(stored_data)
-        else:
-            raw_data = stored_data
-
-        end = len(raw_data) if length is None else min(start + length, len(raw_data))
-        if start >= end:
-            return b""
-        return raw_data[start:end]
+    plaintext = bytearray()
+    for ci in range(num_chunks):
+        plaintext += _decrypt_sealed_chunk(
+            file_obj,
+            blob_key,
+            container_id,
+            blob_id,
+            ci,
+            pt_len(ci),
+            ci == num_chunks - 1,
+        )
+    try:
+        raw = _ZSTD_DECOMPRESSOR.decompress(bytes(plaintext))
+    except zstd.ZstdError as exc:
+        raise NSP2Error(f"Blob decompression failed: {exc}") from exc
+    if len(raw) != raw_len:
+        raise NSP2Error(f"Blob length mismatch: {len(raw)} != {raw_len}")
+    return raw[start:end]
 
 
 # ---------------------------------------------------------------------------
@@ -447,6 +397,8 @@ class NSP2Container:
     is_padded: bool
     index: dict
     blob_metas: dict[int, dict]  # blob_id → blob_meta dict
+    dek: bytes | None = None
+    footer: dict = field(default_factory=dict)
 
 
 def open_nsp2(
@@ -455,6 +407,9 @@ def open_nsp2(
     passphrase_fn: Callable[[bytes], str] | None = None,
 ) -> NSP2Container:
     """Open and parse an NSP2 container.
+
+    Reads exactly the Header (32 bytes), the Footer (last 72 bytes), the
+    KeySlots (sealed only) and the Index Block — never the whole file.
 
     Parameters
     ----------
@@ -465,63 +420,62 @@ def open_nsp2(
     passphrase_fn:
         Callback ``container_id → passphrase``. Overrides *passphrase*.
 
-    Returns
-    -------
-    NSP2Container with parsed index and metadata.
-
-    To read blob data, use :func:`read_blob` with ``container.blob_metas[bid]``.
+    To read blob data, use :func:`read_blob` with
+    ``container.blob_metas[bid]``; the unwrapped DEK is on ``container.dek``.
     """
-    # Read header
+    file_obj.seek(0)
     header = file_obj.read(HEADER_SIZE)
+    if len(header) != HEADER_SIZE:
+        raise NSP2Error("File too short for an NSP2 header")
     fmt_ver, flags, container_id = parse_header(header)
-
-    if fmt_ver != 2:
+    if fmt_ver != FORMAT_VERSION:
         raise NSP2Error(f"Unsupported format version: {fmt_ver}")
 
-    is_sealed = bool(flags & 0x0001)
-    is_padded = bool(flags & 0x0002)
-
-    # Read footer
-    file_obj.seek(0, 2)  # EOF
+    file_obj.seek(0, 2)
     total_size = file_obj.tell()
+    if total_size < HEADER_SIZE + FOOTER_SIZE:
+        raise NSP2Error("File too short for an NSP2 footer")
+    file_obj.seek(total_size - FOOTER_SIZE)
+    footer_raw = file_obj.read(FOOTER_SIZE)
+    if len(footer_raw) != FOOTER_SIZE:
+        raise NSP2Error("Could not read the NSP2 footer")
+    footer = parse_footer(footer_raw)
 
-    # Read full file for footer parsing (parse_footer needs full content)
-    file_obj.seek(0)
-    full_file = file_obj.read()
-    footer = parse_footer(full_file, total_size)
+    if footer["format_version"] != fmt_ver:
+        raise NSP2Error(f"Header/Footer format disagreement: {fmt_ver} != {footer['format_version']}")
+    if footer["flags"] != flags:
+        raise NSP2Error(f"Header/Footer flags disagreement: {flags:#06x} != {footer['flags']:#06x}")
+    _check_bounds(footer, total_size)
 
-    # Read DEK
+    is_sealed = bool(flags & FLAG_SEALED)
+    is_padded = bool(flags & FLAG_PADDED)
+
     dek: bytes | None = None
     if is_sealed:
-        actual_passphrase = None
-        if passphrase_fn:
-            actual_passphrase = passphrase_fn(container_id)
-        elif passphrase:
-            actual_passphrase = passphrase
-        else:
+        actual_passphrase = passphrase_fn(container_id) if passphrase_fn else passphrase
+        if not actual_passphrase:
             raise NSP2SealedError("Sealed container requires a passphrase")
-
-        # Read KeySlots
-        ks_offset = footer["keyslots_offset"]
-        ks_len = footer["keyslots_len"]
-        if ks_offset == 0 or ks_len == 0:
+        keyslots_offset = footer["keyslots_offset"]
+        keyslots_len = footer["keyslots_len"]
+        if keyslots_offset == 0 or keyslots_len == 0:
             raise NSP2Error("Sealed container has no KeySlots block")
-        file_obj.seek(ks_offset)
-        keyslots_bytes = file_obj.read(ks_len)
+        file_obj.seek(keyslots_offset)
+        keyslots_bytes = file_obj.read(keyslots_len)
+        if len(keyslots_bytes) != keyslots_len:
+            raise NSP2Error("Truncated KeySlots block")
         dek = unwrap_dek_from_keyslots(keyslots_bytes, header, actual_passphrase)
 
-    # Read Index — pass header and footer raw bytes for sealed AAD
-    footer_raw_bytes = full_file[total_size - FOOTER_SIZE : total_size]
-    footer["_footer_raw"] = footer_raw_bytes  # needed for AAD in read_index_block
+    # The footer's raw bytes are the AEAD AAD for a sealed index.
+    footer = {**footer, "_footer_raw": footer_raw}
     index = read_index_block(
         file_obj,
         footer,
         container_id,
         dek,
         header_bytes=header,
+        file_size=total_size,
     )
 
-    # Build blob lookup
     blob_metas = {b["id"]: b for b in index.get("blobs", [])}
 
     return NSP2Container(
@@ -532,16 +486,17 @@ def open_nsp2(
         is_padded=is_padded,
         index=index,
         blob_metas=blob_metas,
+        dek=dek,
+        footer=footer,
     )
 
 
 def resolve_url(container: NSP2Container, url: str) -> tuple[dict, bytes | None]:
-    """Resolve a URL to its blob metadata and optional DEK.
+    """Resolve a URL to its blob metadata and (sealed only) the DEK.
 
-    Returns ``(blob_meta, dek)``.
+    Returns ``(blob_meta, dek)`` where ``dek`` is ``container.dek``.
     """
-    entries = container.index.get("entries", [])
-    entry = next((e for e in entries if e["url"] == url), None)
+    entry = next((e for e in container.index.get("entries", []) if e["url"] == url), None)
     if entry is None:
         raise NSP2Error(f"URL not found in container: {url}")
 
@@ -550,5 +505,15 @@ def resolve_url(container: NSP2Container, url: str) -> tuple[dict, bytes | None]
     if blob_meta is None:
         raise NSP2Error(f"Blob {blob_id} not found for URL {url}")
 
-    dek = (container.container_id and b"") or None  # placeholder
-    return blob_meta, dek if not container.is_sealed else None
+    return blob_meta, container.dek if container.is_sealed else None
+
+
+__all__ = [
+    "NSP2Container",
+    "inspect_nsp2",
+    "open_nsp2",
+    "read_blob",
+    "read_index_block",
+    "resolve_url",
+    "unwrap_dek_from_keyslots",
+]

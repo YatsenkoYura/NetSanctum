@@ -1,7 +1,7 @@
 # NetSanctum Offline Package Manifest Standard
 
 Status: implementation standard
-Manifest schema: `1`
+Manifest schema: `2`
 Applies to: NetSanctum nodes, native clients, and every offline-capable module
 
 ## 1. Purpose
@@ -36,15 +36,25 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, and **MAY** are normative.
 
 ```json
 {
-  "schema_version": 1,
-  "package_id": "playlist_42",
-  "package_title": "Playlist: Example",
-  "module": {
-    "id": "music",
-    "title": "Music",
-    "root_url": "/music/dashboard"
+  "schema_version": 2,
+  "package": {
+    "id": "playlist_42",
+    "title": "Playlist: Example",
+    "revision": 1,
+    "root_url": "/music/dashboard?package_id=playlist_42",
+    "module": {
+      "id": "music",
+      "title": "Music",
+      "root_url": "/music/dashboard"
+    }
   },
   "root_url": "/music/dashboard?package_id=playlist_42",
+  "nsp": {
+    "url": "/api/packages/playlist_42/nsp",
+    "size": 65536,
+    "sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+    "sealed": false
+  },
   "resources": [
     {
       "url": "/music/audio/7",
@@ -66,17 +76,28 @@ The terms **MUST**, **MUST NOT**, **SHOULD**, and **MAY** are normative.
 
 | Field | Requirement | Meaning |
 | --- | --- | --- |
-| `schema_version` | MUST | Contract version. Current value is `1`. |
-| `package_id` | MUST | Stable identity of the logical package on one node. |
-| `package_title` | MUST | Human-readable title; it MAY change without changing identity. |
-| `module.id` | MUST | Explicit module identity. Clients MUST NOT infer it from URLs. |
-| `module.title` | MUST | Human-readable module title. |
-| `module.root_url` | MUST | Online module root. |
+| `schema_version` | MUST | Contract version. Current value is `2`. |
+| `package` | MUST | Package identity and presentation; see section 3.2. |
 | `root_url` | MUST | Entry page for this exact offline package. |
+| `nsp` | MUST (schema 2) | The package's NSP container descriptor; see section 3.3. |
 | `resources` | MUST | Complete resource set for the current snapshot. |
 
-Compatibility aliases such as `package_name`, `title`, `name`, `title_en`, and `title_ru` MAY be
-present. Clients MUST NOT use them as package identity.
+`package` MUST contain:
+
+| Field | Requirement | Meaning |
+| --- | --- | --- |
+| `package.id` | MUST | Stable identity of the logical package on one node. |
+| `package.title` | MUST | Human-readable title; it MAY change without changing identity. |
+| `package.revision` | MUST | Snapshot revision, starting at `1`. |
+| `package.root_url` | MUST | Entry page for this exact offline package. |
+| `package.module.id` | MUST | Explicit module identity. Clients MUST NOT infer it from URLs. |
+| `package.module.title` | MUST | Human-readable module title. |
+| `package.module.root_url` | MUST | Online module root. |
+
+Schema `1` nodes flattened these onto the top level (`package_id`, `package_title`, `module`,
+`root_url`). Clients MAY accept that legacy shape when the nested object is absent, but MUST NOT
+require it from schema `2` nodes. Compatibility aliases such as `package_name`, `title`, `name`,
+`title_en`, and `title_ru` MAY also be present; clients MUST NOT use them as package identity.
 
 ### 3.2 Package identity
 
@@ -86,7 +107,7 @@ The canonical package identity is:
 (normalized node origin, package_id)
 ```
 
-`package_id` MUST:
+`package.id` MUST:
 
 - remain stable when the package title, metadata, or contents change;
 - identify one logical selection, such as one song, one playlist, or the complete Vault;
@@ -106,6 +127,54 @@ vault_all
 ```
 
 Deleting and recreating a different logical entity SHOULD produce a different `package_id`.
+
+### 3.3 NSP container descriptor
+
+Schema `2` adds a top-level `nsp` object. It is the single place a client reads to download the
+package container, and it is always present — including for packages whose container is built on
+demand.
+
+| Field | Requirement | Meaning |
+| --- | --- | --- |
+| `url` | MUST | Same-origin absolute path of the NSP download endpoint. |
+| `size` | MUST (nullable) | Exact container length in bytes, or `null` when the build is not yet known. |
+| `sha256` | MUST (nullable) | Lowercase hex SHA-256 of the container, or `null` when the build is not yet known. |
+| `sealed` | MUST | `true` when the container is sealed with a passphrase; defaults to `false` when absent. |
+| `passphrase_prefix` | MAY | Prefix a client concatenates with derived key material to obtain the container passphrase. |
+
+The container passphrase is whatever the user supplies for that download. A node that can validate
+it (for example, a sealed Vault collection) SHOULD accept `POST <nsp.url>` with
+`{"passphrase": "..."}` and seal the container with that exact string, so the stored file opens
+offline with the same passphrase and needs no server afterwards. A node that answers `423 Locked`
+for the manifest gets the user's passphrase first; clients may obtain an `X-Vault-Unlock` token from
+`POST /api/vault/collections/{id}/unlock` to read the manifest, but the container itself is
+requested with the passphrase in the POST body.
+
+A resume uses `GET <nsp.url>` with `Range` and `If-Range: <ETag>` and carries no passphrase, which
+must never travel in a URL. The node serves only the cached build whose SHA-256 matches that
+validator and answers `409` otherwise, so the client starts a new `POST`. `passphrase_prefix`
+remains available for nodes that derive a container passphrase from key material, but clients MUST
+NOT require it: a plain user passphrase is the default and the only secret a file should need.
+
+Clients MUST NOT reject a manifest because `size` or `sha256` is `null`. When either is `null` the
+client downloads the container on every refresh and verifies it against the response instead:
+
+- `size` — the response `Content-Length` (a full `200`) or the total in `Content-Range` (a `206`);
+- `sha256` — the response `X-NSP-Sha256` header when present, otherwise the container's own footer
+  hash plus a full structural read.
+
+A node SHOULD fill `size` and `sha256` from an existing cached build so the client can reuse it as a
+CAS object. It MUST NOT block the manifest request on building one.
+
+### 3.4 Resumable container downloads
+
+NSP endpoints MUST advertise `Accept-Ranges: bytes`, a strong `ETag` enclosing the container hash,
+`Content-Length`, and `X-NSP-Sha256`. A client resuming an interrupted download sends
+`Range: bytes=<offset>-` and SHOULD send `If-Range: <saved ETag>`.
+
+If the current build's `ETag` differs from `If-Range`, the node MUST ignore the range and answer
+`200 OK` with the complete container. A client that receives `200` to a ranged request MUST
+truncate its partial file to zero and write the new body from the first byte; it MUST NOT append.
 
 ## 4. Resource Contract
 
@@ -230,9 +299,10 @@ The NSP index MUST contain, for every packed entry:
 
 An incomplete NSP MUST NOT be returned as a successful response.
 
-A dynamically generated NSP without manifest-level `sha256` and `size` is downloaded again during
-every package update. This is valid legacy behavior. A node that needs NSP delta reuse SHOULD build
-or cache one deterministic container and expose its exact hash and size in the manifest.
+The container descriptor lives in the top-level `nsp` object (section 3.3), not only in `resources`.
+When a node has a cached build it SHOULD report that build's exact `size` and `sha256` in `nsp` so
+the client can reuse the bytes as a CAS object; otherwise it MUST report `null` and serve the
+container with `ETag`/`X-NSP-Sha256` so the client can validate and resume it.
 
 Binary resources MUST NOT also be embedded in the NSP container.
 
@@ -454,7 +524,7 @@ An offline manifest MUST always reflect the node's local database at manifest ge
 
 ## 16. Adoption Requirements
 
-Current schema v1 allows missing `size` and `sha256` for compatibility. New implementations MUST
+Current schema v2 still allows missing `size` and `sha256` for compatibility. New implementations MUST
 provide both for binary resources.
 
 Existing modules should migrate in this order:
@@ -463,7 +533,7 @@ Existing modules should migrate in this order:
 2. Backfill legacy binary metadata in a background task.
 3. Add hash and size to manifest resource entries.
 4. Add snapshot update tests for additions, changes, and removals.
-5. Add NSP-level identity when deterministic container reuse is needed.
+5. Report the cached container's `size`/`sha256` in the top-level `nsp` block whenever one exists.
 
 Until a module completes these steps, its packages remain correct but repeat updates may download
 unchanged resources again.
@@ -476,7 +546,7 @@ unchanged resources again.
 | Video Archive | Strict `video_<id>` and `video_playlist_<id>` | Persisted for new, uploaded, and optimized video | Full video/playlist snapshots | Legacy video without identity is downloaded until optimization/backfill records it |
 | AllLib | Strict `<media_type>_<id>` | Persisted for anime; EPUB/CBZ use immutable hashed artifacts | Deterministic chapter order and complete media snapshot | Old export artifacts are retained for in-flight manifests and require later retention cleanup |
 | Vault | Strict `vault_all` | No standalone binary resources | One complete deterministic item snapshot; remote previews are excluded | Dynamic NSP is downloaded on each refresh |
-| Vault (sealed) | Strict `vault_sealed_<collection_id>`, one package per sealed collection, passphrase is the collection passphrase | Transfer-v1 envelopes (ChaCha20-Poly1305/HKDF/Argon2id); package DEK derived, passphrase-wrapped copy stored | Generated on demand from an unlocked tab, never stored; no sizes/hashes (fresh nonces) so sealed resources download on every refresh; no posters or previews | See `docs/sealed-offline-packages.md`; desktop client support required |
+| Vault (sealed) | Strict `vault_sealed_<collection_id>`, one package per sealed collection; the container is sealed with the user-supplied collection passphrase (`POST` body), while `sealing` remains for per-resource clients | Transfer-v1 envelopes (ChaCha20-Poly1305/HKDF/Argon2id); package DEK derived, passphrase-wrapped copy stored | Generated on demand from an unlocked tab into a short-lived ciphertext spool cache; `nsp.size`/`nsp.sha256` are `null` (fresh nonces) so the container is downloaded and hash-checked on every refresh; no posters or previews | See `docs/sealed-offline-packages.md`; the stored file opens with the collection passphrase and requires no server afterwards |
 | Storage | Strict `storage_manager` | No standalone binary resources | Read-only storage snapshot with a real package resolver | Dynamic NSP is downloaded on each refresh |
 
 The native client performs full-snapshot replacement, pre-download CAS reuse, transactional reference

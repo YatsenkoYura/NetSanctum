@@ -1,0 +1,140 @@
+{
+  "_comment": "Golden NSP2 fixtures. All randomness is a published constant, so the file hashes below are stable. Rust reads this file too \u2014 field names are the contract.",
+  "format_version": 2,
+  "container_id_hex": "000102030405060708090a0b0c0d0e0f",
+  "passphrase": "test-passphrase-nsp2",
+  "kdf_params": {
+    "version": 19,
+    "m_cost_kib": 16384,
+    "t_cost": 1,
+    "p_cost": 1
+  },
+  "unsealed_file": "unsealed_sample.nsp",
+  "unsealed_sha256": "92338b348596da9f6859a00fc925ac42defe2b1f20332bdf6be41beeaa656cd7",
+  "sealed_file": "sealed_sample.nsp",
+  "sealed_sha256": "3e59ae6ae85ccdfd731ea1f8ae4fd59176d7ab4266b7750d4adb375b3f4f0c21",
+  "flags": {
+    "unsealed": 2,
+    "sealed": 3
+  },
+  "entries": [
+    {
+      "url": "/fixture/index.html",
+      "raw_sha256": "5e514276b71a4d7013810f33daf291749db93b429a90c5e27c1564598134de2a",
+      "raw_len": 26685
+    },
+    {
+      "url": "/static/tailwind.css",
+      "raw_sha256": "2577a33c4bbb1c484f95e797e4ed1b50030fae1f0267fe162dcdd0ea39774c82",
+      "raw_len": 61197
+    },
+    {
+      "url": "/fixture/app.js",
+      "raw_sha256": "692e8f0ad64073c4f64910b61bc16779d8fb94edbdd36ed4f566700115868988",
+      "raw_len": 36
+    },
+    {
+      "url": "/fixture/duplicate.css",
+      "raw_sha256": "2577a33c4bbb1c484f95e797e4ed1b50030fae1f0267fe162dcdd0ea39774c82",
+      "raw_len": 61197
+    },
+    {
+      "url": "/fixture/big.bin",
+      "raw_sha256": "bd5439298a7d0c880ce01ab3381ca59bd3bb8945035407129cfcea130fb7a6c0",
+      "raw_len": 163963
+    },
+    {
+      "url": "/fixture/empty.bin",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_len": 0
+    }
+  ],
+  "range_url": "/fixture/big.bin",
+  "ranges": [
+    {
+      "start": 0,
+      "length": 100,
+      "sha256": "5fb5d4b7ace49f5eac37422b8e1db12bab83cdbc2b7123abb61457e19c050d4c",
+      "hex_preview": "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186"
+    },
+    {
+      "start": 65526,
+      "length": 40,
+      "sha256": "52f0f2739e3a4f86d0b18b22ecf3fdd2e88952bb0d3dbd9899442c4df7d56547",
+      "hex_preview": "99bee3082d52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14"
+    },
+    {
+      "start": 131067,
+      "length": 200,
+      "sha256": "3539d7171357946c7bf0a0d47fbf9948bc24e2a5b6bb89ce1fbfaefdb21853bd",
+      "hex_preview": "52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cd"
+    },
+    {
+      "start": 163953,
+      "length": 10,
+      "sha256": "2c40cdbea7fe6e43860852bcfd74f076f77cc14a8f876a54cc51520b354ada02",
+      "hex_preview": "6085aacff4193e6388ad"
+    }
+  ],
+  "nfc": {
+    "passphrase_nfc": "Caf\u00e9-\u0419\u043e\u0434-\u043a\u043b\u044e\u0447",
+    "passphrase_nfd": "Cafe\u0301-\u0418\u0306\u043e\u0434-\u043a\u043b\u044e\u0447",
+    "canonical_file": "sealed_nfc.nsp",
+    "canonical_sha256": "66325f43341583b68fafa39310ed3f6375541d11b171b779df6ad1cd60c8bfa6",
+    "legacy_nfd_file": "sealed_nfd_legacy.nsp",
+    "legacy_nfd_sha256": "1ca1fb0c47951170a362e946453a9a177bbda75aeeb1ca429adfc2329fc86a21",
+    "entries": [
+      {
+        "url": "/nfc/index.html",
+        "raw_sha256": "b1a7c80301b19daee3673382fd6bd383eb380f38ddd0afbd0b4c6a128cba6aa3",
+        "raw_len": 10
+      },
+      {
+        "url": "/nfc/blob.bin",
+        "raw_sha256": "099054b98e97d425196fd265521d0c744551e2c8605e30d65ea2c6af96981102",
+        "raw_len": 70000
+      }
+    ]
+  },
+  "vault": {
+    "file": "sealed_vault.nsp",
+    "sha256": "115cbca41cef09e6cb3647068df5b51a831a991215d570f2284edb6524936d84",
+    "passphrase": "vault-fixture-passphrase",
+    "root_url": "/vault/dashboard?package_id=vault_sealed_5",
+    "dashboard_sha256": "faa56d389a9b7b4dd16a888f3ae6499e6eb6274d8c8c3ad974bdb8061b4b012c",
+    "stats_url": "/api/vault/stats?package_id=vault_sealed_5",
+    "collections_url": "/api/vault/collections?package_id=vault_sealed_5",
+    "items_url": "/api/vault/package-items?package_id=vault_sealed_5",
+    "items_sha256": "8e77e7d33e890b9e81e5f909bf6d890b32fccc46640d0054a0b5206293a2e603",
+    "static": {
+      "/static/tailwind.css": "ed24b5cedae9df0fb9af6f3ecbd73f165bff0f5ac36ede90d2ca295f1856342d",
+      "/static/htmx.min.js": "08703f2121cc64d4260937c4b8ff245665198a303ff25e202d63759097ceb113",
+      "/static/netsanctum-calendar.js": "2cd9d75371fcd26d7230054f0ff0fdb6e50f78c67518af698da97939cf0e2322"
+    },
+    "media_url": "/api/vault/items/40/image?package_id=vault_sealed_5",
+    "media_len": 153641,
+    "media_sha256": "1e4d96786e7382e3696d864cebb00852d76c2d19d0d64fbf03f4fdbafa97a54d",
+    "ranges": [
+      {
+        "start": 0,
+        "length": 64,
+        "sha256": "2a82e5bf297702fe2d61ed60b7b55c8134186071e4234491961f90860e511389"
+      },
+      {
+        "start": 65529,
+        "length": 30,
+        "sha256": "13d0531e21d89fd902f6d04161638e992260d39c0fd599ac968e6e15d7c4821b"
+      },
+      {
+        "start": 131069,
+        "length": 200,
+        "sha256": "bdbb0eddd2f5bfed16ebe05c95eba24dcd9b48d8b8b26720ad54d4d697f6aad3"
+      },
+      {
+        "start": 153631,
+        "length": 10,
+        "sha256": "44961c9b72e7d652620dc2161a88ee8aa22e4afc78273ef366d152254289519c"
+      }
+    ]
+  }
+}

@@ -1,5 +1,8 @@
 import asyncio
+import hashlib
 import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,8 +23,11 @@ from app.core.packages_router import (
     download_package_nsp,
     generate_nsp,
     get_resources_for_package,
+    load_cached_nsp,
     make_hybrid_manifest,
     make_package_manifest,
+    nsp_cache_key,
+    publish_cached_nsp,
 )
 from app.modules.alllib.capabilities import resolve_package_resources
 from app.modules.alllib.router import _package_media_id, get_media_sync_manifest
@@ -59,6 +65,90 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(2, manifest["schema_version"])
         self.assertEqual("music", manifest["package"]["module"]["id"])
         self.assertEqual("/music/dashboard", manifest["package"]["module"]["root_url"])
+
+    def test_manifest_always_carries_the_nsp_container_block(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"NETSANCTUM_NSP_CACHE_DIR": directory}),
+        ):
+            manifest = make_package_manifest(
+                module_id="music",
+                package_id="song_1",
+                package_title="Song: Example",
+                root_url="/music/dashboard?package_id=song_1",
+                resources=[{"url": "/music/audio/1", "type": "binary"}],
+            )
+
+        self.assertEqual(
+            {
+                "url": "/api/packages/song_1/nsp",
+                "size": None,
+                "sha256": None,
+                "sealed": False,
+            },
+            manifest["nsp"],
+        )
+
+    def test_manifest_reports_a_cached_build_without_building_one(self):
+        resources = [{"url": "/music/audio/1", "type": "binary"}]
+        payload = b"cached container bytes"
+        digest = hashlib.sha256(payload).hexdigest()
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"NETSANCTUM_NSP_CACHE_DIR": directory}),
+        ):
+            temporary = Path(directory) / "build.tmp"
+            temporary.write_bytes(payload)
+            publish_cached_nsp(
+                nsp_cache_key("song_1", resources),
+                temporary,
+                size=len(payload),
+                sha256=digest,
+            )
+            cached = load_cached_nsp(nsp_cache_key("song_1", resources))
+            manifest = make_package_manifest(
+                module_id="music",
+                package_id="song_1",
+                package_title="Song: Example",
+                root_url="/music/dashboard?package_id=song_1",
+                resources=resources,
+            )
+
+        self.assertIsNotNone(cached)
+        self.assertEqual(len(payload), manifest["nsp"]["size"])
+        self.assertEqual(digest, manifest["nsp"]["sha256"])
+
+    def test_large_resources_are_spooled_next_to_the_container_cache(self):
+        # A package holding videos is larger than the process temp dir in the
+        # shipped image, so the spool must share the cache's volume rather than
+        # discover ENOSPC halfway through a build.
+        from app.core.packages_router import _nsp_spool_root
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"NETSANCTUM_NSP_CACHE_DIR": directory}),
+        ):
+            spool = _nsp_spool_root()
+
+            self.assertEqual(Path(directory) / "spool", spool)
+            self.assertTrue(spool.is_dir())
+
+    def test_hybrid_manifest_keeps_the_nsp_block(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"NETSANCTUM_NSP_CACHE_DIR": directory}),
+        ):
+            manifest = make_package_manifest(
+                module_id="music",
+                package_id="song_1",
+                package_title="Song: Example",
+                root_url="/music/dashboard?package_id=song_1",
+                resources=[{"url": "/music/dashboard", "type": "html"}],
+            )
+            hybrid = make_hybrid_manifest("song_1", manifest)
+
+        self.assertEqual("/api/packages/song_1/nsp", hybrid["nsp"]["url"])
+        self.assertFalse(hybrid["nsp"]["sealed"])
 
     def test_hybrid_manifest_keeps_sealed_and_adds_container(self):
         """NSP2 packs binary, so only sealed resources stay standalone."""
@@ -260,9 +350,22 @@ class PackageContractTests(unittest.TestCase):
                 self.headers = {"content-type": "text/plain"}
                 self.content = url.encode()
 
+            async def aiter_bytes(self):
+                yield self.content
+
+        class Stream:
+            def __init__(self, response):
+                self.response = response
+
+            async def __aenter__(self):
+                return self.response
+
+            async def __aexit__(self, *exc_info):
+                return False
+
         class Client:
-            async def get(self, url, headers, cookies):
-                return Response(url)
+            def stream(self, method, url, headers, cookies):
+                return Stream(Response(url))
 
         async def compile_package():
             return b"".join(
@@ -283,7 +386,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(MAGIC_WRITE, payload[:4])
         fmt_ver, _flags, _cid = parse_header(payload[:HEADER_SIZE])
         self.assertEqual(2, fmt_ver)
-        footer = parse_footer(payload, len(payload))
+        footer = parse_footer(payload[-72:])
         self.assertEqual(MAGIC_FOOTER, payload[len(payload) - 4 :])
         self.assertEqual(2, footer["format_version"])
 
@@ -311,9 +414,16 @@ class PackageContractTests(unittest.TestCase):
             def __init__(self):
                 self.headers = {}
 
-        class Client:
-            async def get(self, url, headers, cookies):
+        class Stream:
+            async def __aenter__(self):
                 return Response()
+
+            async def __aexit__(self, *exc_info):
+                return False
+
+        class Client:
+            def stream(self, method, url, headers, cookies):
+                return Stream()
 
         async def compile_package():
             return b"".join(
@@ -354,7 +464,11 @@ class PackageContractTests(unittest.TestCase):
                 response = await download_package_nsp("song_1", request, user=object())
                 return b"".join([chunk async for chunk in response.body_iterator])
 
-        payload = asyncio.run(download())
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"NETSANCTUM_NSP_CACHE_DIR": directory}),
+        ):
+            payload = asyncio.run(download())
         # NSP2: header starts with MAGIC_WRITE
         self.assertEqual(MAGIC_WRITE, payload[:4])
         # Footer ends with MAGIC_FOOTER
@@ -449,6 +563,20 @@ class PackageContractTests(unittest.TestCase):
 
         self.assertEqual([{"url": "/x", "type": "json"}], resources)
         manifest.assert_awaited_once_with("abc", db=None, hybrid=False)
+
+    def test_video_package_resolver_reads_the_v2_nested_identity(self):
+        # The manifest builder nests the id under ``package.id``; reading only
+        # the legacy flat key rejected every real package as a mismatch.
+        manifest = AsyncMock(
+            return_value={
+                "package": {"id": "video_abc"},
+                "resources": [{"url": "/x", "type": "json"}],
+            }
+        )
+        with patch("app.modules.video_archiver.router.get_video_sync_manifest", manifest):
+            resources = asyncio.run(resolve_video_package_resources("video_abc", None))
+
+        self.assertEqual([{"url": "/x", "type": "json"}], resources)
 
 
 if __name__ == "__main__":
