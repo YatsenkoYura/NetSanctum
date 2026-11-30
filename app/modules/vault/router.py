@@ -25,7 +25,6 @@ from app.modules.vault.crypto import (
     inbox_pub_fingerprint,
 )
 from app.modules.vault.images import (
-    LOCAL_IMAGE_PREFIXES,
     decode_data_image,
     externalize_blind_image,
     externalize_image,
@@ -35,6 +34,14 @@ from app.modules.vault.images import (
 )
 from app.modules.vault.models import VaultCollection, VaultItem
 from app.modules.vault.node_types import NodeType, capture_kind
+from app.modules.vault.package_snapshot import (
+    PACKAGE_STATIC_ASSETS,
+    load_scope,
+    parse_package_scope,
+    serialize_package_item,
+    space_package_id,
+    stats_from_items,
+)
 from app.modules.vault.schemas import (
     VaultCaptureCreate,
     VaultCaptureResponse,
@@ -109,7 +116,6 @@ from app.modules.vault.services import (
     list_child_spaces,
     list_collections,
     list_vault_items,
-    list_vault_package_items,
     merge_collections,
     place_new_space,
     queue_finalize_blind_media,
@@ -148,6 +154,24 @@ async def vault_dashboard(
 ):
     """Serve the primary Vault personal scrapbook & tracker dashboard."""
     lang = await _get_lang(request)
+    package_id = request.query_params.get("package_id")
+    if package_id:
+        # A saved copy carries only what its package covers: other spaces'
+        # names and counts must not ride along in the page markup.
+        _scope, items, scoped = await _load_package_scope(db, package_id)
+        return templates.TemplateResponse(
+            request,
+            "vault_dashboard.html",
+            {
+                "user": user,
+                "lang": lang,
+                "collections": [
+                    {**_serialize_collection(collection, locked=False), "parent_id": parent_id}
+                    for collection, parent_id in scoped
+                ],
+                "stats": stats_from_items(items),
+            },
+        )
     collections = await list_collections(db)
     stats = await get_vault_stats(db)
     # Serialized, not raw rows: the sidebar is rendered on the server, and a raw
@@ -218,7 +242,7 @@ async def get_items(
         offset=offset,
     )
     if package_id:
-        return [_serialize_package_item(item) for item in items]
+        return [serialize_package_item(item, VAULT_PACKAGE_ID) for item in items]
 
     # Sealed collections are opened here, in the one place that reads a whole page
     # of items, so no other endpoint has to remember to do it.
@@ -317,12 +341,21 @@ def _apply_media_state(serialized: dict, item) -> dict:
     return serialized
 
 
-def _serialize_package_item(item) -> dict:
-    serialized = VaultItemResponse.model_validate(item).model_dump()
-    image = serialized.get("og_image")
-    if image and not image.lower().startswith(LOCAL_IMAGE_PREFIXES):
-        serialized["og_image"] = None
-    return serialized
+def _package_scope(package_id: str):
+    """The plain package an endpoint serves, or a 400 for anything else."""
+    try:
+        return parse_package_scope(package_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid Vault package ID") from exc
+
+
+async def _load_package_scope(db, package_id: str):
+    scope = _package_scope(package_id)
+    try:
+        items, collections = await load_scope(db, scope)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Vault space not found") from exc
+    return scope, items, collections
 
 
 @router.get("/api/vault/package-items", response_model=list[VaultItemResponse])
@@ -331,12 +364,9 @@ async def get_package_items(
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
 ):
-    """Return one complete and deterministic item snapshot for the Vault package."""
-    if package_id != VAULT_PACKAGE_ID:
-        raise HTTPException(status_code=400, detail="Invalid Vault package ID")
-
-    items = await list_vault_package_items(db)
-    return [_serialize_package_item(item) for item in items]
+    """Return one complete and deterministic item snapshot for a plain Vault package."""
+    scope, items, _collections = await _load_package_scope(db, package_id)
+    return [serialize_package_item(item, scope.package_id) for item in items]
 
 
 @router.post("/api/vault/items", response_model=VaultItemResponse)
@@ -1082,8 +1112,12 @@ async def get_capture_rules(user=Depends(get_current_bearer_user)):
 async def get_stats(
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
+    package_id: str | None = Query(None),
 ):
     """Get summary statistics."""
+    if package_id is not None:
+        _scope, items, _collections = await _load_package_scope(db, package_id)
+        return stats_from_items(items)
     stats = await get_vault_stats(db)
     return stats
 
@@ -1096,8 +1130,15 @@ async def get_collections(
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
     unlock_token: str = UNLOCK_HEADER,
+    package_id: str | None = Query(None),
 ):
     """List all collection folders."""
+    if package_id is not None:
+        _scope, _items, scoped = await _load_package_scope(db, package_id)
+        return [
+            {**_serialize_collection(collection, locked=False), "parent_id": parent_id}
+            for collection, parent_id in scoped
+        ]
     colls = await list_collections(db)
     locked = await locked_collection_ids(db, unlock_token)
     opened = await open_collection_payloads(colls, unlock_token)
@@ -1434,9 +1475,10 @@ async def get_sealed_sync_manifest(
     from app.core.packages_router import make_hybrid_manifest, make_package_manifest
     from app.modules.vault.sealed_package import (
         require_sealed_collection,
-        sealed_items_url,
+        sealed_nsp_manifest_entry,
         sealed_package_resources,
         sealed_package_title,
+        sealed_viewer_url,
     )
     from app.modules.vault.sealing import sealed_package_id, sealed_package_sealing
 
@@ -1457,11 +1499,14 @@ async def get_sealed_sync_manifest(
         module_id="vault",
         package_id=package_id,
         package_title=sealed_package_title(collection),
-        root_url=sealed_items_url(collection.id, package_id),
+        root_url=sealed_viewer_url(collection.id, package_id),
         resources=await sealed_package_resources(db, collection),
     )
     manifest = make_hybrid_manifest(package_id, manifest)
+    # Per-resource clients still unwrap this DEK. The NSP2 path no longer needs
+    # it: the container endpoint seals with the user's own passphrase instead.
     manifest["sealing"] = sealing
+    manifest["nsp"] = sealed_nsp_manifest_entry(collection.id, package_id)
     return manifest
 
 
@@ -1561,6 +1606,150 @@ async def get_sealed_media(
     )
 
 
+def _sealed_dashboard_renderer(request: Request, user, package_id: str):
+    """Renders the dashboard page a sealed container opens on.
+
+    It is the same template and the same package mode as `/vault/dashboard`,
+    rendered here because the route itself refuses a sealed id. The caller
+    passes the snapshot's own collections and stats, so the page markup names
+    only the sealed space — never the other spaces of this vault.
+    """
+    scope = dict(request.scope)
+    scope["path"] = "/vault/dashboard"
+    scope["raw_path"] = b"/vault/dashboard"
+    scope["query_string"] = f"package_id={package_id}".encode("ascii")
+    page_request = Request(scope, request.receive)
+    lang = request.cookies.get("lang", "ru")
+
+    def render(collections: list[dict], stats: dict) -> bytes:
+        response = templates.TemplateResponse(
+            page_request,
+            "vault_dashboard.html",
+            {"user": user, "lang": lang, "collections": collections, "stats": stats},
+        )
+        return bytes(response.body)
+
+    return render
+
+
+@router.post("/api/vault/sealed/{collection_id}/nsp", include_in_schema=False)
+async def post_sealed_nsp(
+    collection_id: int,
+    request: Request,
+    body: VaultUnlockRequest,
+    package_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+    unlock_token: str = UNLOCK_HEADER,
+):
+    """One sealed collection as a complete ``FLAG_SEALED | FLAG_PADDED`` NSP2 file.
+
+    The passphrase in the body is proven against the collection wrapper first,
+    then used as the NSP2 passphrase itself. The plaintext never leaves the
+    request, and the resulting file opens offline with exactly the passphrase
+    the user supplied — no transport phrase and no post-download rekey.
+    """
+    from app.core.packages_router import nsp_file_response
+    from app.modules.vault.sealed_package import (
+        build_sealed_nsp_cached,
+        require_sealed_collection,
+        sealed_nsp_package_info,
+    )
+    from app.modules.vault.sealing import sealed_package_id
+
+    if package_id != sealed_package_id(collection_id):
+        raise HTTPException(status_code=400, detail="Invalid sealed package ID")
+    try:
+        collection = await require_sealed_collection(db, collection_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Sealed Vault not found") from exc
+    client_ip = request.client.host if request.client else ""
+    # Before the KDF, like the unlock route: counting only after deriving would
+    # let a guesser spend the server's memory on every attempt.
+    wait = await unlock_backoff_seconds(collection.id, client_ip)
+    if wait > 0:
+        raise HTTPException(
+            status_code=429,
+            detail="Слишком много попыток — подождите перед следующей",
+            headers={"Retry-After": str(wait)},
+        )
+    try:
+        token = await unlock_collection(collection, body.passphrase, unlock_token or "", session=None)
+    except VaultUnlockError as exc:
+        await record_unlock_failure(collection.id, client_ip)
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    await clear_unlock_failures(collection.id, client_ip)
+    private_key = await data_key_for(collection, token)
+    if private_key is None:
+        raise HTTPException(status_code=423, detail="Разблокируйте Vault, чтобы выгрузить пакет")
+    try:
+        artifact = await build_sealed_nsp_cached(
+            db,
+            collection,
+            private_key,
+            body.passphrase,
+            sealed_nsp_package_info(collection),
+            _sealed_dashboard_renderer(request, user, package_id),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Vault media file is missing") from exc
+    finally:
+        # Building opens every card in memory; never let that reach the database.
+        await db.rollback()
+    return nsp_file_response(
+        artifact["path"].open("rb"),
+        request,
+        filename=f"{package_id}.nsp",
+        cache_control="private, no-store",
+        sha256=artifact["sha256"],
+    )
+
+
+@router.get("/api/vault/sealed/{collection_id}/nsp", include_in_schema=False)
+async def get_sealed_nsp(
+    collection_id: int,
+    request: Request,
+    package_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """Resume the exact sealed build a client already started.
+
+    A resume cannot carry the passphrase in a URL, so it is addressed by the
+    strong validator the client holds: the ETag, which is the SHA-256 of the
+    bytes on its disk. The server serves only a spooled file whose own digest
+    matches; anything else (expired cache, different build) asks for a new
+    ``POST``. The response is still ciphertext, and the caller is authenticated.
+    """
+    from app.core.packages_router import load_cached_nsp_by_sha256, nsp_file_response
+    from app.modules.vault.sealed_package import require_sealed_collection
+    from app.modules.vault.sealing import sealed_package_id
+
+    if package_id != sealed_package_id(collection_id):
+        raise HTTPException(status_code=400, detail="Invalid sealed package ID")
+    try:
+        await require_sealed_collection(db, collection_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Sealed Vault not found") from exc
+    if_range = (request.headers.get("if-range") or "").strip()
+    sha256 = if_range.strip('"')
+    artifact = load_cached_nsp_by_sha256(sha256, prefix=f"sealed-{collection_id}-")
+    if artifact is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Sealed container build expired; POST the passphrase to start over",
+        )
+    return nsp_file_response(
+        artifact["path"].open("rb"),
+        request,
+        filename=f"{package_id}.nsp",
+        cache_control="private, no-store",
+        sha256=artifact["sha256"],
+    )
+
+
 # ── NSP Sync Manifest ─────────────────────────────────────
 
 
@@ -1569,12 +1758,28 @@ async def get_vault_sync_manifest(
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
     hybrid: bool = True,
+    collection_id: int | None = None,
 ):
     """
-    Generate a NetOutpost sync manifest for the full Vault module.
-    Allows offline access to all Vault bookmarks, ratings and notes via NSP container.
+    Generate a NetOutpost sync manifest for the Vault module.
+
+    Without `collection_id` it covers the whole plain vault (`vault_all`). With
+    one it covers that space and the spaces below it (`vault_space_<id>`), so
+    the button saves the space the owner is looking at, not everything.
     """
     pkg_id = VAULT_PACKAGE_ID
+    title = "Vault — Личный архив"
+    if collection_id is not None:
+        collection = await db.get(VaultCollection, collection_id)
+        if collection is None:
+            raise HTTPException(status_code=404, detail="Vault space not found")
+        if collection.is_encrypted:
+            raise HTTPException(
+                status_code=400,
+                detail="A sealed space is saved through /api/vault/sealed/manifest",
+            )
+        pkg_id = space_package_id(collection.id)
+        title = f"Vault — {collection.name}"
     package_query = f"package_id={pkg_id}"
 
     resources = [
@@ -1582,8 +1787,7 @@ async def get_vault_sync_manifest(
         {"url": f"/api/vault/stats?{package_query}", "type": "json"},
         {"url": f"/api/vault/collections?{package_query}", "type": "json"},
         {"url": f"/api/vault/package-items?{package_query}", "type": "json"},
-        {"url": "/static/tailwind.css", "type": "css"},
-        {"url": "/static/htmx.min.js", "type": "js"},
+        *({"url": f"/static/{name}", "type": kind} for name, kind, _mime in PACKAGE_STATIC_ASSETS),
     ]
 
     from app.core.packages_router import make_package_manifest
@@ -1591,7 +1795,7 @@ async def get_vault_sync_manifest(
     manifest = make_package_manifest(
         module_id="vault",
         package_id=pkg_id,
-        package_title="Vault — Личный архив",
+        package_title=title,
         root_url=f"/vault/dashboard?{package_query}",
         resources=resources,
     )

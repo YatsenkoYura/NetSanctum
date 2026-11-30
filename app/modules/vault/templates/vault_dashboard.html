@@ -369,7 +369,18 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
       </div>
 
       <div class="vault-toolbar-actions">
-        {% if not is_readonly %}<button data-net-action="sendToOutpost" data-net-args='["/api/vault/sync-manifest"]'
+        {# The open space decides what this saves. A sealed collection is one
+           package sealed with its own passphrase: the desktop requests
+           `/api/vault/sealed/manifest?collection_id=<id>`, and if that answers
+           423 it obtains `X-Vault-Unlock` from
+           `POST /api/vault/collections/<id>/unlock` with the passphrase the
+           client prompts for. The container itself is a `POST` to
+           `/api/vault/sealed/<id>/nsp?package_id=...` with
+           `{"passphrase": "..."}`, so the downloaded file opens offline without
+           the server. A plain space is `vault_space_<id>` (that space and the
+           ones below it) and no open space is `vault_all`; neither carries a
+           passphrase. #}
+        {% if not is_readonly %}<button data-net-action="saveVaultPackage" data-net-args='[]'
                 class="outpost-only text-[11px] text-teal-400 border border-teal-500/40 px-2 py-1 uppercase font-bold hover:bg-teal-950/40">
           Сохранить на устройство
         </button>{% endif %}
@@ -1544,6 +1555,9 @@ function stopMediaWatch() {
 
 function watchMediaStatus(itemId) {
   stopMediaWatch();
+  // A saved package is a snapshot: nothing downloads behind it, and the item
+  // endpoint this polls is not part of it.
+  if (packageMode) return;
   mediaWatchTimer = setInterval(async () => {
     const container = document.getElementById('view-media-container');
     const openId = document.getElementById('media-id').value;
@@ -2949,7 +2963,7 @@ async function navigateVaultRoute(parsed) {
     await loadWorkspace();
     if (parsed.item) {
       let item = window._vaultCache[parsed.item];
-      if (!item) {
+      if (!item && !packageMode) {
         try {
           item = await requestJson(`/api/vault/items/${pathSegment(parsed.item)}`, {}, 'Карточка не найдена');
           if (item) window._vaultCache[item.id] = item;
@@ -4026,13 +4040,36 @@ function handleSheetPaste(e) {
   }
 }
 
+// Which package the toolbar's save button asks for. A sealed space is its own
+// package, sealed with that collection's passphrase, so the client can prompt
+// for it and unlock the collection on the way; a plain space is its own package
+// too; with no space open it is the whole vault. Resolved at click time because `currentCollectionId` changes as the
+// owner moves through the tree.
+function vaultOutpostManifestUrl() {
+  const collection = currentCollectionId ? vaultCollectionsById[currentCollectionId] : null;
+  if (collection && collection.is_encrypted) {
+    return `/api/vault/sealed/manifest?collection_id=${encodeURIComponent(collection.id)}`;
+  }
+  // A plain space saves itself and the spaces below it, not the whole vault.
+  if (collection) {
+    return `/api/vault/sync-manifest?collection_id=${encodeURIComponent(collection.id)}`;
+  }
+  return '/api/vault/sync-manifest';
+}
+
+function saveVaultPackage() {
+  window.sendToOutpost(vaultOutpostManifestUrl());
+}
+
 // Every action the dashboard delegates to, registered into the shared registry
 // the layout set up. Listed rather than looked up on `window`: a name that is not
 // here is a name that does not run. `sendToOutpost` is the one that arrives from
-// the layout, so it is reached through `window` — where it is actually defined —
-// instead of as a bare global.
+// the layout, whose script runs after this block, so it is resolved at click
+// time — capturing `window.sendToOutpost` here would register `undefined` and
+// the button would silently do nothing.
 Object.assign(window.netSanctumActions, {
-  sendToOutpost: window.sendToOutpost,
+  sendToOutpost: netLazy('sendToOutpost'),
+  saveVaultPackage: netLazy('saveVaultPackage'),
   // The one call site that reached into the DOM itself. `this`, not a first
   // argument: the dispatcher calls actions with the element as the receiver,
   // which is what `this` meant in the attribute this replaced.
@@ -4099,10 +4136,12 @@ Object.assign(window.netSanctumActions, {
 // Every action the dashboard delegates to, registered into the shared registry
 // the layout set up. Listed rather than looked up on `window`: a name that is not
 // here is a name that does not run. `sendToOutpost` is the one that arrives from
-// the layout, so it is reached through `window` — where it is actually defined —
-// instead of as a bare global.
+// the layout, whose script runs after this block, so it is resolved at click
+// time — capturing `window.sendToOutpost` here would register `undefined` and
+// the button would silently do nothing.
 Object.assign(window.netSanctumActions, {
-  sendToOutpost: window.sendToOutpost,
+  sendToOutpost: netLazy('sendToOutpost'),
+  saveVaultPackage: netLazy('saveVaultPackage'),
   // The one call site that reached into the DOM itself. `this`, not a first
   // argument: the dispatcher calls actions with the element as the receiver,
   // which is what `this` meant in the attribute this replaced.

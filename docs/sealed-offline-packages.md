@@ -8,7 +8,9 @@
 десктоп-клиент их принимает по этим же правилам. Конкретика Vault (чья парольная
 фраза, какие ресурсы) — в конце, механику делят все.
 
-Статус: системный проект (spec). Реализации пока нет ни на узле, ни на клиенте.
+Статус: реализовано на узле (`app/core/crypto/transfer.py`,
+`app/modules/vault/sealed_package.py`) и в клиенте (Rust NSP2 + sealed transfer);
+см. §8 «Порядок внедрения».
 
 ## 0. Модель угроз и обещания
 
@@ -57,7 +59,7 @@
   его в `cryptography` нет), HKDF-SHA256, Argon2id.
 - Клиент (Rust): `argon2`, `chacha20poly1305` (IETF-вариант с nonce 12 — НЕ XChaCha
   из соседнего `credentials.rs`), `hkdf`, `sha2`, `unicode-normalization` (NFC),
-  `zeroize`. Реализация: `netsanctum-desktop/src-tauri/src/sealed/`.
+  `zeroize`. Реализация: `netsanctum-desktop/src-tauri/src/nsp2/`.
 
 Отсюда фиксируем для sealed-пакетов:
 
@@ -178,119 +180,184 @@ legacy-фолбэк стандарта (байты всегда качаются
   для sealed-префиксов валидирует строго: неизвестный id, незапечатанная
   коллекция — ValueError, не пустой список.
 
-## 5. Поведение десктоп-клиента
+## 5. Поведение десктоп-клиента (NSP2)
 
-### 5.1 Закачка
+Клиент работает только с контейнером NSP2 (`src-tauri/src/nsp2/`); модуля
+`src/sealed/` и per-resource расшифровки на клиенте больше нет. Байтовые
+правила — в `docs/nsp-v2-spec.md`.
 
-Без изменений относительно обычных пакетов: шифртекст в CAS/standalone-файлы,
-проверка транспорта (same-origin, без кросс-кросс-редиректов). `size`/`sha256`
-отсутствуют — клиент всегда качает sealed-ресурсы заново (legacy-фолбэк
-стандарта) и считает локальный SHA для CAS-адресации. В NSP sealed-ресурсы
-не класть (standalone).
+### 5.1 Закачка sealed NSP2: пароль пользователя
+
+Единый механизм для любого пакета с `nsp.sealed == true` — без Vault-специфичной
+криптографии на клиенте:
+
+1. Манифест загружается как обычно. Если он сам требует unlock (Vault sealed
+   manifest), клиент на `423` получает токен через
+   `POST /api/vault/collections/{id}/unlock` с `{"passphrase": "..."}` и
+   повторяет запрос с `X-Vault-Unlock`. Если пароля ещё нет — нативный промпт
+   и типизированная ошибка `PassphraseRequired`, чтобы UI спросил и повторил.
+2. Контейнер запрашивается `POST nsp.url` с JSON `{"passphrase": "..."}`.
+   Сервер проверяет пароль (для Vault — по обёртке коллекции) и **этим же
+   паролем** шифрует NSP2 KeySlots.
+3. Ответ — готовый стандартный NSP2. Клиент валидирует его `NspReader::open()`
+   и атомарно кладёт в `packages/sealed/<container_id>.nsp` (`0600`). Файл
+   открывается `NspReader::unlock(passphrase)` без сети.
+4. Докачка `.part` — `GET nsp.url` с `Range` + `If-Range: <ETag>`; пароль в
+   URL не попадает. Сервер отдаёт только тот закэшированный билд, чей SHA-256
+   совпадает с `If-Range`; иначе `409`, и клиент начинает заново с `POST`.
+
+Spool-кэш хранит только шифртекст; ключ кэша — дайджест
+`SHA256("ns:vault:nsp2:spool:v1|" + collection_id + "|" + NFC(passphrase).utf8)`,
+сам пароль на диск не пишется. В манифесте `nsp` остаются только стандартные
+поля `url/size/sha256/sealed`.
+
+**Нормализация пароля.** Ключ контейнера выводится из NFC-формы пароля (так же,
+как unlock Vault). Слот сам говорит, по какому правилу записан: поле
+`"pass_norm": "nfc"` — читатель делает ровно один запуск Argon2id, что бы ни
+было набрано; поля нет — контейнер старый, и для не-NFC ввода пробуются NFC, затем
+точные байты. Неизвестное значение — отказ до любого KDF. Подробности и
+golden-векторы: `nsp-v2-spec.md`, «Passphrase normalization».
 
 ### 5.2 Открытие
 
-1. Пользователь выбирает sealed-пакет → нативный (НЕ WebView) промпт парольной
-   фразы. Фраза — в zeroize-буфер, ни в JS, ни в логи, ни на диск.
-2. Деривация KEK: параметры из манифеста, проверка границ ДО аллокации
-   (`m 32768..=262144, t 1..=10, p 1..=4` — те же, что у credential vault).
-3. `unwrap_package_dek` → DEK в `Zeroizing<[u8; 32]>`, живёт до лока.
-4. Неверная фраза = ошибка аутентификации без различия причин.
+1. Пользователь выбирает sealed-контейнер → нативный (НЕ WebView) промпт
+   пароля. Пароль — в zeroize-буфер, ни в JS-состояние, ни в логи, ни на диск.
+2. `NspReader::unlock`: границы KDF проверяются ДО Argon2id
+   (`m 16384..=524288 KiB, t 1..=16, p 1..=8`), затем KEK → DEK (`slot_aad`),
+   затем подключ индекса. Ошибка пароля и ошибка аутентификации не различаются.
+3. Сессия шлюза создаётся с capability-кукой; DEK и подключи живут в
+   zeroize-буферах до лока.
 
 ### 5.3 Шлюз: расшифровка только в RAM
 
-Новый `Segment::Sealed`: по URL из манифеста — точная строка (включая query) идёт
-в HKDF info и AAD; для поиска файла допустима существующая нормализация, для
-ключа — нет.
+`offline_gateway.rs` обслуживает контейнер по loopback:
 
-- Малые ресурсы: целиком в RAM, открыть, отдать с `no-store`. Лимит размера
-  малого ресурса (напр. 32 МБ) — больше только чанками.
-- Медиа/Range: прочитать заголовок (33 байта), проверить UNSEned-размеры,
-  расшифровать ТОЛЬКО покрытые чанки, отдать. Полный файл в RAM никогда.
-- Временные файлы запрещены конструктивно: в sealed-тракте нет ни одного
-  `File::create` для plaintext (ловится canary-тестом, п.7).
-- Ответы: `Cache-Control: no-store` (уже есть), Content-Type из `mime` манифеста.
+- Стартовая страница — `package.root_url` индекса (вложенный макет, как пишет
+  Python-продюсер), иначе top-level `root_url` (плоский макет Rust-writer'а),
+  иначе `/`. Значение обязано начинаться с `/`, не с `//`, без `#`.
+- URL ресурса — точная строка с query, как записана в индексе. Нормализации для
+  ключа нет.
+- Расшифровываются только покрытые чанки (по 64 KiB, nonce из индекса чанка,
+  AAD 33 байта); Range отдаёт `206` с `Content-Range`, за пределами — `416`.
+  Полный файл в RAM не собирается.
+- Временные файлы с plaintext не создаются.
+- Все ответы — `Cache-Control: no-store`; без валидной куки — `403`.
 
 ### 5.4 WebView и кэш
 
-- Sealed-контент только через loopback-шлюз с per-unlock capability (кука сессии
-  шлюза ротируется при локе — старые URL умирают с 403).
-- Видео — через blob:-URL из authorized fetch (паттерн уже есть в вебюи Vault),
-  revoke при перерендере и при локе; `src` элементов чистить при локе.
-- Ephemeral WebView profile для sealed-сессий там, где API платформы позволяет
-  (WKWebView nonPersistent store и аналоги); иначе — `no-store` + revoke как
-  базовый уровень. Дисковый HTTP-кэш WebView для sealed-origin должен быть пуст —
-  проверяется тестом профиля после прогона.
-- Service worker'ы для sealed-origin запрещены; обычный page-cache/bfcache для
-  sealed-вью — отключить/обойти навигацией.
+- Sealed-контент только через loopback-шлюз с per-unlock capability: кука
+  ротируется при локе, старые URL умирают с `403`.
+- Sealed-контейнер открывается на **обычном дашборде Vault** в package-режиме
+  (`/vault/dashboard?package_id=vault_sealed_<id>`), как и несекретный пакет:
+  те же шаблон и JS, поэтому карточки, воркспейс, превью и просмотр картинок
+  и видео работают одинаково. Данные лежат в контейнере по тем же адресам, что
+  строит `packageUrl()`: `/api/vault/stats`, `/api/vault/collections`,
+  `/api/vault/package-items` (все с `?package_id=`) и
+  `/api/vault/items/<id>/image|media|thumbnail?package_id=`. Внутри контейнера
+  карточка открыта (`is_locked: false`, `is_sealed: false`), воркспейс — обычный
+  (`is_encrypted: false`): сервера, у которого можно спросить пароль, нет.
+  Карточка с blind-медиа не заявляет файла (`has_image`/`has_media` ложны).
+- Service worker'ы для sealed-origin не используются.
 
 ### 5.5 Лок
 
-Явный лок + idle-timeout (дефолт 15 минут без обращений к DEK) + смерть процесса:
-zeroize DEK и подключей, ротация capability шлюза, revoke blob-URL, увод DOM
-со страницы, `sealed_packages` в памяти — забыть. Ключи никогда не persistятся —
-это и есть весь механизм «забыть».
+Явный лок, idle-timeout 15 минут без запросов (`SEALED_IDLE_TIMEOUT`), скрытие
+окна (`lock_sealed_best_effort`) и смерть процесса: zeroize DEK и подключей,
+ротация capability, сессия забывается. Ключи никогда не persistятся.
 
 ### 5.6 Гигиена памяти (честно)
 
-- Rust: `zeroize` для фразы, KEK, DEK, подключей, plaintext-буферов чанков.
-- JS: явного zeroize нет — plaintext держим вне JS-строк где возможно (медиа —
-  блобы, JSON — увы, парсится; смягчается локом + revoke + отсутствием персистентности).
-- `mlock` для DEK — опционально, best-effort (в контейнерах часто запрещён).
-  Своп/гибернация ОС — residual, в UI не врём: требуем FDE на устройстве.
+- Rust: `zeroize` для пароля, KEK, DEK, подключей и буферов чанков.
+- JS: явного zeroize нет; JSON снимка парсится. Смягчение — лок и отсутствие
+  персистентности.
+- Своп/гибернация ОС — residual: требуем FDE на устройстве.
 
 ## 6. Совместимость
 
 | Сторона | Пакет sealed | Поведение |
 |---|---|---|
-| Старый клиент | видит `sealing` | отказать («требуется обновление»), НЕ открывать частично |
-| Новый клиент | обычный пакет | как раньше |
-| Старый узел | новый клиент | sealed-пакетов нет, нечего открывать |
+| Клиент ≥ 2.1.1 | Vault NSP2 | открывается: продюсер пишет `root_url` и на верхнем уровне индекса, и в `package` |
+| Клиент до поддержки NSP2 | любой sealed | видит `sealing`/`nsp.sealed` и отказывает, частично не открывает |
+| Любой клиент | NSP2, созданный до NFC-правила | открывается: читатель пробует точные байты вторым |
 | Новый узел | `vault_all` | без изменений, sealed-ряды исключены как раньше |
+
+`sealing` и `resources` в sealed-манифесте остаются как совместимость для
+per-resource клиентов; NSP2-путь их не использует. Убирать их можно только
+вместе с миграцией `sealed_pkg_*` и решением по старым клиентам.
 
 ## 7. Тесты (обе стороны)
 
-- Golden-векторы: `tests/fixtures/sealed_transfer_vectors.json` — KEK, wrap AAD,
-  подключи, малый конверт целиком, заголовок + пробы чанков. Rust читает копию
-  того же файла (`netsanctum-desktop/src-tauri/src/sealed/vectors.json`):
-  имена полей — кросс-контракт, переименование ломает другую сторону, а копия
-  требует ручной синхронизации при смене векторов.
-- Отказы: чужая фраза, битый тег, усечение, переписанная длина, чужой URL/package,
-  абсурдный KDF, неизвестная версия, диапазон за концом.
-- Раунды: пустой/ровный/неровный размеры, stream-writer ↔ stream-reader,
-  короткий стрим валит конверт, NFC-эквивалентность.
-- Canary «нет plaintext на диске»: положить токен в sealed-контент, прогнать
-  закачку+открытие+стриминг, обыскать data_dir — токена быть не должно; заодно
-  assert, что в коде sealed-тракта нет записи plaintext-файлов.
-- Шлюз: Range по sealed, лок отзывает URL, lock-timeout, no-store на всех ответах.
+- Golden-фикстуры NSP2 — побайтово одинаковые копии в
+  `NetSanctum/tests/fixtures/nsp2/` и `netsanctum-desktop/tests/fixtures/nsp2/`:
+  `unsealed_sample.nsp`, `sealed_sample.nsp`, `sealed_nfc.nsp`,
+  `sealed_nfd_legacy.nsp`, `sealed_vault.nsp` и `nsp2_vectors.json`.
+  Генератор: `tests/fixtures/write_nsp2_vectors.py`; ключи `--nfc-only` и
+  `--vault-only` пересобирают часть, не трогая ASCII-golden'ы (в них вшит
+  `static/tailwind.css`). Смена шаблона дашборда в фикстуре не видна (там заглушка); смена формата пакета требует `--vault-only` и копирования в
+  обе стороны (`diff -rq`).
+- Python: `python -m unittest tests.test_nsp2_format
+  app.modules.vault.tests.test_vault_sealed_package ...` — формат, короткие
+  чтения writer'а, нормализация пароля, Vault-фикстура, дашборд и URL данных/файлов.
+- Rust: `cargo test --offline --lib` — читатель/писатель, кросс-проверка байтов
+  Python-фикстур, шлюз (200/206/416/403, лок, оба макета `root_url`),
+  `sealed_vault_container_opens_root_page_items_and_media`.
+- Отказы: чужой пароль, битый тег, усечение, абсурдный KDF, неверная версия.
+- Ручная проверка (не автоматизирована): sealed-коллекция → сохранить →
+  открыть офлайн на десктопе и Android.
 
 ## 8. Порядок внедрения
 
-1. ✅ Векторы + `app/core/crypto/transfer.py` + `tests/test_sealed_transfer.py`.
-2. ✅ Продюсер узла: колонки `sealed_pkg_*` (миграция `vault_0013`), wrap при
-   create/unlock/rekey, эндпоинты `/api/vault/sealed/*`, резолвер `vault_sealed_*`,
-   префикс в манифесте модуля, `sealed` в `packages_router`.
-3. ✅ Клиент (Rust): `sealed/` — unwrap/HKDF/чанки + тесты на нодовых векторах;
-   закачка шифртекста (`downloads.rs` — mime из манифеста, dedup по хешу
-   шифртекста); decrypt-on-serve с Range в `offline_gateway.rs` (стриминг
-   чанков, 200/206/403/416); команды `open_offline_sealed`/`open_offline_module_sealed`,
-   fail-closed на Android. Известный residual: фраза идёт через WebView
-   (`prompt()`), нативный OS-промпт — follow-up.
-4. Доки в обоих репо + строка conformance в §17 стандарта манифестов.
+1. ✅ Криптопримитивы узла, колонки `sealed_pkg_*`, эндпоинты
+   `/api/vault/sealed/*`, резолвер `vault_sealed_*`.
+2. ✅ Клиент: NSP2-читатель/писатель, закачка, шлюз с decrypt-on-serve и Range.
+3. ✅ Vault NSP2: обычный дашборд внутри контейнера, реальные URL файлов, лимиты размера
+   (снимок 32 MiB, legacy-медиа 512 MiB), NFC-пароль, устойчивый sealed-writer,
+   шлюз читает оба макета `root_url`.
+4. ✅ Golden-фикстура Vault и сквозные тесты в обоих репозиториях.
+5. ✅ Метка `pass_norm` в KeySlot; тесты и понятные сообщения для лимитов
+   32 MiB (данные карточек) и 512 MiB (старые нечанкованные файлы); проверка,
+   что всё, что линкует страница дашборда, лежит в пакете
+   (`PACKAGE_STATIC_ASSETS`); desktop показывает причину отказа узла (`422`).
+6. Открыто: нативный OS-промпт пароля; решение по удалению per-resource `sealing`.
 
-### Vault: первый sealed-продюсер (реализовано, п.2)
+### Vault: sealed-продюсер
 
-- Пакет на коллекцию: `package_id = vault_sealed_<collection_id>`, фраза = фраза
-  коллекции.
+- Пакет на коллекцию: `package_id = vault_sealed_<collection_id>`. NSP2
+  шифруется паролем, который пользователь вводит при скачивании: сервер
+  сначала проверяет его по обёртке коллекции, затем использует как ключ
+  контейнера.
+- Состав контейнера: страница дашборда (`/vault/dashboard?package_id=...`,
+  `text/html`), `/static/tailwind.css`, `/static/htmx.min.js`, JSON
+  stats/collections/package-items и файлы карточек (картинка, видео, постер).
+  Страница рендерится тем же шаблоном; в разметку попадает только этот воркспейс.
+  Эндпоинты `/api/vault/sealed/<id>/items` и `/media/<id>` остались для клиентов,
+  которые качают ресурсы по одному.
 - Package DEK детерминирован: `HKDF(inbox_private, salt="ns:sealed-pkg:<id>",
-  info="ns:sealed-pkg:dek:v1")` — не хранится, следует за rekey автоматически.
-- `wrapped_dek` + соль лежат в колонках `sealed_pkg_salt/sealed_pkg_wrapped`,
-  пишутся при создании, при unlock (если пусто) и при rekey. Манифест отдаёт
-  stored копию и никогда не оборачивает on demand: у него есть токен сессии,
-  а не парольная фраза.
-- Эндпоинты (все требуют unlock-токен, 423 если заперт):
-  `GET /api/vault/sealed/manifest?collection_id=` (409, если wrap ещё не создан),
-  `GET /api/vault/sealed/<id>/items?package_id=` (снимок sealed JSON, после сборки
-  rollback — открытые колонки никогда не коммитятся),
-  `GET /api/vault/sealed/media/<item_id>?package_id=` (перешифровка file key →
-  resource key стримингом, постеры не отдаются никогда).
+  info="ns:sealed-pkg:dek:v1")`; `wrapped_dek` и соль лежат в
+  `sealed_pkg_salt/sealed_pkg_wrapped` (создание, unlock, rekey). Манифест
+  отдаёт stored копию, на лету не оборачивает.
+- Эндпоинты (все требуют unlock-токен, `423` если заперт):
+  `GET /api/vault/sealed/manifest?collection_id=` (`409`, если wrap ещё не создан),
+  `GET /api/vault/sealed/<id>/items?package_id=`,
+  `GET /api/vault/sealed/media/<item_id>?package_id=`,
+  `POST /api/vault/sealed/<id>/nsp?package_id=` с `{"passphrase": "..."}`.
+- `POST .../nsp` отдаёт `FLAG_SEALED | FLAG_PADDED` файл: `200` (или `206` при
+  `Range`), `Cache-Control: private, no-store`, `X-Content-Type-Options:
+  nosniff`; готовый контейнер лежит в spool-кэше (TTL 15 минут) только как
+  шифртекст. `GET` с `Range` + `If-Range: <ETag>` — докачка.
+- `package` в ответе содержит `root_url` и на верхнем уровне, и вложенно.
+  Манифест: `nsp: {"url": ..., "size": null, "sha256": null, "sealed": true}`.
+
+### Vault: несекретные пакеты по воркспейсам
+
+- `vault_all` — весь несекретный Vault; `vault_space_<id>` — этот воркспейс и
+  вложенные несекретные. Кнопка «Сохранить на устройство» берёт открытый
+  воркспейс: sealed → `/api/vault/sealed/manifest?collection_id=`, обычный →
+  `/api/vault/sync-manifest?collection_id=`, воркспейс не открыт → весь Vault.
+- Страница, `stats`, `collections` и `package-items` для `vault_space_<id>`
+  ограничены этим поддеревом: имена и счётчики чужих воркспейсов в разметку
+  и данные не попадают. Sealed-воркспейс обрывает ветку: он и всё под ним в
+  несекретный пакет не входят.
+- Файлы карточек (`image`, `media`, `thumbnail`) пакуются, только если читаются
+  прямо сейчас; карточка с отсутствующим или blind-файлом не заявляет его, иначе
+  один 404 ломал бы сборку всего контейнера.

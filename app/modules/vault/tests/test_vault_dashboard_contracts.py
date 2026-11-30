@@ -675,6 +675,29 @@ class InlineHandlerTests(unittest.TestCase):
         self.assertEqual([], missing, f"обработчики не определены: {missing}")
 
 
+class PackageExportContractTests(unittest.TestCase):
+    """The toolbar's save button is the only route to an offline Vault package."""
+
+    def test_send_to_outpost_is_resolved_at_click_time(self):
+        """The layout defines it after this template's script block.
+
+        Capturing `window.sendToOutpost` while registering the action recorded
+        `undefined`, so the button did nothing at all: no request, no error.
+        """
+        self.assertIn("sendToOutpost: netLazy('sendToOutpost')", TEMPLATE)
+        self.assertNotIn("sendToOutpost: window.sendToOutpost", TEMPLATE)
+
+    def test_the_save_button_uses_the_space_aware_action(self):
+        self.assertIn('data-net-action="saveVaultPackage"', TEMPLATE)
+        self.assertIn("saveVaultPackage: netLazy('saveVaultPackage')", TEMPLATE)
+
+    def test_a_sealed_space_asks_for_its_own_sealed_package(self):
+        body = TEMPLATE.split("function vaultOutpostManifestUrl() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("collection.is_encrypted", body)
+        self.assertIn("/api/vault/sealed/manifest?collection_id=", body)
+        self.assertIn("'/api/vault/sync-manifest'", body)
+
+
 class StaleSpaceRecoveryTests(unittest.TestCase):
     """A space that no longer exists must not leave the grid empty.
 
