@@ -114,6 +114,95 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 /* Plus Dropdown Menu */
 .plus-dropdown { display:none; position:absolute; top:36px; left:0; width:170px; background:#09090b; border:1px solid #27272a; box-shadow:0 10px 25px rgba(0,0,0,0.9); z-index:100; }
 .plus-dropdown.show { display:block; }
+.plus-sep { height:1px; margin:4px 0; background:#18181b; }
+
+/* Uploads: a tray that shows every file on its way in, bottom right. */
+.vu-tray { position:fixed; right:1rem; bottom:1rem; z-index:12000; width:min(340px, calc(100vw - 2rem)); background:#09090b; border:1px solid #27272a; box-shadow:0 18px 40px rgba(0,0,0,.75); font-family:ui-monospace, monospace; }
+.vu-tray[hidden] { display:none; }
+.vu-tray header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid #18181b; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#2dd4bf; }
+.vu-tray header button { color:#71717a; font-size:14px; line-height:1; }
+.vu-tray header button:hover { color:#fff; }
+.vu-list { max-height:260px; overflow-y:auto; }
+.vu-row { padding:8px 12px; border-bottom:1px solid #111113; }
+.vu-row:last-child { border-bottom:0; }
+.vu-name { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:#d4d4d8; }
+.vu-name span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vu-name span:last-child { flex:none; color:#71717a; }
+.vu-bar { height:3px; margin-top:6px; background:#18181b; overflow:hidden; }
+.vu-bar i { display:block; height:100%; width:0; background:#2dd4bf; transition:width .15s; }
+.vu-row[data-state="done"] .vu-bar i { background:#22c55e; }
+.vu-row[data-state="error"] .vu-bar i { background:#ef4444; width:100% !important; }
+.vu-row[data-state="error"] .vu-name span:last-child { color:#f87171; }
+.vu-error { margin-top:4px; font-size:10px; line-height:1.4; color:#f87171; font-family:system-ui, sans-serif; }
+
+.vault-type-filter.active { border-color:#2dd4bf; color:#2dd4bf; }
+
+/* Drop hint over the workspace while files are dragged in. */
+#main-workspace-root.drag-over-active { outline:2px dashed rgba(45,212,191,.55); outline-offset:-8px; }
+
+/* Audio: tile face and player. */
+.vu-audio-face { width:100%; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.10), transparent 60%), #050506; }
+.vu-wave { display:flex; align-items:center; gap:3px; height:34px; }
+.vu-wave i { display:block; width:3px; border-radius:2px; background:#2dd4bf; opacity:.75; }
+.vu-audio-meta { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#71717a; }
+.vu-player { width:100%; padding:40px 24px 28px; display:flex; flex-direction:column; align-items:center; gap:18px; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.12), transparent 65%), #050506; }
+.vu-player audio { width:100%; max-width:560px; }
+.vu-player .vu-wave { height:56px; gap:4px; }
+.vu-player .vu-wave i { width:4px; }
+
+/* The NetSanctum player, as the archive draws it: black stage, a thin teal
+   progress line, mono controls on a dark bar. One component for video and sound. */
+.vp { position:relative; width:100%; background:#000; color:#d4d4d8; font-family:ui-monospace, monospace; user-select:none; }
+.vp-video { display:flex; align-items:center; justify-content:center; min-height:240px; }
+.vp-video video { display:block; width:100%; max-height:70vh; object-fit:contain; background:#000; }
+.vp-audio { padding:34px 0 0; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.12), transparent 65%), #050506; }
+.vp-audio .vu-wave { justify-content:center; height:60px; gap:4px; margin-bottom:22px; }
+.vp-audio .vu-wave i { width:4px; transition:background .2s, opacity .2s; }
+.vp-audio .vu-wave i.on { background:#5eead4; opacity:1; }
+.vp-audio .vu-wave i.off { background:#3f3f46; opacity:.9; }
+.vp-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:58px; height:58px; display:flex; align-items:center; justify-content:center; border-radius:50%; border:1px solid #27272a; background:rgba(0,0,0,.6); color:#2dd4bf; opacity:0; transition:opacity .2s; z-index:5; }
+.vp-center:hover { border-color:#2dd4bf; background:rgba(0,0,0,.8); }
+.vp.paused .vp-center { opacity:1; }
+.vp-bar { padding:10px 12px 8px; background:rgba(9,9,11,.96); border-top:1px solid #27272a; transition:opacity .2s; }
+.vp-video .vp-bar { position:absolute; left:0; right:0; bottom:0; z-index:6; }
+.vp-video.idle:not(.paused) .vp-bar { opacity:0; }
+.vp-video.idle:not(.paused) { cursor:none; }
+.vp-seek { position:relative; height:12px; display:flex; align-items:center; cursor:pointer; }
+.vp-track { position:absolute; left:0; right:0; height:3px; background:#27272a; overflow:hidden; transition:height .12s; }
+.vp-seek:hover .vp-track { height:5px; }
+.vp-buffered { position:absolute; left:0; top:0; bottom:0; width:0; background:#3f3f46; }
+.vp-played { position:absolute; left:0; top:0; bottom:0; width:0; background:#2dd4bf; }
+.vp-seek input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; margin:0; }
+.vp-row { display:flex; align-items:center; gap:4px; margin-top:6px; font-size:10px; }
+.vp-row button { min-width:28px; height:28px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; color:#d4d4d8; border:1px solid transparent; font-size:10px; font-weight:700; letter-spacing:.04em; }
+.vp-row button:hover { color:#2dd4bf; border-color:#27272a; }
+.vp-row button svg { width:16px; height:16px; }
+.vp-time { margin:0 8px; color:#71717a; white-space:nowrap; }
+.vp-spacer { flex:1; }
+.vp-vol { width:64px; accent-color:#2dd4bf; }
+.vp-rate { min-width:44px !important; color:#2dd4bf !important; }
+@media (max-width: 640px) { .vp-vol, .vp-hide-sm { display:none !important; } }
+
+/* Voice recorder. */
+.vu-rec-backdrop { position:fixed; inset:0; z-index:12500; display:grid; place-items:center; padding:1rem; background:rgba(0,0,0,.78); backdrop-filter:blur(6px); }
+.vu-rec-backdrop[hidden] { display:none; }
+.vu-rec { width:min(380px, 100%); background:#09090b; border:1px solid #27272a; border-top:2px solid #2dd4bf; padding:22px 22px 18px; text-align:center; }
+.vu-rec h3 { margin:0 0 4px; color:#fff; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.vu-rec p { margin:0 0 18px; color:#71717a; font-size:11px; font-family:system-ui, sans-serif; }
+.vu-rec-time { font-family:ui-monospace, monospace; font-size:34px; color:#e4e4e7; letter-spacing:.06em; }
+.vu-rec-dot { display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:#ef4444; vertical-align:middle; animation:vu-pulse 1.1s infinite; }
+.vu-rec-dot[hidden] { display:none; }
+@keyframes vu-pulse { 50% { opacity:.25; } }
+.vu-level { height:4px; margin:16px 0 18px; background:#18181b; overflow:hidden; }
+.vu-level i { display:block; height:100%; width:0; background:#2dd4bf; transition:width .08s; }
+.vu-rec audio { width:100%; margin-bottom:14px; }
+.vu-rec-actions { display:flex; justify-content:center; gap:10px; }
+.vu-btn { padding:9px 16px; border:1px solid #3f3f46; color:#a1a1aa; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.vu-btn:hover:not(:disabled) { color:#fff; border-color:#52525b; }
+.vu-btn.primary { border-color:#2dd4bf; background:#2dd4bf; color:#042f2e; }
+.vu-btn.primary:hover:not(:disabled) { background:#5eead4; color:#042f2e; }
+.vu-btn.danger { border-color:#7f1d1d; color:#fca5a5; }
+.vu-btn:disabled { opacity:.35; cursor:not-allowed; }
 .plus-option { display:flex; align-items:center; gap:8px; width:100%; padding:8px 12px; font-size:11px; text-align:left; color:#a1a1aa; font-weight:700; transition:all .1s; text-transform:uppercase; }
 .plus-option:hover { background:#18181b; color:#2dd4bf; }
 
@@ -360,6 +449,9 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
             <button data-net-action="openLinkModal" data-net-args='[]' class="plus-option"><span class="text-blue-400">◆</span> + Ссылка</button>
             <button data-net-action="instantCreate" data-net-args='["table"]' class="plus-option"><span class="text-amber-400">▤</span> + Таблица</button>
             <button data-net-action="instantCreate" data-net-args='["whiteboard"]' class="plus-option"><span class="text-pink-400">▲</span> + Доска</button>
+            <div class="plus-sep" role="separator"></div>
+            <button data-net-action="openUploadPicker" data-net-args='[]' class="plus-option" title="Картинки, видео, голосовые и аудио. Можно и просто перетащить файлы в окно."><span class="text-teal-400">⇪</span> + Файлы…</button>
+            <button id="vault-voice-option" data-net-action="openVoiceRecorder" data-net-args='[]' class="plus-option hidden"><span class="text-red-400">●</span> + Голосовая</button>
             {# A space inside the open space. Only offered inside one: at the top
                level this would be the same thing as the sidebar's "+ Воркспейс". #}
             {% if not is_readonly %}<button id="vault-create-folder-option" class="plus-option hidden"
@@ -384,6 +476,17 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
                 class="outpost-only text-[11px] text-teal-400 border border-teal-500/40 px-2 py-1 uppercase font-bold hover:bg-teal-950/40">
           Сохранить на устройство
         </button>{% endif %}
+        <select id="vault-type-filter" data-net-action="setTypeFilter" data-net-args='["$el.value"]' aria-label="Тип карточек"
+                class="vault-type-filter bg-black border border-zinc-800 focus:border-teal-400 px-1.5 py-1 text-[11px] text-zinc-300 focus:outline-none">
+          <option value="">Все типы</option>
+          <option value="note">Заметки</option>
+          <option value="bookmark">Ссылки</option>
+          <option value="image">Картинки</option>
+          <option value="video">Видео</option>
+          <option value="audio">Аудио</option>
+          <option value="table">Таблицы</option>
+          <option value="whiteboard">Доски</option>
+        </select>
         <input type="text" id="vault-search" data-net-action="debounceSearch" data-net-args='[]' placeholder="Поиск..."
                class="vault-search bg-black border border-zinc-800 focus:border-teal-400 px-2.5 py-1 text-xs text-white focus:outline-none">
 
@@ -479,7 +582,12 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
       <div id="view-editor-container" class="hidden max-w-3xl mx-auto space-y-4 py-2">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeEditorView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
-          <span class="text-[10px] text-teal-400 uppercase font-bold" id="auto-save-status">Сохранено</span>
+          <div class="flex items-center gap-3">
+            {% if not is_readonly %}<button type="button" data-net-action="pickEditorImage" data-net-args='[]'
+                    class="text-[10px] text-zinc-500 hover:text-teal-400 uppercase font-bold"
+                    title="Картинку можно и вставить (Ctrl+V) или перетащить в открытую заметку">＋ Картинка</button>{% endif %}
+            <span class="text-[10px] text-teal-400 uppercase font-bold" id="auto-save-status">Сохранено</span>
+          </div>
         </div>
         <input type="hidden" id="editor-id">
 
@@ -603,7 +711,7 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
         <div class="vault-gate-box" style="max-width:24rem;margin:0 auto;text-align:center">
           <div class="w-10 h-10 border border-zinc-800 mx-auto flex items-center justify-center"><span class="text-zinc-700 text-xl font-mono">∅</span></div>
           <div class="text-xs font-bold text-zinc-600 uppercase tracking-widest">Пространство пусто</div>
-          <div class="text-[11px] text-zinc-700">{% if is_shared %}В этой публикации нет доступных карточек{% elif is_readonly %}В офлайн-пакете нет доступных карточек{% else %}Перетащите файлы/CSV сюда или нажмите Ctrl+V для вставки из буфера{% endif %}</div>
+          <div class="text-[11px] text-zinc-700">{% if is_shared %}В этой публикации нет доступных карточек{% elif is_readonly %}В офлайн-пакете нет доступных карточек{% else %}Перетащите сюда картинки, видео, голосовые или CSV, вставьте из буфера (Ctrl+V) или нажмите «+ Создать → Файлы…»{% endif %}</div>
         </div>
       </div>
 
@@ -623,6 +731,35 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 </div>
 
 <div id="vault-toast" class="vault-toast hidden" role="status" aria-live="polite"></div>
+
+{% if not is_readonly %}
+<input type="file" id="vault-editor-image-input" hidden accept="image/png,image/jpeg,image/gif,image/webp">
+<input type="file" id="vault-upload-input" multiple hidden
+       accept="image/png,image/jpeg,image/gif,image/webp,video/*,audio/*,.ogg,.opus,.m4a,.mkv,.flac">
+
+<section id="vault-upload-tray" class="vu-tray" hidden aria-live="polite" aria-label="Загрузки">
+  <header>
+    <span id="vault-upload-summary">Загрузка</span>
+    <button type="button" data-net-action="closeUploadTray" data-net-args='[]' aria-label="Скрыть">×</button>
+  </header>
+  <div class="vu-list" id="vault-upload-list"></div>
+</section>
+
+<div id="vault-voice-backdrop" class="vu-rec-backdrop" hidden>
+  <div class="vu-rec" role="dialog" aria-modal="true" aria-labelledby="vault-voice-title">
+    <h3 id="vault-voice-title">Голосовая заметка</h3>
+    <p id="vault-voice-hint">Запись сохранится карточкой в открытом пространстве.</p>
+    <div class="vu-rec-time"><span class="vu-rec-dot" id="vault-voice-dot" hidden></span><span id="vault-voice-time">0:00</span></div>
+    <div class="vu-level"><i id="vault-voice-level"></i></div>
+    <audio id="vault-voice-preview" controls hidden></audio>
+    <div class="vu-rec-actions">
+      <button type="button" class="vu-btn" data-net-action="cancelVoiceRecorder" data-net-args='[]'>Отмена</button>
+      <button type="button" class="vu-btn danger" id="vault-voice-toggle" data-net-action="toggleVoiceRecording" data-net-args='[]'>Записать</button>
+      <button type="button" class="vu-btn primary" id="vault-voice-save" data-net-action="saveVoiceRecording" data-net-args='[]' disabled>Сохранить</button>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <!-- Selection toolbar -->
 <div id="vault-selection-bar">
@@ -1042,6 +1179,14 @@ if (!window.__vaultPasteBound) {
   window.__vaultPasteBound = true;
   document.addEventListener('paste', async (e) => {
     if (readOnlyMode) return;
+    // A picture pasted into an open note belongs to that note — also when the
+    // caret is in its text, where a picture could not go anyway.
+    const pastedImage = openNoteId() ? imageFromClipboard(e) : null;
+    if (pastedImage) {
+      e.preventDefault();
+      await attachImageToOpenNote(pastedImage);
+      return;
+    }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
     const clipboardData = e.clipboardData || window.clipboardData;
@@ -1159,6 +1304,442 @@ async function createNoteWithImage(base64Img) {
   if (created) { loadWorkspace(); loadVaultSummary(); }
 }
 
+
+
+// ── A PICTURE FOR THE OPEN NOTE ───────────────────────────────────────────
+/* Pasted, dropped or picked while a note is open, a picture belongs to that
+   note: it becomes the note's image instead of a separate card next to it. A
+   note shows one picture, so a second one replaces the first (after asking). */
+function openNoteId() {
+  if (activeView !== 'editor' || readOnlyMode) return null;
+  const id = Number(document.getElementById('editor-id')?.value);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+function pickEditorImage() {
+  const input = document.getElementById('vault-editor-image-input');
+  if (!input || !openNoteId()) return;
+  input.value = '';
+  input.click();
+}
+
+async function attachImageToOpenNote(file) {
+  const id = openNoteId();
+  if (!id || !file) return false;
+  const card = window._vaultCache[id];
+  if (card && (card.has_image || safeImageUrl(card.og_image))
+      && !(await vaultConfirm('Заменить картинку этой заметки?', { confirmLabel: 'Заменить' }))) return true;
+  const status = document.getElementById('auto-save-status');
+  if (status) status.innerText = 'Загрузка картинки…';
+  const form = new FormData();
+  form.append('file', file, file.name || 'image');
+  try {
+    const response = await fetch(`/api/vault/items/${pathSegment(id)}/image`, {
+      method: 'PUT',
+      headers: vaultUnlockHeader({}),
+      body: form,
+    });
+    if (!response.ok) {
+      let detail = 'Не удалось добавить картинку';
+      try { const body = await response.json(); if (typeof body.detail === 'string') detail = body.detail; } catch (e) { /* not JSON */ }
+      if (response.status === 423) openUnlockModal(currentCollectionId, null, null);
+      throw new Error(detail);
+    }
+    const fresh = Object.assign({}, window._vaultCache[id] || {}, { has_image: true, og_image: null });
+    updateCachedItem(fresh);
+    if (openNoteId() === id) openEditorView(fresh);
+    if (status) status.innerText = 'Сохранено';
+    return true;
+  } catch (error) {
+    if (status) status.innerText = 'Ошибка';
+    showToast(error.message || 'Не удалось добавить картинку', true);
+    return true;
+  }
+}
+
+function imageFromClipboard(event) {
+  const items = (event.clipboardData || window.clipboardData)?.items || [];
+  for (const item of items) {
+    if (item.kind === 'file' && /^image\/(png|jpe?g|gif|webp)$/i.test(item.type)) return item.getAsFile();
+  }
+  return null;
+}
+
+// ── FILTER BY CARD TYPE ───────────────────────────────────────────────────
+var vaultTypeFilter = '';
+function setTypeFilter(value) {
+  const next = String(value || '');
+  if (next === vaultTypeFilter) return;
+  vaultTypeFilter = next;
+  document.getElementById('vault-type-filter')?.classList.toggle('active', !!next);
+  if (activeView !== 'tiles') return;
+  loadWorkspace();
+}
+
+// ── UPLOADS: pictures, video, voice and audio from a file ──────────────────
+/* The fourth way into the vault, after paste, links and the extension. A file
+   becomes a card of its own type on the server (`/api/vault/upload`), which
+   reads the type from the file's bytes and stores it the way the open space
+   requires: plain, sealed with this tab's key, or blind while locked. */
+const UPLOAD_MEDIA_RE = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/i;
+const UPLOAD_MEDIA_EXT_RE = /\.(png|jpe?g|gif|webp|mp4|m4v|mov|webm|mkv|mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i;
+let vaultUploadQueue = Promise.resolve();
+let vaultUploadRows = 0;
+let vaultUploadActive = 0;
+
+function isUploadableMedia(file) {
+  return !!file && (UPLOAD_MEDIA_RE.test(file.type || '') || UPLOAD_MEDIA_EXT_RE.test(file.name || ''));
+}
+
+function openUploadPicker() {
+  document.getElementById('plus-dropdown')?.classList.remove('show');
+  const input = document.getElementById('vault-upload-input');
+  if (!input) return;
+  input.value = '';
+  input.click();
+}
+
+function closeUploadTray() {
+  const tray = document.getElementById('vault-upload-tray');
+  if (tray) tray.hidden = true;
+  if (!vaultUploadActive) {
+    const list = document.getElementById('vault-upload-list');
+    if (list) list.replaceChildren();
+    vaultUploadRows = 0;
+  }
+}
+
+function formatBytes(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024) return `${size} Б`;
+  if (size < 1024 ** 2) return `${(size / 1024).toFixed(0)} КБ`;
+  if (size < 1024 ** 3) return `${(size / 1024 ** 2).toFixed(1)} МБ`;
+  return `${(size / 1024 ** 3).toFixed(2)} ГБ`;
+}
+
+function uploadRow(file) {
+  const tray = document.getElementById('vault-upload-tray');
+  const list = document.getElementById('vault-upload-list');
+  if (!tray || !list) return null;
+  tray.hidden = false;
+  const row = document.createElement('div');
+  row.className = 'vu-row';
+  row.dataset.state = 'queued';
+  const name = document.createElement('div');
+  name.className = 'vu-name';
+  const label = document.createElement('span');
+  label.textContent = file.name || 'файл';
+  const status = document.createElement('span');
+  status.textContent = formatBytes(file.size);
+  name.append(label, status);
+  const bar = document.createElement('div');
+  bar.className = 'vu-bar';
+  const fill = document.createElement('i');
+  bar.append(fill);
+  row.append(name, bar);
+  list.prepend(row);
+  vaultUploadRows += 1;
+  return {
+    progress(fraction) {
+      row.dataset.state = 'uploading';
+      const percent = Math.max(0, Math.min(100, Math.round(fraction * 100)));
+      fill.style.width = `${percent}%`;
+      status.textContent = percent >= 100 ? 'обработка…' : `${percent}%`;
+    },
+    done() {
+      row.dataset.state = 'done';
+      fill.style.width = '100%';
+      status.textContent = 'готово';
+    },
+    fail(message) {
+      row.dataset.state = 'error';
+      status.textContent = 'ошибка';
+      const reason = document.createElement('div');
+      reason.className = 'vu-error';
+      reason.textContent = message;
+      row.append(reason);
+    },
+  };
+}
+
+function syncUploadSummary() {
+  const summary = document.getElementById('vault-upload-summary');
+  if (!summary) return;
+  summary.textContent = vaultUploadActive
+    ? `Загрузка · осталось ${vaultUploadActive}`
+    : 'Загрузки завершены';
+}
+
+/* What the browser can tell about a video or a sound before it is sent: the
+   length, the frame size and, for video, a still for the tile. Best effort and
+   bounded in time — a file the browser cannot decode still uploads. */
+function readMediaFacts(file) {
+  const kind = (file.type || '').split('/')[0];
+  if (kind !== 'video' && kind !== 'audio') return Promise.resolve({});
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const element = document.createElement(kind === 'video' ? 'video' : 'audio');
+    let settled = false;
+    const finish = (facts) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      element.removeAttribute('src');
+      try { element.load(); } catch (e) { /* nothing to release */ }
+      URL.revokeObjectURL(url);
+      resolve(facts);
+    };
+    const timer = setTimeout(() => finish({}), 6000);
+    element.preload = 'metadata';
+    element.muted = true;
+    element.playsInline = true;
+    element.addEventListener('error', () => finish({}));
+    element.addEventListener('loadedmetadata', () => {
+      const facts = {};
+      if (Number.isFinite(element.duration) && element.duration > 0) facts.duration = element.duration;
+      if (kind !== 'video' || !element.videoWidth) return finish(facts);
+      facts.width = element.videoWidth;
+      facts.height = element.videoHeight;
+      element.addEventListener('seeked', () => {
+        try {
+          const scale = Math.min(1, 960 / element.videoWidth);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(element.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(element.videoHeight * scale));
+          canvas.getContext('2d').drawImage(element, 0, 0, canvas.width, canvas.height);
+          facts.poster = canvas.toDataURL('image/jpeg', 0.82);
+        } catch (e) { /* a tainted or undecodable frame: no poster */ }
+        finish(facts);
+      }, { once: true });
+      const at = Number.isFinite(element.duration) ? Math.min(1, element.duration / 3) : 0;
+      try { element.currentTime = at; } catch (e) { finish(facts); }
+    }, { once: true });
+    element.src = url;
+  });
+}
+
+function sendUpload(form, report) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/vault/upload');
+    const headers = vaultUnlockHeader({});
+    Object.entries(headers).forEach(([name, value]) => request.setRequestHeader(name, value));
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) report(event.loaded / event.total);
+    });
+    request.addEventListener('load', () => {
+      let body = null;
+      try { body = JSON.parse(request.responseText || 'null'); } catch (e) { /* not JSON */ }
+      if (request.status >= 200 && request.status < 300) return resolve(body);
+      const detail = body && typeof body.detail === 'string' ? body.detail : `HTTP ${request.status}`;
+      const error = new Error(detail);
+      error.status = request.status;
+      reject(error);
+    });
+    request.addEventListener('error', () => reject(new Error('Соединение прервалось')));
+    request.addEventListener('abort', () => reject(new Error('Загрузка отменена')));
+    request.send(form);
+  });
+}
+
+async function uploadOne(file, extra = {}) {
+  const row = uploadRow(file);
+  vaultUploadActive += 1;
+  syncUploadSummary();
+  try {
+    const facts = Object.assign(await readMediaFacts(file), extra);
+    const form = new FormData();
+    form.append('file', file, file.name || 'upload');
+    if (currentCollectionId !== null && currentCollectionId !== undefined) {
+      form.append('collection_id', String(currentCollectionId));
+    }
+    if (facts.title) form.append('title', facts.title);
+    if (facts.duration) form.append('duration', String(facts.duration));
+    if (facts.width) form.append('width', String(facts.width));
+    if (facts.height) form.append('height', String(facts.height));
+    if (facts.poster && facts.poster.length < 2 * 1024 * 1024) form.append('poster', facts.poster);
+    const created = await sendUpload(form, (fraction) => row && row.progress(fraction));
+    if (row) row.done();
+    return created;
+  } catch (error) {
+    if (row) row.fail(error.message || 'Не удалось загрузить');
+    if (error.status === 423) openUnlockModal(currentCollectionId, null, null);
+    return null;
+  } finally {
+    vaultUploadActive -= 1;
+    syncUploadSummary();
+  }
+}
+
+/* One at a time: a phone on mobile data uploading five videos side by side
+   finishes none of them. Each finished file refreshes the grid. */
+function uploadFiles(files, extra = {}) {
+  if (readOnlyMode) return;
+  const accepted = Array.from(files || []).filter(isUploadableMedia);
+  const skipped = Array.from(files || []).length - accepted.length;
+  if (skipped > 0) showToast(`Пропущено файлов: ${skipped} — этот тип не поддерживается`, true);
+  accepted.forEach((file) => {
+    vaultUploadQueue = vaultUploadQueue.then(async () => {
+      const created = await uploadOne(file, extra);
+      if (created) { loadWorkspace(); loadVaultSummary(); }
+    });
+  });
+}
+
+// ── VOICE NOTES ───────────────────────────────────────────────────────────
+const vaultVoice = { recorder: null, stream: null, chunks: [], started: 0, elapsed: 0, timer: null, audio: null, analyser: null, blob: null, mime: '' };
+
+function voiceSupported() {
+  return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+function pickVoiceMime() {
+  const candidates = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
+  return candidates.find(type => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type)) || '';
+}
+
+function voiceTick() {
+  const seconds = vaultVoice.recorder && vaultVoice.recorder.state === 'recording'
+    ? (Date.now() - vaultVoice.started) / 1000
+    : vaultVoice.elapsed;
+  const label = document.getElementById('vault-voice-time');
+  if (label) label.textContent = formatDuration(seconds) || '0:00';
+  const level = document.getElementById('vault-voice-level');
+  if (level && vaultVoice.analyser) {
+    const data = new Uint8Array(vaultVoice.analyser.fftSize);
+    vaultVoice.analyser.getByteTimeDomainData(data);
+    let peak = 0;
+    for (const value of data) peak = Math.max(peak, Math.abs(value - 128));
+    level.style.width = `${Math.min(100, Math.round((peak / 128) * 160))}%`;
+  }
+}
+
+function releaseVoiceInput() {
+  clearInterval(vaultVoice.timer);
+  vaultVoice.timer = null;
+  if (vaultVoice.stream) vaultVoice.stream.getTracks().forEach(track => track.stop());
+  vaultVoice.stream = null;
+  if (vaultVoice.audio) { try { vaultVoice.audio.close(); } catch (e) { /* already closed */ } }
+  vaultVoice.audio = null;
+  vaultVoice.analyser = null;
+  const level = document.getElementById('vault-voice-level');
+  if (level) level.style.width = '0';
+}
+
+function resetVoiceRecorder() {
+  releaseVoiceInput();
+  vaultVoice.recorder = null;
+  vaultVoice.chunks = [];
+  vaultVoice.blob = null;
+  vaultVoice.elapsed = 0;
+  const preview = document.getElementById('vault-voice-preview');
+  if (preview) {
+    if (preview.src) URL.revokeObjectURL(preview.src);
+    preview.removeAttribute('src');
+    preview.hidden = true;
+  }
+  document.getElementById('vault-voice-dot').hidden = true;
+  document.getElementById('vault-voice-time').textContent = '0:00';
+  document.getElementById('vault-voice-toggle').textContent = 'Записать';
+  document.getElementById('vault-voice-save').disabled = true;
+  document.getElementById('vault-voice-hint').textContent = 'Запись сохранится карточкой в открытом пространстве.';
+}
+
+function openVoiceRecorder() {
+  document.getElementById('plus-dropdown')?.classList.remove('show');
+  if (!voiceSupported()) return showToast('Запись звука недоступна в этом браузере', true);
+  resetVoiceRecorder();
+  document.getElementById('vault-voice-backdrop').hidden = false;
+}
+
+async function toggleVoiceRecording() {
+  if (vaultVoice.recorder && vaultVoice.recorder.state === 'recording') {
+    vaultVoice.elapsed = (Date.now() - vaultVoice.started) / 1000;
+    vaultVoice.recorder.stop();
+    return;
+  }
+  resetVoiceRecorder();
+  try {
+    vaultVoice.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    document.getElementById('vault-voice-hint').textContent = 'Нет доступа к микрофону. Разрешите его в настройках браузера.';
+    return;
+  }
+  vaultVoice.mime = pickVoiceMime();
+  vaultVoice.recorder = new MediaRecorder(vaultVoice.stream, vaultVoice.mime ? { mimeType: vaultVoice.mime } : undefined);
+  vaultVoice.recorder.addEventListener('dataavailable', (event) => { if (event.data && event.data.size) vaultVoice.chunks.push(event.data); });
+  vaultVoice.recorder.addEventListener('stop', () => {
+    releaseVoiceInput();
+    const type = vaultVoice.recorder.mimeType || vaultVoice.mime || 'audio/webm';
+    vaultVoice.blob = new Blob(vaultVoice.chunks, { type });
+    const preview = document.getElementById('vault-voice-preview');
+    preview.src = URL.createObjectURL(vaultVoice.blob);
+    preview.hidden = false;
+    document.getElementById('vault-voice-dot').hidden = true;
+    document.getElementById('vault-voice-toggle').textContent = 'Заново';
+    document.getElementById('vault-voice-save').disabled = vaultVoice.blob.size === 0;
+    document.getElementById('vault-voice-hint').textContent = vaultVoice.blob.size
+      ? 'Готово. Прослушайте и сохраните — или запишите заново.'
+      : 'Запись пустая. Попробуйте ещё раз.';
+    voiceTick();
+  });
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      vaultVoice.audio = new AudioContextClass();
+      vaultVoice.analyser = vaultVoice.audio.createAnalyser();
+      vaultVoice.analyser.fftSize = 512;
+      vaultVoice.audio.createMediaStreamSource(vaultVoice.stream).connect(vaultVoice.analyser);
+    }
+  } catch (e) { vaultVoice.analyser = null; }
+  vaultVoice.recorder.start(1000);
+  vaultVoice.started = Date.now();
+  vaultVoice.timer = setInterval(voiceTick, 100);
+  document.getElementById('vault-voice-dot').hidden = false;
+  document.getElementById('vault-voice-toggle').textContent = 'Стоп';
+  document.getElementById('vault-voice-hint').textContent = 'Идёт запись…';
+}
+
+function voiceFileName(type) {
+  const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, '0');
+  return `Голосовая ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}-${pad(now.getMinutes())}.${ext}`;
+}
+
+function saveVoiceRecording() {
+  if (!vaultVoice.blob || !vaultVoice.blob.size) return;
+  const type = vaultVoice.blob.type || 'audio/webm';
+  const name = voiceFileName(type);
+  const file = new File([vaultVoice.blob], name, { type });
+  // A browser recording carries no duration in its header; the timer knows it.
+  uploadFiles([file], { duration: vaultVoice.elapsed, title: name.replace(/\.[^.]+$/, '') });
+  cancelVoiceRecorder();
+}
+
+function cancelVoiceRecorder() {
+  if (vaultVoice.recorder && vaultVoice.recorder.state === 'recording') {
+    vaultVoice.recorder.onstop = null;
+    try { vaultVoice.recorder.stop(); } catch (e) { /* already stopped */ }
+  }
+  resetVoiceRecorder();
+  document.getElementById('vault-voice-backdrop').hidden = true;
+}
+
+function __vaultBindUploads() {
+  const input = document.getElementById('vault-upload-input');
+  if (input && !input.dataset.vaultBound) {
+    input.dataset.vaultBound = '1';
+    input.addEventListener('change', () => uploadFiles(input.files));
+  }
+  const noteImage = document.getElementById('vault-editor-image-input');
+  if (noteImage && !noteImage.dataset.vaultBound) {
+    noteImage.dataset.vaultBound = '1';
+    noteImage.addEventListener('change', () => { if (noteImage.files[0]) attachImageToOpenNote(noteImage.files[0]); });
+  }
+  if (voiceSupported()) document.getElementById('vault-voice-option')?.classList.remove('hidden');
+}
+
 // Attach Drag & Drop to Main Workspace Area (re-attached per navigation:
 // htmx swaps replace the root node, so a stale-element guard is used).
 function __vaultAttachRootDrop() {
@@ -1180,19 +1761,30 @@ function __vaultAttachRootDrop() {
 
     const files = e.dataTransfer.files;
     if (files && files.length > 0) {
+      // Pictures, video and sound become cards of their own type. Reading them
+      // as text, as everything that was not a picture used to be, turned a
+      // dropped video into a note full of binary.
+      const media = Array.from(files).filter(isUploadableMedia);
+      const noteImage = openNoteId() ? media.find(file => /^image\//i.test(file.type)) : null;
+      if (noteImage) {
+        // Into the open note: its picture, not a new card. Anything else
+        // dropped alongside still becomes cards of its own.
+        await attachImageToOpenNote(noteImage);
+        media.splice(media.indexOf(noteImage), 1);
+      }
+      if (media.length) uploadFiles(media);
       for (let file of files) {
-        if (file.type.startsWith('image/')) {
+        if (isUploadableMedia(file)) continue;
+        if (file.name.endsWith('.csv') || file.type === 'text/csv') {
           const reader = new FileReader();
-          reader.onload = async (evt) => { await createNoteWithImage(evt.target.result); };
-          reader.readAsDataURL(file);
-        } else if (file.name.endsWith('.csv') || file.type === 'text/csv') {
+          reader.onload = async (evt) => { await processPastedText(evt.target.result); };
+          reader.readAsText(file);
+        } else if (file.type.startsWith('text/') || /\.(txt|md|tsv)$/i.test(file.name)) {
           const reader = new FileReader();
           reader.onload = async (evt) => { await processPastedText(evt.target.result); };
           reader.readAsText(file);
         } else {
-          const reader = new FileReader();
-          reader.onload = async (evt) => { await processPastedText(evt.target.result); };
-          reader.readAsText(file);
+          showToast(`«${file.name}»: этот тип файла не поддерживается`, true);
         }
       }
       return;
@@ -1505,7 +2097,7 @@ function viewForNodeType(nodeType) {
    Deliberately not the editor view. A picture is not a document that wants
    more words, so there is no autosave timer, no "write here" prompt and no
    chrome beyond a back arrow and two optional lines. */
-const MEDIA_NODE_TYPES = new Set(['image', 'video']);
+const MEDIA_NODE_TYPES = new Set(['image', 'video', 'audio']);
 
 function isMediaCard(item) {
   return !!item && MEDIA_NODE_TYPES.has(item.node_type);
@@ -1516,6 +2108,24 @@ function isMediaCard(item) {
    picture, while both media types share one pane. */
 function isVideoCard(item) {
   return !!item && item.node_type === 'video';
+}
+
+/* Sound: an uploaded voice message, a recording, music. Same media pane, its
+   own face — a sound has no picture to show. */
+function isAudioCard(item) {
+  return !!item && item.node_type === 'audio';
+}
+
+// A decorative waveform. Deterministic per card, so a tile does not shimmer
+// between renders, and never a claim about the actual sound.
+function waveHtml(seed, bars = 18) {
+  let value = (Number(seed) || 1) * 9301 + 49297;
+  const heights = [];
+  for (let i = 0; i < bars; i += 1) {
+    value = (value * 9301 + 49297) % 233280;
+    heights.push(6 + Math.round((value / 233280) * 26));
+  }
+  return `<div class="vu-wave" aria-hidden="true">${heights.map(h => `<i style="height:${h}px"></i>`).join('')}</div>`;
 }
 
 function mediaUrl(item) {
@@ -1614,6 +2224,187 @@ function siteMetaHtml(item) {
     `<div class="text-[10px] font-mono text-zinc-700 pt-1">правило capture${where}</div>`;
 }
 
+
+// ── THE NETSANCTUM PLAYER, for video and sound cards ────────────────────
+/* The archive's look (black stage, teal progress, mono control bar) with the
+   shared behaviour from `window.NetSanctumMediaPlayer`: the same keys (Space/K,
+   J/L ±10 s, ←/→ ±5 s, ↑/↓ volume, M, F), the media session, the saved volume,
+   and pausing whatever else plays. Speed is remembered per kind: a voice note
+   is usually listened to faster than a film is watched. */
+const VP_RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
+const VP_ICONS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg>',
+  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>',
+  pip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><rect x="12" y="12" width="7" height="5" fill="currentColor"/></svg>',
+  full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+};
+
+function vaultPlayerHtml(card, kind, posterAttr) {
+  const src = escapeAttr(mediaUrl(card));
+  const media = kind === 'video'
+    ? `<video class="vp-media" src="${src}" ${posterAttr ? `poster="${escapeAttr(posterAttr)}"` : ''} preload="metadata" playsinline></video>
+       <button type="button" class="vp-center" data-vp="play" aria-label="Воспроизвести">${VP_ICONS.play}</button>`
+    : `${waveHtml(card.id, 48)}<audio class="vp-media" src="${src}" preload="metadata"></audio>`;
+  const videoOnly = kind === 'video'
+    ? `<button type="button" class="vp-hide-sm" data-vp="pip" title="Картинка в картинке (I)" data-player-pip>${VP_ICONS.pip}</button>
+       <button type="button" data-vp="full" title="Во весь экран (F)">${VP_ICONS.full}</button>`
+    : '';
+  return `<div class="vp vp-${kind} paused" data-vp-root>
+    ${media}
+    <div class="vp-bar">
+      <div class="vp-seek"><div class="vp-track"><div class="vp-buffered"></div><div class="vp-played"></div></div>
+        <input type="range" min="0" max="1000" step="1" value="0" aria-label="Перемотка"></div>
+      <div class="vp-row">
+        <button type="button" data-vp="play" title="Пуск / пауза (Space)" aria-label="Пуск / пауза">${VP_ICONS.play}</button>
+        <button type="button" data-vp="back" title="Назад 10 с (J)" aria-label="Назад 10 секунд">${VP_ICONS.back}</button>
+        <button type="button" data-vp="fwd" title="Вперёд 10 с (L)" aria-label="Вперёд 10 секунд">${VP_ICONS.fwd}</button>
+        <span class="vp-time"><span data-vp-now>0:00</span> / <span data-vp-total>0:00</span></span>
+        <span class="vp-spacer"></span>
+        <button type="button" class="vp-rate" data-vp="rate" title="Скорость">1×</button>
+        <button type="button" data-vp="mute" title="Звук (M)" aria-label="Звук">${VP_ICONS.vol}</button>
+        <input type="range" class="vp-vol" min="0" max="1" step="0.05" value="1" aria-label="Громкость">
+        ${videoOnly}
+      </div>
+    </div>
+  </div>`;
+}
+
+function vpRateKey(kind) { return `vault:player:rate:${kind}`; }
+
+function bindVaultPlayer(root, card, kind) {
+  const media = root.querySelector('.vp-media');
+  if (!media) return null;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const q = (selector) => root.querySelector(selector);
+  const seekInput = q('.vp-seek input');
+  const played = q('.vp-played');
+  const buffered = q('.vp-buffered');
+  const now = q('[data-vp-now]');
+  const total = q('[data-vp-total]');
+  const volume = q('.vp-vol');
+  const bars = Array.from(root.querySelectorAll('.vu-wave i'));
+  const fmt = (seconds) => formatDuration(seconds) || '0:00';
+  const knownDuration = () => (Number.isFinite(media.duration) && media.duration > 0 ? media.duration : Number(card.media_duration) || 0);
+
+  const shared = window.NetSanctumMediaPlayer?.bind(media, {
+    container: root,
+    toggleFullscreen: () => window.NetSanctumMediaPlayer.toggleFullscreen(root),
+    metadata: () => ({ title: card.title || (kind === 'audio' ? 'Аудио' : 'Видео'), artist: 'Vault', artwork: '' }),
+    showControls: () => wake(),
+  });
+
+  let idleTimer = null;
+  function wake() {
+    root.classList.remove('idle');
+    clearTimeout(idleTimer);
+    if (kind === 'video') idleTimer = setTimeout(() => root.classList.add('idle'), 2500);
+  }
+  function syncPlay() {
+    root.classList.toggle('paused', media.paused);
+    root.querySelectorAll('[data-vp="play"]').forEach(button => { button.innerHTML = media.paused ? VP_ICONS.play : VP_ICONS.pause; });
+    if (media.paused) root.classList.remove('idle'); else wake();
+  }
+  function syncTime() {
+    const duration = knownDuration();
+    const fraction = duration ? Math.min(1, media.currentTime / duration) : 0;
+    played.style.width = `${fraction * 100}%`;
+    if (document.activeElement !== seekInput) seekInput.value = String(Math.round(fraction * 1000));
+    now.textContent = fmt(media.currentTime);
+    total.textContent = fmt(duration);
+    if (bars.length) {
+      const lit = Math.round(fraction * bars.length);
+      bars.forEach((bar, index) => { bar.className = index < lit ? 'on' : (fraction > 0 ? 'off' : ''); });
+    }
+    try {
+      if (media.buffered.length && duration) buffered.style.width = `${Math.min(1, media.buffered.end(media.buffered.length - 1) / duration) * 100}%`;
+    } catch (e) { /* nothing buffered yet */ }
+  }
+  function syncVolume() {
+    volume.value = String(media.muted ? 0 : media.volume);
+    q('[data-vp="mute"]').innerHTML = media.muted || media.volume === 0 ? VP_ICONS.mute : VP_ICONS.vol;
+  }
+  function setRate(rate) {
+    media.playbackRate = rate;
+    q('[data-vp="rate"]').textContent = `${rate}×`;
+    try { localStorage.setItem(vpRateKey(kind), String(rate)); } catch (e) { /* private mode */ }
+  }
+  function toggle() { if (media.paused) media.play().catch(() => {}); else media.pause(); }
+  function skip(seconds) {
+    if (shared) shared.seek(seconds);
+    else media.currentTime = Math.max(0, Math.min(knownDuration() || Infinity, media.currentTime + seconds));
+    syncTime();
+  }
+
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-vp]');
+    wake();
+    if (!button) {
+      if (kind === 'video' && event.target === media && !window.NetSanctumMediaPlayer?.wasRecentTouch?.(media)) toggle();
+      return;
+    }
+    // Hand the keyboard back to the player: a focused button swallows the
+    // shared shortcuts (Space, K, J/L), and Space would press it a second time.
+    button.blur();
+    const action = button.dataset.vp;
+    if (action === 'play') toggle();
+    else if (action === 'back') skip(-10);
+    else if (action === 'fwd') skip(10);
+    else if (action === 'rate') {
+      const index = VP_RATES.indexOf(media.playbackRate);
+      setRate(VP_RATES[(index + 1) % VP_RATES.length]);
+    } else if (action === 'mute') { media.muted = !media.muted; syncVolume(); }
+    else if (action === 'full') window.NetSanctumMediaPlayer?.toggleFullscreen(root);
+    else if (action === 'pip') window.NetSanctumMediaPlayer?.togglePiP(media);
+  }, { signal });
+  root.addEventListener('mousemove', wake, { signal });
+  if (kind === 'video') media.addEventListener('dblclick', () => window.NetSanctumMediaPlayer?.toggleFullscreen(root), { signal });
+  seekInput.addEventListener('input', () => {
+    const duration = knownDuration();
+    if (duration) media.currentTime = (Number(seekInput.value) / 1000) * duration;
+    syncTime();
+  }, { signal });
+  volume.addEventListener('input', () => {
+    media.volume = Number(volume.value);
+    media.muted = media.volume === 0;
+    try { localStorage.setItem('player_volume', String(media.volume)); } catch (e) { /* private mode */ }
+    syncVolume();
+  }, { signal });
+  ['play', 'pause', 'ended'].forEach(name => media.addEventListener(name, syncPlay, { signal }));
+  ['timeupdate', 'durationchange', 'loadedmetadata', 'progress', 'seeked'].forEach(name => media.addEventListener(name, syncTime, { signal }));
+  media.addEventListener('volumechange', syncVolume, { signal });
+
+  let savedRate = 1;
+  try { savedRate = Number(localStorage.getItem(vpRateKey(kind))) || 1; } catch (e) { savedRate = 1; }
+  setRate(VP_RATES.includes(savedRate) ? savedRate : 1);
+  media.addEventListener('loadedmetadata', () => { media.playbackRate = Number(q('[data-vp="rate"]').textContent) || media.playbackRate; }, { signal });
+  syncPlay();
+  syncTime();
+  syncVolume();
+  window.NetSanctumMediaPlayer?.syncDesktopActions(root);
+  return {
+    stop() {
+      controller.abort();
+      shared?.abort();
+      shared?.deactivate?.();
+      clearTimeout(idleTimer);
+      media.pause();
+      media.removeAttribute('src');
+      try { media.load(); } catch (e) { /* nothing to release */ }
+    },
+  };
+}
+
+let vaultActivePlayer = null;
+function stopVaultPlayer() {
+  if (vaultActivePlayer) vaultActivePlayer.stop();
+  vaultActivePlayer = null;
+}
+
 function openMediaView(item) {
   const card = window._vaultCache[item.id];
   if (!card) return;
@@ -1642,13 +2433,20 @@ function openMediaView(item) {
   const posterAttr = directPoster && !isVaultFileUrl(directPoster) ? directPoster : '';
   const stillUrl = (directPoster && !isVaultFileUrl(directPoster)) ? directPoster : (filePoster || (isVaultFileUrl(directPoster) ? directPoster : ''));
   const isVideo = isVideoCard(card);
+  const isAudio = isAudioCard(card);
+  const isPlayer = isVideo || isAudio;
   // Only a card that actually holds bytes plays. Otherwise say what is going on
   // rather than showing a player that will never load. A blind file holds
   // bytes too — under its own item key — but no player can open them until the
   // finalize re-seals them, so it takes the status branch, not the player.
-  const playable = isVideo && card.has_media && card.media_status !== 'blind';
+  const playable = isPlayer && card.has_media && card.media_status !== 'blind';
+  stage.classList.remove('relative');
+  stopVaultPlayer();
 
-  if (isVideo && !playable) {
+  if (isPlayer && playable) {
+    stage.innerHTML = vaultPlayerHtml(card, isAudio ? 'audio' : 'video', posterAttr);
+    vaultActivePlayer = bindVaultPlayer(stage.querySelector('[data-vp-root]'), card, isAudio ? 'audio' : 'video');
+  } else if (isPlayer && !playable) {
     const status = card.media_status || (card.is_locked ? 'locked' : 'ожидает');
     const failed = String(card.media_status || '').startsWith('error:');
     const blind = card.media_status === 'blind';
@@ -1666,12 +2464,6 @@ function openMediaView(item) {
         <div class="text-xs text-zinc-400 font-mono">${escapeHtml(statusLabel(status))}</div>
         ${canRetry ? `<button data-net-action="retryVideoDownload" data-net-args='[${item.id}]' class="text-teal-400 hover:text-white text-xs font-mono uppercase">${retryLabel}</button>` : ''}
       </div>`;
-  } else if (isVideo) {
-    const duration = formatDuration(card.media_duration);
-    stage.innerHTML = `<video src="${escapeAttr(mediaUrl(card))}" ${posterAttr ? `poster="${escapeAttr(posterAttr)}"` : ''}
-      controls preload="metadata" class="max-h-[70vh] w-auto max-w-full"></video>
-      ${duration ? `<div class="absolute bottom-2 right-3 text-[10px] font-mono text-zinc-300">${duration}</div>` : ''}`;
-    stage.classList.add('relative');
   } else {
     stage.innerHTML = stillUrl
       ? vaultImgTag(card, stillUrl, 'max-h-[70vh] w-auto max-w-full object-contain')
@@ -1694,7 +2486,7 @@ function openMediaView(item) {
     stage.appendChild(notes);
   }
 
-  if (isVideo) {
+  if (isPlayer) {
     const transitional = !playable && !String(card.media_status || '').startsWith('error:');
     if (transitional) watchMediaStatus(card.id);
     else stopMediaWatch();
@@ -1746,7 +2538,7 @@ function statusLabel(status) {
     return `Не удалось: ${MEDIA_ERROR_LABELS[code] || MEDIA_ERROR_LABELS.unknown}`;
   }
   // Internal words never reach the card as-is.
-  const labels = { queued: 'В очереди на загрузку', completed: 'Готово', 'not queued': 'Загрузка не запущена', locked: 'Зашифровано — разблокируйте Vault', blind: 'Видео загружено — откройте Vault для финализации', pending_unlock: 'Ожидает разблокировки для загрузки' };
+  const labels = { queued: 'В очереди на загрузку', completed: 'Готово', 'not queued': 'Загрузка не запущена', locked: 'Зашифровано — разблокируйте Vault', blind: 'Файл загружен — откройте Vault для финализации', pending_unlock: 'Ожидает разблокировки для загрузки' };
   return labels[text] || text;
 }
 
@@ -1829,8 +2621,28 @@ function openMoveCardMenu(event, cardId, element) {
   menu.classList.remove('hidden');
 }
 
+/* A sound tile: no picture, a waveform face, the duration and the shared footer. */
+function audioTileHtml(item, itemId, openAction) {
+  const caption = String(item.title || '').trim();
+  const duration = formatDuration(item.media_duration);
+  const blind = item.media_status === 'blind';
+  const meta = item.is_locked ? 'Зашифровано'
+    : blind ? 'Ждёт финализации'
+    : !item.has_media ? statusLabel(item.media_status)
+    : (duration || 'Аудио');
+  return `
+    <div class="tile-card ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}" draggable="true">
+    <div class="border-b border-zinc-800 cursor-pointer" data-net-action="${openAction}" data-net-args='[${itemId}]'>
+      <div class="vu-audio-face">${waveHtml(itemId)}<span class="vu-audio-meta">♪ ${escapeHtml(meta)}</span></div>
+    </div>
+    ${caption ? `<div class="px-3 pt-2 text-xs text-zinc-200 truncate cursor-pointer hover:text-teal-400" data-net-action="${openAction}" data-net-args='[${itemId}]'>${escapeHtml(caption)}</div>` : ''}
+    ${tileFooterHtml(item, itemId, openAction, true)}
+  </div>`;
+}
+
 /* A media tile is the picture, at most one line of caption, and the shared footer. */
 function mediaTileHtml(item, itemId, displayImg, openAction) {
+  if (isAudioCard(item) && !displayImg) return audioTileHtml(item, itemId, openAction);
   const isVideo = isVideoCard(item);
   const caption = String(item.title || item.og_title || '').trim();
   const failed = String(item.media_status || '').startsWith('error:');
@@ -1867,6 +2679,8 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
 }
 
 function hideViews() {
+  // Leaving the media pane by any route stops the sound with it.
+  document.querySelectorAll('#media-stage .vp-media').forEach(media => media.pause());
   ['tiles', 'editor', 'sheet', 'whiteboard', 'media'].forEach((name) => {
     const node = document.getElementById(`view-${name}-container`);
     if (node) node.classList.add('hidden');
@@ -1877,6 +2691,7 @@ function hideViews() {
 
 async function closeMediaView() {
   if (activeView !== 'media') return;
+  stopVaultPlayer();
   await saveMediaCaption();
   activeView = 'tiles';
   hideViews();
@@ -3661,6 +4476,7 @@ async function loadWorkspace({append = false} = {}) {
       const normalizedSearch = search.toLowerCase();
       const filteredItems = packagedItems.filter(item => {
         if (currentCollectionId && item.collection_id !== currentCollectionId) return false;
+        if (vaultTypeFilter && (item.node_type || 'note') !== vaultTypeFilter) return false;
         if (!normalizedSearch) return true;
         return [item.title, item.content, item.url, item.og_title, ...(item.tags || [])]
           .some(value => String(value || '').toLowerCase().includes(normalizedSearch));
@@ -3673,6 +4489,7 @@ async function loadWorkspace({append = false} = {}) {
       let url = `/api/vault/items?limit=201&offset=${offset}&is_archived=false`;
       if (currentCollectionId) url += `&collection_id=${currentCollectionId}`;
       if (search) url += `&q=${encodeURIComponent(search)}`;
+      if (vaultTypeFilter) url += `&node_type=${encodeURIComponent(vaultTypeFilter)}`;
       const page = await requestJson(url, {}, 'Не удалось загрузить Vault');
       hasMore = page.length > 200;
       const visiblePage = page.slice(0, 200);
@@ -4088,6 +4905,10 @@ Object.assign(window.netSanctumActions, {
   triggerAutoSave: netLazy('triggerAutoSave'), triggerSheetAutoSave: netLazy('triggerSheetAutoSave'), triggerWbAutoSave: netLazy('triggerWbAutoSave'), toggleExportMenu: netLazy('toggleExportMenu'),
   togglePin: netLazy('togglePin'), togglePlusDropdown: netLazy('togglePlusDropdown'), toggleSealedFields: netLazy('toggleSealedFields'), toggleSidebar: netLazy('toggleSidebar'), validateBrushSize: netLazy('validateBrushSize'),
   vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
+  // Uploads and voice notes, the note's picture, the type filter.
+  pickEditorImage: netLazy('pickEditorImage'), setTypeFilter: netLazy('setTypeFilter'),
+  openUploadPicker: netLazy('openUploadPicker'), closeUploadTray: netLazy('closeUploadTray'), openVoiceRecorder: netLazy('openVoiceRecorder'),
+  toggleVoiceRecording: netLazy('toggleVoiceRecording'), saveVoiceRecording: netLazy('saveVoiceRecording'), cancelVoiceRecorder: netLazy('cancelVoiceRecorder'),
 
   // The four Enter keys. A wrapper per modal rather than a condition in the
   // attribute: `if (event.key === 'Enter')` is exactly the kind of thing that
@@ -4209,6 +5030,7 @@ Object.assign(window.netSanctumActions, {
 // so when the document is already ready the dashboard must start immediately.
 function __vaultBoot() {
   __vaultAttachRootDrop();
+  __vaultBindUploads();
   __vaultBindWorkspaceDrop();
   __vaultBindReorder();
   __vaultBindFolderDrop();

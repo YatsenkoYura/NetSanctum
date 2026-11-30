@@ -34,6 +34,8 @@ class NodeType(StrEnum):
     BOOKMARK = "bookmark"
     IMAGE = "image"
     VIDEO = "video"
+    # Sound: an uploaded voice message, a recording made in the dashboard, music.
+    AUDIO = "audio"
     TABLE = "table"
     WHITEBOARD = "whiteboard"
     FOLDER = "folder"
@@ -47,6 +49,7 @@ VIEWS: dict[str, str] = {
     NodeType.FOLDER: "editor",
     NodeType.IMAGE: "media",
     NodeType.VIDEO: "media",
+    NodeType.AUDIO: "media",
     NodeType.TABLE: "sheet",
     NodeType.WHITEBOARD: "whiteboard",
 }
@@ -60,7 +63,7 @@ FALLBACK_VIEW = "editor"
 # Types whose card owns a file in Vault storage. These carry the `media_*`
 # columns, and the endpoints that refuse a blind or locked file are written
 # against this set — see the blind-media notes in `tasks.py`.
-MEDIA_TYPES: frozenset[str] = frozenset({NodeType.IMAGE, NodeType.VIDEO})
+MEDIA_TYPES: frozenset[str] = frozenset({NodeType.IMAGE, NodeType.VIDEO, NodeType.AUDIO})
 
 
 def view_for(node_type: str | NodeType | None) -> str:

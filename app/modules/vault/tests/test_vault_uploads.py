@@ -1,0 +1,354 @@
+"""Files uploaded from the dashboard: type sniffing, storage per collection kind.
+
+The upload is the third way a card gets media (after the extension's pictures
+and the worker's video downloads), so these pin that it lands on the same
+roads: application key in a plain space, the collection's file key in an open
+sealed one, a blind write in a locked one — and that nothing half-made remains
+when it is refused.
+"""
+
+import asyncio
+import base64
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import sqlalchemy as sa
+from fastapi import HTTPException
+from sqlalchemy.orm import sessionmaker
+from starlette.datastructures import Headers, UploadFile
+
+from app.core.database import Base
+from app.core.storage import LocalStorage
+from app.modules.vault.models import VaultCollection, VaultItem
+from app.modules.vault.node_types import NodeType
+from app.modules.vault.uploads import UploadRejectedError, classify_upload, served_media_mime, stream_length
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+OGG = b"OggS" + b"\x00" * 60
+MP3 = b"ID3\x04" + b"\x00" * 60
+WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 30 + b"webm" + b"\x00" * 26
+
+
+def ftyp(brand: bytes) -> bytes:
+    return b"\x00\x00\x00\x20ftyp" + brand + b"\x00" * 48
+
+
+class ClassifyTests(unittest.TestCase):
+    def test_each_family_is_read_from_its_bytes(self):
+        cases = [
+            (PNG, None, NodeType.IMAGE, "image/png"),
+            (b"\xff\xd8\xff\xe0" + b"\x00" * 40, None, NodeType.IMAGE, "image/jpeg"),
+            (b"GIF89a" + b"\x00" * 40, None, NodeType.IMAGE, "image/gif"),
+            (b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 40, None, NodeType.IMAGE, "image/webp"),
+            (b"RIFF\x00\x00\x00\x00WAVE" + b"\x00" * 40, None, NodeType.AUDIO, "audio/wav"),
+            (b"fLaC" + b"\x00" * 40, None, NodeType.AUDIO, "audio/flac"),
+            (OGG, None, NodeType.AUDIO, "audio/ogg"),
+            (MP3, None, NodeType.AUDIO, "audio/mpeg"),
+            (b"\xff\xfb\x90\x00" + b"\x00" * 40, None, NodeType.AUDIO, "audio/mpeg"),
+            (ftyp(b"M4A "), None, NodeType.AUDIO, "audio/mp4"),
+            (ftyp(b"isom"), "audio/mp4", NodeType.AUDIO, "audio/mp4"),
+            (ftyp(b"isom"), None, NodeType.VIDEO, "video/mp4"),
+            (ftyp(b"qt  "), None, NodeType.VIDEO, "video/quicktime"),
+            (WEBM, "audio/webm;codecs=opus", NodeType.AUDIO, "audio/webm"),
+            (WEBM, "video/webm", NodeType.VIDEO, "video/webm"),
+            (
+                b"\x1a\x45\xdf\xa3" + b"\x00" * 20 + b"matroska" + b"\x00" * 30,
+                None,
+                NodeType.VIDEO,
+                "video/x-matroska",
+            ),
+        ]
+        for head, declared, node_type, mime in cases:
+            with self.subTest(mime=mime, declared=declared):
+                kind = classify_upload(head, declared)
+                self.assertEqual(node_type, kind.node_type)
+                self.assertEqual(mime, kind.mime)
+
+    def test_the_declared_type_cannot_change_the_family(self):
+        # A picture announced as sound is still a picture.
+        self.assertEqual(NodeType.IMAGE, classify_upload(PNG, "audio/mpeg").node_type)
+        self.assertEqual(NodeType.AUDIO, classify_upload(MP3, "video/mp4").node_type)
+
+    def test_unknown_bytes_are_refused_with_a_readable_reason(self):
+        for head in (b"%PDF-1.7" + b"\x00" * 40, b"PK\x03\x04" + b"\x00" * 40, b""):
+            with self.subTest(head=head[:4]):
+                with self.assertRaises(UploadRejectedError) as raised:
+                    classify_upload(head, "video/mp4")
+                self.assertIn("не поддерживается", str(raised.exception))
+
+    def test_size_limits(self):
+        with self.assertRaises(UploadRejectedError):
+            stream_length(io.BytesIO(b""), 10)
+        with self.assertRaises(UploadRejectedError) as raised:
+            stream_length(io.BytesIO(b"x" * 11), 10)
+        self.assertIn("слишком большой", str(raised.exception))
+        self.assertEqual(10, stream_length(io.BytesIO(b"x" * 10), 10))
+
+    def test_served_type_falls_back_by_card_type(self):
+        class Row:
+            media_mime = None
+            node_type = "audio"
+
+        self.assertEqual("audio/mpeg", served_media_mime(Row()))
+        Row.node_type = "video"
+        self.assertEqual("video/mp4", served_media_mime(Row()))
+        Row.media_mime = "audio/ogg"
+        self.assertEqual("audio/ogg", served_media_mime(Row()))
+
+
+class _Session:
+    """The slice of AsyncSession the upload path touches, over sqlite."""
+
+    def __init__(self, session):
+        self.session = session
+
+    def add(self, row):
+        self.session.add(row)
+
+    async def flush(self):
+        self.session.flush()
+
+    async def refresh(self, row):
+        self.session.refresh(row)
+
+    async def execute(self, statement, parameters=None):
+        return self.session.execute(statement, parameters or {})
+
+    async def get(self, model, ident):
+        return self.session.get(model, ident)
+
+    async def delete(self, row):
+        self.session.delete(row)
+
+    async def commit(self):
+        self.session.commit()
+
+    async def rollback(self):
+        self.session.rollback()
+
+
+def upload(data: bytes, name: str, content_type: str) -> UploadFile:
+    return UploadFile(
+        file=io.BytesIO(data),
+        filename=name,
+        headers=Headers({"content-type": content_type}),
+    )
+
+
+class _UploadCase(unittest.TestCase):
+    """Database and storage for the endpoint tests; no tests of its own."""
+
+    def setUp(self):
+        self.engine = sa.create_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.db = sessionmaker(bind=self.engine, expire_on_commit=False)()
+        self.addCleanup(self.engine.dispose)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.storage = LocalStorage(str(Path(directory.name) / "storage"))
+        for target in (
+            "app.modules.vault.router.get_storage",
+            "app.modules.vault.images.get_storage",
+        ):
+            patcher = patch(target, return_value=self.storage)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def call(self, file, **form):
+        from app.modules.vault.router import upload_item
+
+        defaults = {
+            "collection_id": None,
+            "title": None,
+            "content": None,
+            "public_title": None,
+            "duration": None,
+            "width": None,
+            "height": None,
+            "poster": None,
+        }
+        defaults.update(form)
+        return asyncio.run(
+            upload_item(file=file, db=_Session(self.db), user=None, unlock_token="", **defaults)
+        )
+
+    def read_media(self, row, key=None) -> bytes:
+        size = self.storage.get_seekable_plaintext_size(row.media_path)
+        return b"".join(self.storage.read_seekable_range(row.media_path, 0, size, key=key))
+
+    def sealed_collection(self, collection_id=5):
+        from app.modules.vault.crypto import generate_inbox_keypair
+
+        private, public = generate_inbox_keypair()
+        row = VaultCollection(
+            id=collection_id,
+            name="Приватное",
+            is_encrypted=True,
+            public_name="Зашифрованный Vault",
+            inbox_public_key=base64.b64encode(public).decode(),
+        )
+        self.db.add(row)
+        self.db.commit()
+        return row, private
+
+
+class UploadEndpointTests(_UploadCase):
+    def test_a_voice_message_becomes_a_playable_audio_card(self):
+        data = OGG + bytes(range(256)) * 600
+        payload = self.call(upload(data, "voice 2026-11-30.ogg", "audio/ogg"), duration=12.7)
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(NodeType.AUDIO, row.node_type)
+        self.assertEqual("voice 2026-11-30", row.title)
+        self.assertEqual("audio/ogg", row.media_mime)
+        self.assertEqual("completed", row.media_status)
+        self.assertEqual(13, row.media_duration)
+        self.assertEqual(len(data), row.media_size)
+        self.assertTrue(self.storage.is_seekable_encrypted(row.media_path))
+        self.assertEqual(data, self.read_media(row))
+        self.assertTrue(payload["has_media"])
+
+    def test_a_video_keeps_the_poster_the_browser_drew(self):
+        poster = "data:image/png;base64," + base64.b64encode(PNG).decode()
+        payload = self.call(
+            upload(ftyp(b"isom") + b"\x01" * 5000, "clip.mp4", "video/mp4"),
+            poster=poster,
+            width=1280,
+            height=720,
+        )
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(NodeType.VIDEO, row.node_type)
+        self.assertIsNotNone(row.image_path)
+        self.assertIsNone(row.og_image)
+        self.assertEqual((1280, 720), (row.media_width, row.media_height))
+
+    def test_a_picture_goes_through_the_image_intake(self):
+        payload = self.call(upload(PNG + b"\x02" * 100, "shot.png", "image/png"))
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(NodeType.IMAGE, row.node_type)
+        self.assertIsNotNone(row.image_path)
+        self.assertIsNone(row.media_path)
+
+    def test_a_refused_file_leaves_no_card_and_no_file(self):
+        with self.assertRaises(HTTPException) as raised:
+            self.call(upload(b"%PDF-1.7" + b"\x00" * 100, "doc.pdf", "application/pdf"))
+        self.assertEqual(422, raised.exception.status_code)
+        self.assertEqual(0, self.db.query(VaultItem).count())
+
+    def test_a_failed_write_removes_the_plain_card(self):
+        with patch.object(self.storage, "save_file_encrypted_seekable", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.call(upload(MP3 + b"\x00" * 100, "a.mp3", "audio/mpeg"))
+        self.assertEqual(0, self.db.query(VaultItem).count())
+
+    def test_open_sealed_space_stores_under_the_file_key_and_seals_the_type(self):
+        from app.modules.vault.sealing import derive_file_key
+
+        collection, private = self.sealed_collection()
+        file_key = derive_file_key(private, collection.id)
+        data = MP3 + b"\x07" * 3000
+        with patch("app.modules.vault.router.file_key_for_write", AsyncMock(return_value=(file_key, False))):
+            payload = self.call(upload(data, "secret.mp3", "audio/mpeg"), collection_id=collection.id)
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(NodeType.AUDIO, row.node_type)
+        self.assertTrue(row.media_path.startswith(f"vault/{collection.id}/{row.id}/"))
+        self.assertIsNone(row.media_key_wrap)
+        # The type is content: sealed into the payload, gone from the column.
+        self.assertIsNone(row.media_mime)
+        self.assertNotIn("secret", row.title or "")
+        self.assertIsNotNone(row.sealed_payload)
+        self.assertEqual(data, self.read_media(row, key=file_key))
+        # Served by card type while the row says nothing.
+        self.assertEqual("audio/mpeg", served_media_mime(row))
+
+    def test_locked_sealed_space_takes_a_blind_write(self):
+        collection, _private = self.sealed_collection()
+        with patch("app.modules.vault.router.file_key_for_write", AsyncMock(return_value=(None, True))):
+            payload = self.call(
+                upload(OGG + b"\x03" * 2000, "v.ogg", "audio/ogg"), collection_id=collection.id
+            )
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual("blind", row.media_status)
+        self.assertIsNotNone(row.media_key_wrap)
+        self.assertIsNotNone(row.sealed_payload)
+
+    def test_locked_sealed_space_without_an_inbox_key_refuses_cleanly(self):
+        collection, _private = self.sealed_collection()
+        collection.inbox_public_key = None
+        self.db.commit()
+        with patch("app.modules.vault.router.file_key_for_write", AsyncMock(return_value=(None, True))):
+            with self.assertRaises(HTTPException) as raised:
+                self.call(upload(OGG + b"\x03" * 200, "v.ogg", "audio/ogg"), collection_id=collection.id)
+        self.assertEqual(423, raised.exception.status_code)
+        self.assertEqual(0, self.db.query(VaultItem).count())
+
+    def test_an_unknown_space_is_a_404(self):
+        with self.assertRaises(HTTPException) as raised:
+            self.call(upload(MP3 + b"\x00" * 10, "a.mp3", "audio/mpeg"), collection_id=999)
+        self.assertEqual(404, raised.exception.status_code)
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 60
+
+
+class ReplaceImageTests(_UploadCase):
+    """A picture pasted into an open note attaches to that note."""
+
+    def note(self, collection_id=None) -> VaultItem:
+        row = VaultItem(
+            entry_type="thought", node_type="note", title="Заметка", tags=[], collection_id=collection_id
+        )
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    def put(self, item_id, file, token=""):
+        from app.modules.vault.router import replace_item_image
+
+        return asyncio.run(
+            replace_item_image(
+                item_id=item_id, file=file, db=_Session(self.db), user=None, unlock_token=token
+            )
+        )
+
+    def test_a_note_gains_an_image_and_stays_a_note(self):
+        row = self.note()
+        result = self.put(row.id, upload(PNG + b"\x05" * 50, "p.png", "image/png"))
+        self.db.expire_all()
+        row = self.db.get(VaultItem, row.id)
+        self.assertEqual({"id": row.id, "has_image": True}, result)
+        self.assertEqual("note", row.node_type)
+        self.assertTrue(self.storage.file_exists(row.image_path))
+
+    def test_replacing_removes_the_previous_file(self):
+        row = self.note()
+        self.put(row.id, upload(PNG + b"\x05" * 50, "p.png", "image/png"))
+        self.db.expire_all()
+        first = self.db.get(VaultItem, row.id).image_path
+        self.put(row.id, upload(JPEG, "p.jpg", "image/jpeg"))
+        self.db.expire_all()
+        second = self.db.get(VaultItem, row.id).image_path
+        self.assertNotEqual(first, second)
+        self.assertFalse(self.storage.file_exists(first))
+        self.assertTrue(self.storage.file_exists(second))
+
+    def test_only_pictures_are_accepted(self):
+        row = self.note()
+        with self.assertRaises(HTTPException) as raised:
+            self.put(row.id, upload(MP3 + b"\x00" * 20, "a.mp3", "audio/mpeg"))
+        self.assertEqual(422, raised.exception.status_code)
+
+    def test_a_locked_sealed_card_needs_the_unlock(self):
+        collection, _private = self.sealed_collection()
+        row = self.note(collection_id=collection.id)
+        with self.assertRaises(HTTPException) as raised:
+            self.put(row.id, upload(PNG + b"\x05" * 50, "p.png", "image/png"))
+        self.assertEqual(423, raised.exception.status_code)
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(VaultItem, row.id).image_path)
+
+
+if __name__ == "__main__":
+    unittest.main()

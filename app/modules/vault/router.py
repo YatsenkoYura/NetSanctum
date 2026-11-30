@@ -1,7 +1,10 @@
 import asyncio
+import logging
 import random
+import secrets
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+import anyio
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,8 +130,18 @@ from app.modules.vault.services import (
     toggle_pin_item,
     update_vault_item,
 )
+from app.modules.vault.uploads import (
+    UploadRejectedError,
+    classify_upload,
+    image_data_url,
+    plain_media_path,
+    read_head,
+    served_media_mime,
+    stream_length,
+)
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # The unlock token is per-tab: it exists only in one page's memory, so a reload
 # loses it and the passphrase is required again. Anything that reads a sealed
@@ -407,6 +420,225 @@ async def create_item(
     return await attach_media_url(payload, item, locked=locked, unlock_token=unlock_token)
 
 
+# The poster a browser draws from the first frame of an uploaded video. A JPEG
+# still at screen size is a few hundred KiB; anything far beyond that is not a
+# poster, and the form parser would refuse it as a field anyway.
+MAX_POSTER_CHARS = 2 * 1024 * 1024
+
+
+def _upload_dimension(value: int | None) -> int | None:
+    return value if isinstance(value, int) and 0 < value <= 100_000 else None
+
+
+def _upload_duration(value: float | None) -> int | None:
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    # NaN and infinity are what a browser reports for a stream it could not read.
+    if seconds != seconds or seconds <= 0 or seconds > 7 * 24 * 3600:
+        return None
+    # Whole seconds: the response model and the tile badge both count in them.
+    return max(1, round(seconds))
+
+
+@router.post("/api/vault/upload", response_model=VaultItemResponse, status_code=201)
+async def upload_item(
+    file: UploadFile = File(...),
+    collection_id: int | None = Form(None),
+    title: str | None = Form(None),
+    content: str | None = Form(None),
+    public_title: str | None = Form(None),
+    duration: float | None = Form(None),
+    width: int | None = Form(None),
+    height: int | None = Form(None),
+    poster: str | None = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+    unlock_token: str = UNLOCK_HEADER,
+):
+    """A card from a file the owner picked, dropped or recorded in the dashboard.
+
+    Pictures become image cards, videos video cards, sound audio cards. The type
+    comes from the file's own bytes (see `uploads.classify_upload`). Storage
+    follows the collection exactly as captures and downloads already do: plain,
+    sealed and open (the collection's file key), or sealed and locked (a blind
+    write the next unlock re-seals). `duration`, `width`, `height` and `poster`
+    are what the browser could read off the file; they are optional and, in a
+    sealed collection, sealed along with the rest of the card.
+    """
+    from app.modules.vault.images import decode_data_image
+    from app.modules.vault.schemas import MAX_IMAGE_BYTES
+    from app.modules.vault.tasks import MEDIA_BLIND_STATUS, mint_blind_media_key, sealed_media_path
+
+    stream = file.file
+    try:
+        kind = classify_upload(await anyio.to_thread.run_sync(read_head, stream), file.content_type)
+        limit = MAX_IMAGE_BYTES if kind.is_image else get_settings().VAULT_MAX_VIDEO_BYTES
+        size = await anyio.to_thread.run_sync(stream_length, stream, limit)
+    except UploadRejectedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    collection = await collection_for(db, collection_id)
+    if collection_id is not None and collection is None:
+        raise HTTPException(status_code=404, detail="Vault collection not found")
+    sealed = is_sealed_collection(collection)
+
+    # A picture rides the existing image intake whole; a video may bring the
+    # poster the browser drew for it. Nothing else gets an image.
+    og_image = None
+    if kind.is_image:
+        og_image = await anyio.to_thread.run_sync(image_data_url, stream, kind)
+    elif kind.node_type == NodeType.VIDEO and poster and len(poster) <= MAX_POSTER_CHARS:
+        if decode_data_image(poster) is not None:
+            og_image = poster
+
+    name = (title or "").strip()
+    if not name:
+        stem = (file.filename or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        name = stem.rsplit(".", 1)[0].strip() if "." in stem else stem.strip()
+    item_in = VaultItemCreate(
+        entry_type="thought",
+        node_type=kind.node_type,
+        title=name[:500],
+        content=(content or None),
+        og_image=og_image,
+        collection_id=collection_id,
+        public_title=public_title,
+    )
+    item = await create_vault_item(db, item_in, commit=not sealed)
+
+    collection_key, locked = (None, False)
+    if sealed:
+        collection_key, locked = await file_key_for_write(collection, unlock_token)
+
+    storage = get_storage()
+    written: str | None = None
+    try:
+        if not kind.is_image:
+            media_key, blind_wrap = collection_key, None
+            if sealed:
+                assert collection is not None
+                if media_key is None:
+                    minted = mint_blind_media_key(collection.id, item.id, collection.inbox_public_key)
+                    if minted is None:
+                        raise HTTPException(
+                            status_code=423,
+                            detail="Разблокируйте Vault, чтобы загрузить файл в это пространство",
+                        )
+                    media_key, blind_wrap = minted
+                relative = sealed_media_path(collection.id, item.id, "media.enc")
+            else:
+                relative = plain_media_path(item.id, kind, secrets.token_hex(8))
+
+            def write() -> None:
+                stream.seek(0)
+                storage.save_file_encrypted_seekable(stream, relative, key=media_key, length=size)
+
+            await anyio.to_thread.run_sync(write)
+            written = relative
+            item.media_path = relative
+            item.media_size = size
+            item.media_status = MEDIA_BLIND_STATUS if blind_wrap else "completed"
+            item.media_key_wrap = blind_wrap
+            # Sealed fields on a sealed card: `seal_item` below moves them into
+            # the payload, so they never sit in the clear.
+            item.media_mime = kind.mime
+            item.media_duration = _upload_duration(duration)
+            item.media_width = _upload_dimension(width)
+            item.media_height = _upload_dimension(height)
+
+        if sealed:
+            assert collection is not None
+            if collection_key is not None:
+                externalize_image(item, key=collection_key, sealed=True)
+            else:
+                externalize_blind_image(
+                    item, collection_id=collection.id, inbox_public_b64=collection.inbox_public_key
+                )
+            item.public_title = public_title or DEFAULT_ITEM_ALIAS
+            seal_item(item, require_inbox_public_key(collection))
+        else:
+            externalize_image(item)
+        await db.commit()
+        await db.refresh(item)
+    except BaseException:
+        # Nothing half-made survives: the sealed card was never committed, the
+        # plain one was, and a file written for either has no row to own it.
+        await db.rollback()
+        if not sealed:
+            stale = await db.get(VaultItem, item.id)
+            if stale is not None:
+                await db.delete(stale)
+                await db.commit()
+        if written:
+            try:
+                storage.delete_file(written)
+            except Exception:
+                logger.warning("Vault upload: could not remove the file of item %s", item.id)
+        raise
+    payload = _apply_lock_state(_serialize_full_item(item), item, locked=locked)
+    return await attach_media_url(payload, item, locked=locked, unlock_token=unlock_token)
+
+
+@router.put("/api/vault/items/{item_id}/image")
+async def replace_item_image(
+    item_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+    unlock_token: str = UNLOCK_HEADER,
+):
+    """Set or replace the picture a card shows — a note's image, a video's poster.
+
+    For a picture pasted or dropped into an open note: the note keeps being a
+    note and gains the image, instead of a separate image card appearing next to
+    it. A sealed card needs this tab's unlock, like any other edit; the file goes
+    under the collection's file key at a random name, and the path is the only
+    thing the row learns.
+    """
+    from app.modules.vault.images import store_image_bytes
+    from app.modules.vault.schemas import MAX_IMAGE_BYTES
+
+    item = await get_vault_item(db, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Vault item not found")
+    stream = file.file
+    try:
+        kind = classify_upload(await anyio.to_thread.run_sync(read_head, stream), file.content_type)
+        if not kind.is_image:
+            raise UploadRejectedError("Здесь нужна картинка: PNG, JPEG, GIF или WebP.")
+        size = await anyio.to_thread.run_sync(stream_length, stream, MAX_IMAGE_BYTES)
+    except UploadRejectedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    collection = await collection_for(db, item.collection_id)
+    file_key = await _require_file_access(collection, unlock_token)
+    sealed = is_sealed_collection(collection)
+
+    def store() -> str:
+        stream.seek(0)
+        return store_image_bytes(stream.read(size), kind.mime, item.id, key=file_key, sealed=sealed)
+
+    new_path = await anyio.to_thread.run_sync(store)
+    old_path = item.image_path
+    # Through a statement, not the ORM row: nothing else on this card changes,
+    # and a sealed row must not be flushed back from whatever state it is in.
+    values = {"image_path": new_path, "image_key_wrap": None}
+    if not sealed:
+        # A legacy inline picture would otherwise still win over the file.
+        values["og_image"] = None
+    await db.execute(update(VaultItem).where(VaultItem.id == item.id).values(**values))
+    await db.commit()
+    if old_path and old_path != new_path:
+        try:
+            get_storage().delete_file(old_path)
+        except Exception:
+            logger.warning("Vault image: could not remove the previous file of item %s", item.id)
+    return {"id": item.id, "has_image": True}
+
+
 @router.post("/api/vault/capture", response_model=VaultCaptureResponse, status_code=201)
 async def create_capture(
     capture_in: VaultCaptureCreate,
@@ -524,7 +756,7 @@ async def get_item_media(
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail="Vault media file is missing") from exc
 
-    media_type = item.media_mime or "video/mp4"
+    media_type = served_media_mime(item)
     range_header = request.headers.get("range")
 
     if range_header and size:
@@ -1002,7 +1234,10 @@ async def retry_video_download(
     item = await get_vault_item(db, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Vault item not found")
-    if item.node_type != NodeType.VIDEO:
+    # An uploaded sound file can be blind too (uploaded into a locked space); it
+    # has nothing to download, only the same finalize to wait for.
+    blind_audio = item.node_type == NodeType.AUDIO and getattr(item, "media_key_wrap", None)
+    if item.node_type != NodeType.VIDEO and not blind_audio:
         raise HTTPException(status_code=422, detail="Только видеозапись можно поставить на загрузку")
     if getattr(item, "media_key_wrap", None):
         # The bytes are already home — only the re-seal under the collection's

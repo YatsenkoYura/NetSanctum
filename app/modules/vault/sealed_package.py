@@ -54,6 +54,7 @@ from app.modules.vault.sealing import (
     open_item,
     sealed_package_id,
 )
+from app.modules.vault.uploads import served_media_mime
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,7 @@ async def sealed_package_resources(session, collection: VaultCollection) -> list
             item.image_path and item.image_key_wrap and not item.media_path
         ):
             continue
-        mime = item.media_mime or "video/mp4"
+        mime = served_media_mime(item)
         if item.image_path and not item.media_path:
             mime = media_type_for(item.image_path)
         resources.append({"url": sealed_media_url(item.id, package_id), "type": "sealed", "mime": mime})
@@ -366,7 +367,7 @@ def _media_target(item: VaultItem) -> tuple[str, str] | None:
     ):
         return None
     if item.media_path:
-        return item.media_path, item.media_mime or "video/mp4"
+        return item.media_path, served_media_mime(item)
     return item.image_path, media_type_for(item.image_path)
 
 
@@ -404,7 +405,7 @@ def sealed_package_json_urls(package_id: str) -> dict[str, str]:
 
 def _file_mime(kind: str, path: str, item: VaultItem) -> str:
     if kind == "media":
-        return item.media_mime or "video/mp4"
+        return served_media_mime(item)
     return media_type_for(path)
 
 
