@@ -21,6 +21,9 @@ async def resolve_package_resources(package_id: str, db: AsyncSession) -> list:
         from app.modules.music.router import get_playlist_sync_manifest
 
         manifest = await get_playlist_sync_manifest(item_id, db=db, hybrid=False)
-    if manifest.get("package_id") != package_id:
+    # The v2 contract nests the identity under ``package.id``; the flat
+    # ``package_id`` is the legacy spelling some older manifests still use.
+    manifest_id = (manifest.get("package") or {}).get("id") or manifest.get("package_id")
+    if manifest_id != package_id:
         raise HTTPException(status_code=400, detail="Music package identity mismatch")
     return manifest.get("resources", [])

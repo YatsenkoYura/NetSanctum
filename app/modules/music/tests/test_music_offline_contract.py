@@ -274,6 +274,12 @@ class MusicOfflineContractTests(unittest.TestCase):
         ):
             asyncio.run(capabilities.resolve_package_resources("song_7", object()))
 
+        # The v2 contract nests the identity under ``package.id``.
+        nested = {"package": {"id": "song_7"}, "resources": [{"url": "/music/audio/7"}]}
+        with patch.object(router, "get_song_sync_manifest", AsyncMock(return_value=nested)):
+            resources = asyncio.run(capabilities.resolve_package_resources("song_7", object()))
+        self.assertEqual(nested["resources"], resources)
+
     def test_playlist_manifest_and_templates_keep_package_scoped_detail_urls(self):
         playlist = SimpleNamespace(id=12, name="URLs", cover_path="cover.webp")
         db = Database(playlist, [])

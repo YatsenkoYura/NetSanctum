@@ -34,7 +34,10 @@ async def resolve_package_resources(package_id: str, db: AsyncSession) -> list:
         from app.modules.video_archiver.router import get_video_sync_manifest
 
         manifest = await get_video_sync_manifest(match.group(1), db=db, hybrid=False)
-    if manifest.get("package_id") != package_id:
+    # The v2 contract nests the identity under ``package.id``; the flat
+    # ``package_id`` is the legacy spelling some older manifests still use.
+    manifest_id = (manifest.get("package") or {}).get("id") or manifest.get("package_id")
+    if manifest_id != package_id:
         # The manifest names the package it built itself. A mismatch means the
         # id resolved to a different object, and serving under the wrong
         # identity would hand the client resources it never asked for.
