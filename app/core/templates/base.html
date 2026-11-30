@@ -208,10 +208,35 @@
     // ancestor with a handler of its own, and a link that stops propagation to keep
     // its parent from opening still has to be able to. At document, in the bubble
     // phase, stopping propagation would be too late to stop anything.
+    // Which of those events an element's action answers. An inline attribute
+    // named its event (`onclick`, `oninput`, `onchange`...); a `data-net-action`
+    // does not, and running it on every one of them ran a button twice — once
+    // on the focus a mouse press gives it, once on the click — which is how a
+    // dropdown opened and shut in the same press, a pin flipped back and a
+    // create button made two spaces. So the element's kind decides, the way the
+    // attribute it replaced did, and `data-net-on="input change"` overrides.
+    function netEventFits(el, type) {
+      const declared = el.dataset && el.dataset.netOn;
+      if (declared) return declared.split(/[\s,]+/).includes(type);
+      const tag = String(el.tagName || '').toUpperCase();
+      if (tag === 'FORM') return type === 'submit';
+      if (tag === 'SELECT') return type === 'change';
+      if (tag === 'TEXTAREA' || el.isContentEditable) return type === 'input' || type === 'keydown';
+      if (tag === 'INPUT') {
+        const kind = String(el.type || 'text').toLowerCase();
+        if (kind === 'checkbox' || kind === 'radio' || kind === 'file') return type === 'change';
+        if (kind === 'button' || kind === 'submit' || kind === 'reset' || kind === 'image') return type === 'click';
+        // Text-like fields: what is typed, and the key that typed it (the
+        // Enter-to-submit actions read `key` off the event).
+        return type === 'input' || type === 'keydown';
+      }
+      return type === 'click';
+    }
+
     for (const type of ['click', 'input', 'change', 'keydown', 'submit', 'focus']) {
       document.addEventListener(type, event => {
         const el = event.target.closest('[data-net-action]');
-        if (el) netRunAction(el.dataset.netAction, el, event);
+        if (el && netEventFits(el, type)) netRunAction(el.dataset.netAction, el, event);
       }, true);
     }
 

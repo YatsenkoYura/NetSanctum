@@ -114,6 +114,17 @@ cases.cleared_afterwards = window.netSanctumEvent === null;
   cases.event_cleared_after_throw = window.netSanctumEvent === null;
 })();
 
+// Which event an element answers: one per kind, as its inline attribute had.
+const fits = (props, type) => netEventFits(el(props), type);
+cases.button_click_only = ['click', 'focus', 'keydown', 'input'].map(t => fits({ tagName: 'BUTTON' }, t));
+cases.div_click_only = ['click', 'focus'].map(t => fits({ tagName: 'DIV' }, t));
+cases.text_input = ['input', 'keydown', 'focus', 'click', 'change'].map(t => fits({ tagName: 'INPUT', type: 'text' }, t));
+cases.textarea = ['input', 'keydown', 'focus', 'click'].map(t => fits({ tagName: 'TEXTAREA' }, t));
+cases.checkbox = ['change', 'click', 'input'].map(t => fits({ tagName: 'INPUT', type: 'checkbox' }, t));
+cases.select = ['change', 'click', 'focus'].map(t => fits({ tagName: 'SELECT' }, t));
+cases.form = ['submit', 'click'].map(t => fits({ tagName: 'FORM' }, t));
+cases.declared = ['focus', 'click', 'input'].map(t => fits({ tagName: 'INPUT', dataset: { netOn: 'focus input' } }, t));
+
 console.log(JSON.stringify(cases));
 """
 
@@ -370,6 +381,36 @@ def registered_actions(source: str) -> set[str]:
 
 def delegated_names(source: str) -> set[str]:
     return set(re.findall(r'data-net-action="([\w$]+)"', source))
+
+
+class EventKindTests(unittest.TestCase):
+    """An action runs on the one event its element's inline attribute named.
+
+    The dispatcher listens for six event types at once. Running every element's
+    action on all of them fired a button on focus *and* click — a dropdown that
+    opened and closed in one press, a pin that flipped back, two spaces from one
+    create button.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = run_node()
+
+    def test_buttons_and_other_elements_answer_click_alone(self):
+        self.assertEqual([True, False, False, False], self.cases["button_click_only"])
+        self.assertEqual([True, False], self.cases["div_click_only"])
+
+    def test_text_fields_answer_typing_and_its_key(self):
+        self.assertEqual([True, True, False, False, False], self.cases["text_input"])
+        self.assertEqual([True, True, False, False], self.cases["textarea"])
+
+    def test_choices_answer_change(self):
+        self.assertEqual([True, False, False], self.cases["checkbox"])
+        self.assertEqual([True, False, False], self.cases["select"])
+        self.assertEqual([True, False], self.cases["form"])
+
+    def test_an_element_can_name_its_events(self):
+        self.assertEqual([True, False, True], self.cases["declared"])
 
 
 class LayoutWiringTests(unittest.TestCase):
