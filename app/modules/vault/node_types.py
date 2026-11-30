@@ -66,6 +66,12 @@ FALLBACK_VIEW = "editor"
 MEDIA_TYPES: frozenset[str] = frozenset({NodeType.IMAGE, NodeType.VIDEO, NodeType.AUDIO})
 
 
+# Cards whose page is a text that can carry media under it: a note's pictures,
+# videos and voice recordings are cards of their own, linked by `parent_id`, and
+# shown inside the note from top to bottom instead of as tiles of their own.
+ATTACHMENT_PARENT_TYPES: frozenset[str] = frozenset({NodeType.NOTE, NodeType.BOOKMARK, NodeType.FOLDER})
+
+
 def view_for(node_type: str | NodeType | None) -> str:
     """The view a card of this type opens into.
 

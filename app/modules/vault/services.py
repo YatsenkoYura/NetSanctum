@@ -669,20 +669,35 @@ async def _assert_can_move_card(
 
 
 async def delete_vault_item(session: AsyncSession, item: VaultItem) -> None:
-    """Delete vault item."""
-    for path in (item.image_path, item.media_path, item.media_thumbnail_path):
-        if not path:
-            continue
-        try:
-            from app.core.storage import get_storage
+    """Delete a vault item, and the media a note carries with it.
 
-            get_storage().delete_file(path)
-        except Exception:
-            # The row is the record; a file that outlives it is litter, not a
-            # leak — it stays encrypted, and failing the delete over it would
-            # leave the card behind instead.
-            logger.debug("could not remove Vault file %s", path, exc_info=True)
-    await session.delete(item)
+    The database cascades `parent_id`, but not every engine enforces foreign
+    keys and no engine deletes files: a note's attachments are removed here,
+    rows and files, so neither outlives the note.
+    """
+    from app.core.storage import get_storage
+    from app.modules.vault.node_types import ATTACHMENT_PARENT_TYPES, MEDIA_TYPES
+
+    rows = [item]
+    if str(item.node_type or "note") in ATTACHMENT_PARENT_TYPES:
+        result = await session.execute(
+            select(VaultItem).where(
+                VaultItem.parent_id == item.id, VaultItem.node_type.in_(sorted(MEDIA_TYPES))
+            )
+        )
+        rows = [*result.scalars().all(), item]
+    for row in rows:
+        for path in (row.image_path, row.media_path, row.media_thumbnail_path):
+            if not path:
+                continue
+            try:
+                get_storage().delete_file(path)
+            except Exception:
+                # The row is the record; a file that outlives it is litter, not a
+                # leak — it stays encrypted, and failing the delete over it would
+                # leave the card behind instead.
+                logger.debug("could not remove Vault file %s", path, exc_info=True)
+        await session.delete(row)
     await session.commit()
 
 
@@ -753,9 +768,17 @@ async def list_vault_items(
     sort_order: str = "desc",
     limit: int = 100,
     offset: int = 0,
+    hide_attachments: bool = False,
 ) -> list[VaultItem]:
-    """List vault items with dynamic filtering."""
+    """List vault items with dynamic filtering.
+
+    `hide_attachments` leaves out the media that belongs to a note (see
+    `node_types.ATTACHMENT_PARENT_TYPES`): the grid shows the note, and the note
+    shows its media.
+    """
     stmt = select(VaultItem)
+    if hide_attachments:
+        stmt = stmt.where(~attachment_predicate())
 
     if is_archived is not None:
         stmt = stmt.where(VaultItem.is_archived == is_archived)
@@ -824,6 +847,37 @@ async def list_vault_items(
     stmt = stmt.order_by(*order_by)
     res = await session.execute(stmt.offset(offset).limit(limit))
     return list(res.scalars().all())
+
+
+def attachment_predicate():
+    """SQL: this row is media hanging under a note, not a card of its own."""
+    from sqlalchemy.orm import aliased
+
+    from app.modules.vault.node_types import ATTACHMENT_PARENT_TYPES, MEDIA_TYPES
+
+    parent = aliased(VaultItem)
+    return and_(
+        VaultItem.parent_id.is_not(None),
+        VaultItem.node_type.in_(sorted(MEDIA_TYPES)),
+        exists().where(
+            parent.id == VaultItem.parent_id,
+            parent.node_type.in_(sorted(ATTACHMENT_PARENT_TYPES)),
+        ),
+    )
+
+
+async def attachment_counts(session: AsyncSession, parent_ids: list[int]) -> dict[int, int]:
+    """How many media cards hang under each of these notes, in one query."""
+    from app.modules.vault.node_types import MEDIA_TYPES
+
+    if not parent_ids:
+        return {}
+    rows = await session.execute(
+        select(VaultItem.parent_id, func.count(VaultItem.id))
+        .where(VaultItem.parent_id.in_(parent_ids), VaultItem.node_type.in_(sorted(MEDIA_TYPES)))
+        .group_by(VaultItem.parent_id)
+    )
+    return {int(parent_id): int(count) for parent_id, count in rows.all()}
 
 
 async def list_vault_package_items(session: AsyncSession) -> list[VaultItem]:

@@ -464,6 +464,8 @@ class VaultItemResponse(BaseModel):
     is_sealed: bool = False
     is_locked: bool = False
     public_title: str | None = None
+    # How many pictures, videos and voice notes hang under this note.
+    attachments_count: int = 0
     created_at: datetime.datetime
     updated_at: datetime.datetime
 

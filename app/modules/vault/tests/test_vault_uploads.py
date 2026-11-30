@@ -169,6 +169,7 @@ class _UploadCase(unittest.TestCase):
             "width": None,
             "height": None,
             "poster": None,
+            "parent_id": None,
         }
         defaults.update(form)
         return asyncio.run(
@@ -348,6 +349,66 @@ class ReplaceImageTests(_UploadCase):
         self.assertEqual(423, raised.exception.status_code)
         self.db.expire_all()
         self.assertIsNone(self.db.get(VaultItem, row.id).image_path)
+
+
+class NoteAttachmentTests(_UploadCase):
+    """Media added to an open note hangs under it and is shown inside it."""
+
+    def note(self, node_type="note", collection_id=None) -> VaultItem:
+        row = VaultItem(
+            entry_type="thought", node_type=node_type, title="Заметка", tags=[], collection_id=collection_id
+        )
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    def test_an_upload_with_a_parent_belongs_to_that_note(self):
+        note = self.note()
+        payload = self.call(
+            upload(OGG + b"\x01" * 500, "v.ogg", "audio/ogg"), parent_id=note.id, collection_id=999
+        )
+        child = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(note.id, child.parent_id)
+        # The note's space, not whatever the form claimed.
+        self.assertIsNone(child.collection_id)
+
+    def test_only_notes_take_attachments(self):
+        picture = self.note(node_type="image")
+        with self.assertRaises(HTTPException) as raised:
+            self.call(upload(OGG + b"\x01" * 50, "v.ogg", "audio/ogg"), parent_id=picture.id)
+        self.assertEqual(422, raised.exception.status_code)
+        with self.assertRaises(HTTPException) as raised:
+            self.call(upload(OGG + b"\x01" * 50, "v.ogg", "audio/ogg"), parent_id=999)
+        self.assertEqual(404, raised.exception.status_code)
+
+    def test_the_grid_leaves_attachments_out_and_counts_them(self):
+        from app.modules.vault.services import attachment_counts, list_vault_items
+
+        note = self.note()
+        for name in ("a.ogg", "b.ogg"):
+            self.call(upload(OGG + b"\x01" * 50, name, "audio/ogg"), parent_id=note.id)
+        loose = self.call(upload(MP3 + b"\x00" * 50, "c.mp3", "audio/mpeg"))
+        session = _Session(self.db)
+        grid = asyncio.run(list_vault_items(session, hide_attachments=True))
+        self.assertEqual({note.id, loose["id"]}, {row.id for row in grid})
+        everything = asyncio.run(list_vault_items(session))
+        self.assertEqual(4, len(everything))
+        inside = asyncio.run(list_vault_items(session, parent_id=note.id))
+        self.assertEqual(2, len(inside))
+        self.assertEqual({note.id: 2}, asyncio.run(attachment_counts(session, [note.id, loose["id"]])))
+
+    def test_deleting_the_note_takes_its_media_and_files(self):
+        from app.modules.vault.services import delete_vault_item
+
+        note = self.note()
+        child = self.call(upload(OGG + b"\x01" * 500, "v.ogg", "audio/ogg"), parent_id=note.id)
+        path = self.db.get(VaultItem, child["id"]).media_path
+        self.assertTrue(self.storage.file_exists(path))
+        with patch("app.core.storage.get_storage", return_value=self.storage):
+            asyncio.run(delete_vault_item(_Session(self.db), self.db.get(VaultItem, note.id)))
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(VaultItem, child["id"]))
+        self.assertFalse(self.storage.file_exists(path))
 
 
 if __name__ == "__main__":

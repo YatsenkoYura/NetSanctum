@@ -183,6 +183,19 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 .vp-rate { min-width:44px !important; color:#2dd4bf !important; }
 @media (max-width: 640px) { .vp-vol, .vp-hide-sm { display:none !important; } }
 
+/* A note's media, stacked under its text. */
+.na-list { display:flex; flex-direction:column; gap:14px; padding-top:4px; }
+.na-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:#71717a; }
+.na-head span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.na-head button { flex:none; color:#52525b; font-size:14px; line-height:1; letter-spacing:0; }
+.na-head button:hover { color:#f87171; }
+.na-item { border:1px solid #27272a; background:#050506; }
+.na-item .na-body { display:flex; justify-content:center; background:#000; }
+.na-item .na-body img { display:block; max-width:100%; max-height:80vh; object-fit:contain; }
+.na-item .vp-video video { max-height:70vh; }
+.na-state { padding:18px; text-align:center; font-family:ui-monospace, monospace; font-size:11px; color:#71717a; }
+.na-badge { display:inline-flex; align-items:center; gap:6px; font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#2dd4bf; }
+
 /* Voice recorder. */
 .vu-rec-backdrop { position:fixed; inset:0; z-index:12500; display:grid; place-items:center; padding:1rem; background:rgba(0,0,0,.78); backdrop-filter:blur(6px); }
 .vu-rec-backdrop[hidden] { display:none; }
@@ -585,7 +598,9 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
           <div class="flex items-center gap-3">
             {% if not is_readonly %}<button type="button" data-net-action="pickEditorImage" data-net-args='[]'
                     class="text-[10px] text-zinc-500 hover:text-teal-400 uppercase font-bold"
-                    title="Картинку можно и вставить (Ctrl+V) или перетащить в открытую заметку">＋ Картинка</button>{% endif %}
+                    title="Картинки, видео и звук. Можно и вставить (Ctrl+V) или перетащить в открытую заметку">＋ Медиа</button>
+            <button type="button" id="vault-note-voice" data-net-action="openVoiceRecorder" data-net-args='[]'
+                    class="hidden text-[10px] text-zinc-500 hover:text-red-400 uppercase font-bold" title="Записать голосовую в эту заметку">● Голос</button>{% endif %}
             <span class="text-[10px] text-teal-400 uppercase font-bold" id="auto-save-status">Сохранено</span>
           </div>
         </div>
@@ -599,6 +614,9 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 
         <textarea id="editor-content" {% if is_readonly %}readonly{% else %}data-net-action="triggerAutoSave"{% endif %} rows="14" placeholder="Пишите мысли здесь..."
                   class="w-full bg-zinc-950 border border-zinc-800 p-4 text-xs text-zinc-200 focus:outline-none focus:border-teal-400 resize-y leading-relaxed font-mono"></textarea>
+
+        <!-- The note's own pictures, videos and voice notes, top to bottom. -->
+        <section id="editor-attachments" class="na-list hidden" aria-label="Медиа заметки"></section>
       </div>
 
       <!-- 4. MEDIA CARD: a picture or a video, with only a caption to edit -->
@@ -733,7 +751,8 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 <div id="vault-toast" class="vault-toast hidden" role="status" aria-live="polite"></div>
 
 {% if not is_readonly %}
-<input type="file" id="vault-editor-image-input" hidden accept="image/png,image/jpeg,image/gif,image/webp">
+<input type="file" id="vault-editor-image-input" hidden multiple
+       accept="image/png,image/jpeg,image/gif,image/webp,video/*,audio/*,.ogg,.opus,.m4a,.mkv,.flac">
 <input type="file" id="vault-upload-input" multiple hidden
        accept="image/png,image/jpeg,image/gif,image/webp,video/*,audio/*,.ogg,.opus,.m4a,.mkv,.flac">
 
@@ -1184,7 +1203,7 @@ if (!window.__vaultPasteBound) {
     const pastedImage = openNoteId() ? imageFromClipboard(e) : null;
     if (pastedImage) {
       e.preventDefault();
-      await attachImageToOpenNote(pastedImage);
+      attachToOpenNote([pastedImage]);
       return;
     }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -1306,14 +1325,25 @@ async function createNoteWithImage(base64Img) {
 
 
 
-// ── A PICTURE FOR THE OPEN NOTE ───────────────────────────────────────────
-/* Pasted, dropped or picked while a note is open, a picture belongs to that
-   note: it becomes the note's image instead of a separate card next to it. A
-   note shows one picture, so a second one replaces the first (after asking). */
+// ── A NOTE'S MEDIA ───────────────────────────────────────────────────────
+/* Pictures, videos and voice notes added to an open note — picked, pasted,
+   dropped or recorded — are cards of their own linked to the note (`parent_id`)
+   and shown inside it under the text, top to bottom, in the order they came.
+   The grid shows the note with a count instead of a tile per file. */
+const ATTACHMENT_PARENT_TYPES = new Set(['note', 'bookmark', 'folder']);
+let vaultNotePlayers = [];
+
 function openNoteId() {
   if (activeView !== 'editor' || readOnlyMode) return null;
   const id = Number(document.getElementById('editor-id')?.value);
   return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+function isNoteAttachment(item, byId) {
+  if (!item || !item.parent_id || !isMediaCard(item)) return false;
+  const parent = byId ? byId.get(Number(item.parent_id)) : window._vaultCache[item.parent_id];
+  // Unknown parent: trust the type rule the server applies.
+  return !parent || ATTACHMENT_PARENT_TYPES.has(parent.node_type || 'note');
 }
 
 function pickEditorImage() {
@@ -1323,38 +1353,83 @@ function pickEditorImage() {
   input.click();
 }
 
-async function attachImageToOpenNote(file) {
-  const id = openNoteId();
-  if (!id || !file) return false;
-  const card = window._vaultCache[id];
-  if (card && (card.has_image || safeImageUrl(card.og_image))
-      && !(await vaultConfirm('Заменить картинку этой заметки?', { confirmLabel: 'Заменить' }))) return true;
-  const status = document.getElementById('auto-save-status');
-  if (status) status.innerText = 'Загрузка картинки…';
-  const form = new FormData();
-  form.append('file', file, file.name || 'image');
-  try {
-    const response = await fetch(`/api/vault/items/${pathSegment(id)}/image`, {
-      method: 'PUT',
-      headers: vaultUnlockHeader({}),
-      body: form,
-    });
-    if (!response.ok) {
-      let detail = 'Не удалось добавить картинку';
-      try { const body = await response.json(); if (typeof body.detail === 'string') detail = body.detail; } catch (e) { /* not JSON */ }
-      if (response.status === 423) openUnlockModal(currentCollectionId, null, null);
-      throw new Error(detail);
-    }
-    const fresh = Object.assign({}, window._vaultCache[id] || {}, { has_image: true, og_image: null });
-    updateCachedItem(fresh);
-    if (openNoteId() === id) openEditorView(fresh);
-    if (status) status.innerText = 'Сохранено';
-    return true;
-  } catch (error) {
-    if (status) status.innerText = 'Ошибка';
-    showToast(error.message || 'Не удалось добавить картинку', true);
-    return true;
+function attachToOpenNote(files) {
+  const noteId = openNoteId();
+  if (!noteId) return false;
+  uploadFiles(files, { parent_id: noteId });
+  return true;
+}
+
+function stopNotePlayers() {
+  vaultNotePlayers.forEach(player => player.stop());
+  vaultNotePlayers = [];
+}
+
+async function noteAttachments(noteId) {
+  if (packageMode) {
+    const all = await packageItemsPromise;
+    return (all || []).filter(item => Number(item.parent_id) === Number(noteId) && isMediaCard(item))
+      .sort((a, b) => Number(a.id) - Number(b.id));
   }
+  return requestJson(
+    `/api/vault/items?parent_id=${encodeURIComponent(noteId)}&sort_by=created_at&sort_order=asc&limit=200&is_archived=false`,
+    {}, 'Не удалось загрузить медиа заметки');
+}
+
+function attachmentHtml(card) {
+  const kind = isAudioCard(card) ? 'audio' : isVideoCard(card) ? 'video' : 'image';
+  const label = kind === 'audio' ? '♪ Аудио' : kind === 'video' ? '▶ Видео' : '▣ Картинка';
+  const name = String(card.title || '').trim();
+  const remove = readOnlyMode ? '' : `<button type="button" data-note-remove="${Number(card.id)}" title="Убрать из заметки" aria-label="Убрать">×</button>`;
+  let body;
+  if (card.is_locked) {
+    body = `<div class="na-state">🔒 Зашифровано — разблокируйте пространство</div>`;
+  } else if (kind === 'image') {
+    const url = safeImageUrl(card.og_image) || itemImageUrl(card);
+    body = url ? `<div class="na-body">${vaultImgTag(card, url, '')}</div>` : `<div class="na-state">Изображение недоступно</div>`;
+  } else if (card.has_media && card.media_status !== 'blind') {
+    const poster = safeImageUrl(card.og_image);
+    const posterAttr = poster && !isVaultFileUrl(poster) ? poster : '';
+    body = vaultPlayerHtml(card, kind, posterAttr);
+  } else {
+    body = `<div class="na-state">${escapeHtml(statusLabel(card.media_status))}</div>`;
+  }
+  return `<article class="na-item" data-note-media="${Number(card.id)}">
+    <div class="na-head"><span>${label}${name ? ' · ' + escapeHtml(name) : ''}</span>${remove}</div>${body}</article>`;
+}
+
+async function renderNoteAttachments(noteId) {
+  const host = document.getElementById('editor-attachments');
+  if (!host) return;
+  stopNotePlayers();
+  let cards = [];
+  try { cards = await noteAttachments(noteId) || []; } catch (error) { cards = []; }
+  // The note may have been closed or switched while this was loading.
+  if (Number(document.getElementById('editor-id')?.value) !== Number(noteId) || activeView !== 'editor') return;
+  cards.forEach(card => { window._vaultCache[card.id] = card; });
+  host.innerHTML = cards.map(attachmentHtml).join('');
+  host.classList.toggle('hidden', cards.length === 0);
+  host.querySelectorAll('[data-vp-root]').forEach(root => {
+    const card = window._vaultCache[Number(root.closest('[data-note-media]').dataset.noteMedia)];
+    const player = bindVaultPlayer(root, card, isAudioCard(card) ? 'audio' : 'video');
+    if (player) vaultNotePlayers.push(player);
+  });
+  host.querySelectorAll('[data-note-remove]').forEach(button => {
+    button.addEventListener('click', () => removeNoteAttachment(Number(button.dataset.noteRemove), noteId));
+  });
+  bindVaultFileImages(host);
+  const note = window._vaultCache[noteId];
+  if (note && note.attachments_count !== cards.length) {
+    updateCachedItem(Object.assign({}, note, { attachments_count: cards.length }));
+  }
+}
+
+async function removeNoteAttachment(id, noteId) {
+  if (!(await vaultConfirm('Убрать это медиа из заметки? Файл будет удалён.'))) return;
+  const done = await mutationJson(`/api/vault/items/${pathSegment(id)}`, { method: 'DELETE' }, 'Не удалось удалить');
+  if (!done) return;
+  delete window._vaultCache[id];
+  renderNoteAttachments(noteId);
 }
 
 function imageFromClipboard(event) {
@@ -1558,6 +1633,7 @@ async function uploadOne(file, extra = {}) {
     if (facts.width) form.append('width', String(facts.width));
     if (facts.height) form.append('height', String(facts.height));
     if (facts.poster && facts.poster.length < 2 * 1024 * 1024) form.append('poster', facts.poster);
+    if (facts.parent_id) form.append('parent_id', String(facts.parent_id));
     const created = await sendUpload(form, (fraction) => row && row.progress(fraction));
     if (row) row.done();
     return created;
@@ -1581,7 +1657,13 @@ function uploadFiles(files, extra = {}) {
   accepted.forEach((file) => {
     vaultUploadQueue = vaultUploadQueue.then(async () => {
       const created = await uploadOne(file, extra);
-      if (created) { loadWorkspace(); loadVaultSummary(); }
+      if (!created) return;
+      if (extra.parent_id && Number(document.getElementById('editor-id')?.value) === Number(extra.parent_id) && activeView === 'editor') {
+        renderNoteAttachments(extra.parent_id);
+      } else {
+        loadWorkspace();
+      }
+      loadVaultSummary();
     });
   });
 }
@@ -1647,8 +1729,11 @@ function resetVoiceRecorder() {
 
 function openVoiceRecorder() {
   document.getElementById('plus-dropdown')?.classList.remove('show');
+  // Opened from a note, the recording goes into that note.
+  vaultVoice.parentId = openNoteId();
   if (!voiceSupported()) return showToast('Запись звука недоступна в этом браузере', true);
   resetVoiceRecorder();
+  if (vaultVoice.parentId) document.getElementById('vault-voice-hint').textContent = 'Запись добавится в эту заметку.';
   document.getElementById('vault-voice-backdrop').hidden = false;
 }
 
@@ -1713,7 +1798,9 @@ function saveVoiceRecording() {
   const name = voiceFileName(type);
   const file = new File([vaultVoice.blob], name, { type });
   // A browser recording carries no duration in its header; the timer knows it.
-  uploadFiles([file], { duration: vaultVoice.elapsed, title: name.replace(/\.[^.]+$/, '') });
+  const extra = { duration: vaultVoice.elapsed, title: name.replace(/\.[^.]+$/, '') };
+  if (vaultVoice.parentId) extra.parent_id = vaultVoice.parentId;
+  uploadFiles([file], extra);
   cancelVoiceRecorder();
 }
 
@@ -1735,9 +1822,12 @@ function __vaultBindUploads() {
   const noteImage = document.getElementById('vault-editor-image-input');
   if (noteImage && !noteImage.dataset.vaultBound) {
     noteImage.dataset.vaultBound = '1';
-    noteImage.addEventListener('change', () => { if (noteImage.files[0]) attachImageToOpenNote(noteImage.files[0]); });
+    noteImage.addEventListener('change', () => { if (noteImage.files.length) attachToOpenNote(noteImage.files); });
   }
-  if (voiceSupported()) document.getElementById('vault-voice-option')?.classList.remove('hidden');
+  if (voiceSupported()) {
+    document.getElementById('vault-voice-option')?.classList.remove('hidden');
+    document.getElementById('vault-note-voice')?.classList.remove('hidden');
+  }
 }
 
 // Attach Drag & Drop to Main Workspace Area (re-attached per navigation:
@@ -1765,14 +1855,8 @@ function __vaultAttachRootDrop() {
       // as text, as everything that was not a picture used to be, turned a
       // dropped video into a note full of binary.
       const media = Array.from(files).filter(isUploadableMedia);
-      const noteImage = openNoteId() ? media.find(file => /^image\//i.test(file.type)) : null;
-      if (noteImage) {
-        // Into the open note: its picture, not a new card. Anything else
-        // dropped alongside still becomes cards of its own.
-        await attachImageToOpenNote(noteImage);
-        media.splice(media.indexOf(noteImage), 1);
-      }
-      if (media.length) uploadFiles(media);
+      // Into an open note, media becomes the note's own; elsewhere, cards.
+      if (media.length && !attachToOpenNote(media)) uploadFiles(media);
       for (let file of files) {
         if (isUploadableMedia(file)) continue;
         if (file.name.endsWith('.csv') || file.type === 'text/csv') {
@@ -2753,10 +2837,14 @@ function openEditorView(item) {
   document.getElementById('view-whiteboard-container').classList.add('hidden');
   document.getElementById('view-editor-container').classList.remove('hidden');
   syncVaultHash();
+  const attachments = document.getElementById('editor-attachments');
+  if (attachments) { stopNotePlayers(); attachments.replaceChildren(); attachments.classList.add('hidden'); }
+  renderNoteAttachments(item.id);
 }
 
 async function closeEditorView() {
   if (activeView !== 'editor') return;
+  stopNotePlayers();
   clearTimeout(autoSaveTimer);
   const savePromise = saveCurrentEditorData();
   document.getElementById('view-editor-container').classList.add('hidden');
@@ -4474,7 +4562,16 @@ async function loadWorkspace({append = false} = {}) {
       );
       const packagedItems = await packageItemsPromise;
       const normalizedSearch = search.toLowerCase();
+      // The same rule the live grid gets from the server: a note's media is
+      // shown inside the note, and the note carries the count.
+      const byId = new Map(packagedItems.map(item => [Number(item.id), item]));
+      const counts = new Map();
+      packagedItems.forEach(item => {
+        if (isNoteAttachment(item, byId)) counts.set(Number(item.parent_id), (counts.get(Number(item.parent_id)) || 0) + 1);
+      });
+      packagedItems.forEach(item => { item.attachments_count = counts.get(Number(item.id)) || 0; });
       const filteredItems = packagedItems.filter(item => {
+        if (isNoteAttachment(item, byId)) return false;
         if (currentCollectionId && item.collection_id !== currentCollectionId) return false;
         if (vaultTypeFilter && (item.node_type || 'note') !== vaultTypeFilter) return false;
         if (!normalizedSearch) return true;
@@ -4490,6 +4587,7 @@ async function loadWorkspace({append = false} = {}) {
       if (currentCollectionId) url += `&collection_id=${currentCollectionId}`;
       if (search) url += `&q=${encodeURIComponent(search)}`;
       if (vaultTypeFilter) url += `&node_type=${encodeURIComponent(vaultTypeFilter)}`;
+      url += '&hide_attachments=true';
       const page = await requestJson(url, {}, 'Не удалось загрузить Vault');
       hasMore = page.length > 200;
       const visiblePage = page.slice(0, 200);
@@ -4668,6 +4766,8 @@ function renderTiles(items) {
         ` : ''}
 
         ${miniTableHtml}
+
+        ${item.attachments_count ? `<div class="na-badge cursor-pointer" data-net-action="${openAction}" data-net-args='[${itemId}]'>▣ ${Number(item.attachments_count)} медиа</div>` : ''}
 
         ${tileFooterHtml(item, itemId, openAction, false)}
       </div>

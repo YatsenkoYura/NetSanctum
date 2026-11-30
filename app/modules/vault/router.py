@@ -36,7 +36,7 @@ from app.modules.vault.images import (
     media_type_for,
 )
 from app.modules.vault.models import VaultCollection, VaultItem
-from app.modules.vault.node_types import NodeType, capture_kind
+from app.modules.vault.node_types import ATTACHMENT_PARENT_TYPES, NodeType, capture_kind
 from app.modules.vault.package_snapshot import (
     PACKAGE_STATIC_ASSETS,
     load_scope,
@@ -106,6 +106,7 @@ from app.modules.vault.services import (
     VaultDissolveError,
     VaultMergeError,
     VaultOrderError,
+    attachment_counts,
     create_captured_item,
     create_collection,
     create_vault_item,
@@ -230,6 +231,7 @@ async def get_items(
     offset: int = Query(0, ge=0),
     package_id: str | None = Query(None),
     include_images: bool = Query(False),
+    hide_attachments: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
     unlock_token: str = UNLOCK_HEADER,
@@ -253,9 +255,11 @@ async def get_items(
         sort_order=sort_order,
         limit=limit,
         offset=offset,
+        hide_attachments=hide_attachments,
     )
     if package_id:
         return [serialize_package_item(item, VAULT_PACKAGE_ID) for item in items]
+    counts = await attachment_counts(db, [item.id for item in items])
 
     # Sealed collections are opened here, in the one place that reads a whole page
     # of items, so no other endpoint has to remember to do it.
@@ -270,6 +274,7 @@ async def get_items(
             item,
             locked=item.collection_id in locked,
         )
+        payload["attachments_count"] = counts.get(item.id, 0)
         serialized.append(
             await attach_media_url(
                 payload, item, locked=item.collection_id in locked, unlock_token=unlock_token
@@ -455,11 +460,15 @@ async def upload_item(
     width: int | None = Form(None),
     height: int | None = Form(None),
     poster: str | None = Form(None),
+    parent_id: int | None = Form(None),
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user),
     unlock_token: str = UNLOCK_HEADER,
 ):
     """A card from a file the owner picked, dropped or recorded in the dashboard.
+
+    With `parent_id` the file belongs to that note: it is created in the note's
+    space and shown inside the note, top to bottom, instead of in the grid.
 
     Pictures become image cards, videos video cards, sound audio cards. The type
     comes from the file's own bytes (see `uploads.classify_upload`). Storage
@@ -481,6 +490,15 @@ async def upload_item(
     except UploadRejectedError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    if parent_id is not None:
+        parent = await get_vault_item(db, parent_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Vault item not found")
+        if str(parent.node_type or NodeType.NOTE) not in ATTACHMENT_PARENT_TYPES:
+            raise HTTPException(status_code=422, detail="Медиа можно прикрепить только к заметке")
+        # The note's space, whatever the form said: an attachment never lives
+        # apart from its note.
+        collection_id = parent.collection_id
     collection = await collection_for(db, collection_id)
     if collection_id is not None and collection is None:
         raise HTTPException(status_code=404, detail="Vault collection not found")
@@ -507,6 +525,7 @@ async def upload_item(
         og_image=og_image,
         collection_id=collection_id,
         public_title=public_title,
+        parent_id=parent_id,
     )
     item = await create_vault_item(db, item_in, commit=not sealed)
 
