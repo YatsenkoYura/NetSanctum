@@ -152,6 +152,7 @@ class _UploadCase(unittest.TestCase):
         for target in (
             "app.modules.vault.router.get_storage",
             "app.modules.vault.images.get_storage",
+            "app.modules.vault.file_rekey.get_storage",
         ):
             patcher = patch(target, return_value=self.storage)
             patcher.start()
@@ -409,6 +410,130 @@ class NoteAttachmentTests(_UploadCase):
         self.db.expire_all()
         self.assertIsNone(self.db.get(VaultItem, child["id"]))
         self.assertFalse(self.storage.file_exists(path))
+
+
+class MoveKeepsFilesReadableTests(_UploadCase):
+    """A card's files follow it between spaces, under the new space's key."""
+
+    def two_sealed(self):
+        a, a_private = self.sealed_collection(5)
+        b, b_private = self.sealed_collection(6)
+        return a, a_private, b, b_private
+
+    def sealed_collection(self, collection_id=5):
+        from app.modules.vault.crypto import generate_inbox_keypair
+
+        private, public = generate_inbox_keypair()
+        row = VaultCollection(
+            id=collection_id,
+            name=f"Закрытое {collection_id}",
+            is_encrypted=True,
+            public_name="Зашифрованный Vault",
+            inbox_public_key=base64.b64encode(public).decode(),
+        )
+        self.db.add(row)
+        self.db.commit()
+        return row, private
+
+    def uploaded(self, collection, private, data=None):
+        from app.modules.vault.sealing import derive_file_key
+
+        key = derive_file_key(private, collection.id)
+        data = data or OGG + bytes(range(256)) * 700
+        with patch("app.modules.vault.router.file_key_for_write", AsyncMock(return_value=(key, False))):
+            payload = self.call(upload(data, "v.ogg", "audio/ogg"), collection_id=collection.id)
+        return self.db.get(VaultItem, payload["id"]), data
+
+    def test_sealed_to_sealed_media_opens_under_the_target_key(self):
+        from app.modules.vault.sealing import derive_file_key, move_sealed_item
+
+        a, a_private, b, b_private = self.two_sealed()
+        row, data = self.uploaded(a, a_private)
+        old_path = row.media_path
+        b_key = derive_file_key(b_private, b.id)
+        asyncio.run(move_sealed_item(_Session(self.db), row, b, a_private, target_file_key=b_key))
+        self.db.expire_all()
+        moved = self.db.get(VaultItem, row.id)
+        self.assertEqual(b.id, moved.collection_id)
+        self.assertTrue(moved.media_path.startswith(f"vault/{b.id}/{row.id}/"))
+        self.assertEqual(data, self.read_media(moved, key=b_key))
+        self.assertIsNone(moved.media_key_wrap)
+        self.assertFalse(self.storage.file_exists(old_path))
+
+    def test_sealed_to_a_locked_sealed_space_becomes_a_blind_write(self):
+        from app.modules.vault.sealing import move_sealed_item
+
+        a, a_private, b, _b_private = self.two_sealed()
+        row, _data = self.uploaded(a, a_private)
+        asyncio.run(move_sealed_item(_Session(self.db), row, b, a_private, target_file_key=None))
+        self.db.expire_all()
+        moved = self.db.get(VaultItem, row.id)
+        self.assertEqual("blind", moved.media_status)
+        self.assertIsNotNone(moved.media_key_wrap)
+
+    def test_a_blind_file_can_be_moved_out_of_an_unlocked_space(self):
+        from app.modules.vault.sealing import derive_file_key, move_sealed_item
+
+        a, a_private, b, b_private = self.two_sealed()
+        data = OGG + b"\x05" * 3000
+        with patch("app.modules.vault.router.file_key_for_write", AsyncMock(return_value=(None, True))):
+            payload = self.call(upload(data, "v.ogg", "audio/ogg"), collection_id=a.id)
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual("blind", row.media_status)
+        b_key = derive_file_key(b_private, b.id)
+        asyncio.run(move_sealed_item(_Session(self.db), row, b, a_private, target_file_key=b_key))
+        self.db.expire_all()
+        moved = self.db.get(VaultItem, row.id)
+        self.assertEqual(data, self.read_media(moved, key=b_key))
+        self.assertEqual("completed", moved.media_status)
+
+    def test_a_plain_card_filed_into_a_sealed_space_keeps_its_files(self):
+        from app.modules.vault.schemas import VaultItemUpdate
+        from app.modules.vault.sealing import derive_file_key
+        from app.modules.vault.services import update_vault_item
+
+        b, b_private = self.sealed_collection(6)
+        payload = self.call(upload(MP3 + bytes(range(200)) * 50, "m.mp3", "audio/mpeg"))
+        row = self.db.get(VaultItem, payload["id"])
+        data = self.read_media(row)
+        b_key = derive_file_key(b_private, b.id)
+        asyncio.run(
+            update_vault_item(
+                _Session(self.db), row, VaultItemUpdate(collection_id=b.id), target_file_key=b_key
+            )
+        )
+        self.db.expire_all()
+        moved = self.db.get(VaultItem, row.id)
+        self.assertEqual(b.id, moved.collection_id)
+        self.assertEqual(data, self.read_media(moved, key=b_key))
+
+    def test_a_failure_leaves_no_new_files_and_the_old_ones_in_place(self):
+        from app.modules.vault.sealing import derive_file_key, move_sealed_item
+
+        a, a_private, b, b_private = self.two_sealed()
+        row, _data = self.uploaded(a, a_private)
+        old_path = row.media_path
+        before = (
+            {p for p in Path(self.storage.root).rglob("*") if p.is_file()}
+            if hasattr(self.storage, "root")
+            else None
+        )
+        with patch("app.modules.vault.sealing.seal_item", side_effect=RuntimeError("boom")):
+            from app.modules.vault.sealing import VaultMoveError
+
+            with self.assertRaises(VaultMoveError):
+                asyncio.run(
+                    move_sealed_item(
+                        _Session(self.db), row, b, a_private, target_file_key=derive_file_key(b_private, b.id)
+                    )
+                )
+        self.db.expire_all()
+        again = self.db.get(VaultItem, row.id)
+        self.assertEqual(a.id, again.collection_id)
+        self.assertEqual(old_path, again.media_path)
+        self.assertTrue(self.storage.file_exists(old_path))
+        if before is not None:
+            self.assertEqual(before, {p for p in Path(self.storage.root).rglob("*") if p.is_file()})
 
 
 if __name__ == "__main__":

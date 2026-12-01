@@ -578,6 +578,56 @@ class SealedResourcesTests(SealedPackageTestCase):
             ):
                 self.assertEqual(data, b"".join(_plaintext_media_chunks("vault/new.mp4.enc", key)))
 
+    def test_a_file_under_the_wrong_key_does_not_fail_the_whole_package(self):
+        """A card moved before files followed it still has its media under the old key."""
+        import tempfile
+        from pathlib import Path
+
+        from app.core.nsp2_reader import open_nsp2
+        from app.core.storage import LocalStorage
+        from app.modules.vault.crypto import generate_inbox_keypair
+        from app.modules.vault.sealed_package import build_sealed_nsp_file, sealed_nsp_package_info
+        from app.modules.vault.sealing import derive_file_key
+
+        row, private = self.sealed_collection()
+        good = self.sealed_item(item_id=40)
+        bad = self.sealed_item(item_id=41)
+        other_private, _ = generate_inbox_keypair()
+        passphrase = "sealed-collection-passphrase"
+        data = bytes(range(256)) * 300
+        with tempfile.TemporaryDirectory() as directory:
+            storage = LocalStorage(str(Path(directory) / "storage"))
+            storage.save_file_encrypted_seekable(
+                io.BytesIO(data),
+                "vault/5/40/good.mp4.enc",
+                key=derive_file_key(private, row.id),
+                length=len(data),
+            )
+            storage.save_file_encrypted_seekable(
+                io.BytesIO(data),
+                "vault/5/41/bad.mp4.enc",
+                key=derive_file_key(other_private, 99),
+                length=len(data),
+            )
+            good.media_path, bad.media_path = "vault/5/40/good.mp4.enc", "vault/5/41/bad.mp4.enc"
+            self.db.commit()
+            with (
+                patch("app.modules.vault.sealed_package.get_storage", return_value=storage),
+                patch("app.modules.vault.package_snapshot.get_storage", return_value=storage),
+            ):
+                package = asyncio.run(
+                    build_sealed_nsp_file(
+                        _Async(self.db), row, private, passphrase, sealed_nsp_package_info(row), _page
+                    )
+                )
+            try:
+                container = open_nsp2(package, passphrase=passphrase)
+                urls = {e["url"] for e in container.index["entries"]}
+                self.assertIn("/api/vault/items/40/media?package_id=vault_sealed_5", urls)
+                self.assertNotIn("/api/vault/items/41/media?package_id=vault_sealed_5", urls)
+            finally:
+                package.close()
+
     def test_package_info_carries_root_url_at_both_levels(self):
         from app.modules.vault.sealed_package import sealed_nsp_package_info, sealed_viewer_url
         from app.modules.vault.sealing import sealed_package_id

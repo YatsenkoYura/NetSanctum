@@ -1434,8 +1434,13 @@ async def update_sealed_item(
     decide whether this Vault is locked; looking them up again would be a second
     round-trip to Redis for nothing.
     """
+    changes = update_in.model_dump(exclude_unset=True)
+    if changes.get("parent_id") is not None:
+        from app.modules.vault.services import _assert_can_stack
+
+        await _assert_can_stack(session, item, int(changes["parent_id"]), item.collection_id)
     open_item(private_key, item)
-    for field, value in update_in.model_dump(exclude_unset=True).items():
+    for field, value in changes.items():
         setattr(item, field, value)
     item.updated_at = datetime.datetime.utcnow()
     if file_key is not None:
@@ -1638,6 +1643,8 @@ async def move_sealed_item(
     item: VaultItem,
     target: VaultCollection,
     source_private_key: bytes,
+    *,
+    target_file_key: bytes | None = None,
 ) -> VaultItem:
     """Move a sealed card into another sealed collection, keeping it readable.
 
@@ -1673,11 +1680,49 @@ async def move_sealed_item(
     for row in rows:
         if row.sealed_payload:
             open_item(source_private_key, row)
-    for row in rows:
-        row.collection_id = target.id
-        row.updated_at = datetime.datetime.utcnow()
-        seal_item(row, key)
-    await session.commit()
+    # The files are under the source space's file key (or a blind key wrapped
+    # to its inbox): re-encrypt them for the target before anything commits, or
+    # the card arrives with media the new space cannot decrypt.
+    import asyncio
+
+    from app.modules.vault.file_rekey import RekeyPlan, rekey_row_files
+
+    plan = RekeyPlan()
+    try:
+        for row in rows:
+            source_id = row.collection_id
+            await asyncio.to_thread(
+                rekey_row_files,
+                row,
+                plan,
+                source_collection_id=source_id,
+                source_private_key=source_private_key,
+                source_file_key=derive_file_key(source_private_key, source_id) if source_id else None,
+                target_id=target.id,
+                target_file_key=target_file_key,
+                target_inbox_public_b64=target.inbox_public_key,
+            )
+        for row in rows:
+            row.collection_id = target.id
+            row.updated_at = datetime.datetime.utcnow()
+            seal_item(row, key)
+        await session.commit()
+    except VaultMoveError:
+        await session.rollback()
+        plan.discard_written()
+        raise
+    except Exception as exc:
+        await session.rollback()
+        plan.discard_written()
+        logger.warning("moving item %s: its files could not be re-encrypted", item.id, exc_info=True)
+        raise VaultMoveError(
+            "Не удалось перешифровать файлы карточки для нового пространства. Карточка осталась на месте."
+        ) from exc
+    except BaseException:
+        await session.rollback()
+        plan.discard_written()
+        raise
+    plan.discard_stale()
     await session.refresh(item)
     return item
 

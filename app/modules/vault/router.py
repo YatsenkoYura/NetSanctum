@@ -1124,25 +1124,38 @@ async def update_item(
         # card would arrive as ciphertext nothing in that space can open.
         if "collection_id" in changed:
             target = await collection_for(db, update_in.collection_id) if update_in.collection_id else None
+            # The target's file key when this tab has it open; otherwise the
+            # files travel as a blind write its next unlock finalizes.
+            target_key = (
+                (await file_key_for_write(target, unlock_token))[0] if is_sealed_collection(target) else None
+            )
             try:
-                updated = await move_sealed_item(db, item, target, private_key)
+                updated = await move_sealed_item(db, item, target, private_key, target_file_key=target_key)
             except VaultMoveError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             payload = _apply_lock_state(_serialize_full_item(updated), updated, locked=False)
             return await attach_media_url(payload, updated, locked=False, unlock_token=unlock_token)
-        updated = await update_sealed_item(
-            db,
-            item,
-            update_in,
-            private_key,
-            require_inbox_public_key(collection),
-            file_key=(await file_key_for_write(collection, unlock_token))[0],
-        )
+        try:
+            updated = await update_sealed_item(
+                db,
+                item,
+                update_in,
+                private_key,
+                require_inbox_public_key(collection),
+                file_key=(await file_key_for_write(collection, unlock_token))[0],
+            )
+        except VaultMoveError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         payload = _apply_lock_state(_serialize_full_item(updated), updated, locked=False)
         return await attach_media_url(payload, updated, locked=False, unlock_token=unlock_token)
 
+    target_key = None
+    if "collection_id" in update_in.model_dump(exclude_unset=True) and update_in.collection_id:
+        target = await collection_for(db, update_in.collection_id)
+        if is_sealed_collection(target):
+            target_key = (await file_key_for_write(target, unlock_token))[0]
     try:
-        updated = await update_vault_item(db, item, update_in)
+        updated = await update_vault_item(db, item, update_in, target_file_key=target_key)
     except VaultMoveError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     payload = _apply_lock_state(_serialize_full_item(updated), updated, locked=False)

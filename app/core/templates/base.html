@@ -236,6 +236,10 @@
     for (const type of ['click', 'input', 'change', 'keydown', 'submit', 'focus']) {
       document.addEventListener(type, event => {
         const el = event.target.closest('[data-net-action]');
+        // A page may claim a click for itself (the Vault grid does while cards
+        // are being selected: a tap then selects, it never opens). The claim is
+        // made here because this listener runs first, in the capture phase.
+        if (el && type === 'click' && typeof window.netSanctumClickGuard === 'function' && window.netSanctumClickGuard(event, el)) return;
         if (el && netEventFits(el, type)) netRunAction(el.dataset.netAction, el, event);
       }, true);
     }

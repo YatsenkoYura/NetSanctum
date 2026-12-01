@@ -63,8 +63,18 @@
 .tile-card.vault-dragging { opacity:.35; }
 .vault-drop-line { position:absolute; left:0; top:0; bottom:0; width:2px; background:#2dd4bf; box-shadow:0 0 6px rgba(45,212,191,.7); z-index:6; pointer-events:none; }
 .tile-card.vault-drop-before { border-color:#2dd4bf; }
-.tile-card[draggable="true"] { cursor:grab; }
-.tile-card[draggable="true"]:active { cursor:grabbing; }
+/* The handle at the bottom of a card is the only part that drags or selects;
+   the rest of the card opens it. */
+.tile-card { -webkit-touch-callout:none; }
+.tile-grip-row { display:flex; justify-content:center; padding:0; border-top:1px solid #18181b; }
+.tile-grip { display:flex; align-items:center; justify-content:center; gap:3px; min-width:72px; height:22px; padding:0 18px;
+  cursor:grab; touch-action:manipulation; user-select:none; -webkit-user-select:none; border-radius:0; }
+.tile-grip:active { cursor:grabbing; }
+.tile-grip i { display:block; width:4px; height:4px; border-radius:50%; background:#3f3f46; }
+.tile-grip:hover i, .tile-grip:focus-visible i { background:#2dd4bf; }
+.tile-grip:focus-visible { outline:1px solid #2dd4bf; outline-offset:-1px; }
+.tile-card.vault-selected .tile-grip i { background:#2dd4bf; }
+@media (pointer: coarse) { .tile-grip { height:34px; min-width:96px; } .tile-grip i { width:5px; height:5px; } }
 
 /* Selection mode */
 .tile-card.vault-selected { border-color:#2dd4bf; background:rgba(45,212,191,.06); }
@@ -76,12 +86,73 @@
   border-radius:50%; line-height:1;
 }
 /* Hide reorder cursor in selection mode */
-body.vault-selection-mode .tile-card { cursor:default; }
-body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
+body.vault-selection-mode .tile-card { cursor:pointer; user-select:none; -webkit-user-select:none; }
+body.vault-selection-mode .tile-card * { cursor:pointer; }
+
+/* A stack: cards dropped onto a cover hang under it as one line each. */
+.tile-stackbar { border-top:1px solid #27272a; background:#0c0c0e; }
+.tile-stacktoggle { display:flex; align-items:center; gap:6px; width:100%; padding:6px 12px; font-size:10px; font-weight:800; color:#a1a1aa; text-transform:uppercase; background:none; border:0; cursor:pointer; text-align:left; }
+.tile-stacktoggle:hover { color:#2dd4bf; }
+.stack-child { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 18px; border-top:1px solid #1c1c1f; font-size:11px; color:#d4d4d8; }
+.stack-child .stack-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+.stack-child .stack-title:hover { color:#2dd4bf; }
+.stack-child button { flex-shrink:0; font-size:10px; font-weight:700; color:#71717a; background:none; border:0; cursor:pointer; text-transform:uppercase; }
+.stack-child button:hover { color:#fff; }
+.stack-child button.stack-out:hover { color:#f87171; }
+/* The middle of a card is "put it in this stack"; its edges are "put it next to this one". */
+.tile-card.vault-stack-target { outline:2px dashed #2dd4bf; outline-offset:-2px; background:rgba(45,212,191,.07); }
+.tile-card.vault-stack-target::before { content:'\25A4  В СТОПКУ'; position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:12; padding:3px 10px; background:#2dd4bf; color:#09090b; font:800 10px ui-monospace,monospace; letter-spacing:.08em; pointer-events:none; }
+
+/* Picture viewer: a picture or a stack's gallery opens full screen and zooms; the
+   card's own text sits beside it. */
+#vault-lightbox { position:fixed; inset:0; z-index:200; display:flex; background:#000; }
+#vault-lightbox .vlb-stage { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+#vault-lightbox .vlb-stage img.vlb-img { position:absolute; left:0; top:0; max-width:none; transform-origin:0 0; cursor:grab; -webkit-user-drag:none; }
+#vault-lightbox .vlb-stage.panning img.vlb-img { cursor:grabbing; }
+#vault-lightbox .vlb-media { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:56px 56px 24px; }
+#vault-lightbox .vlb-media .vp { width:100%; max-width:1100px; }
+#vault-lightbox .vlb-media .vp-media { max-height:calc(100vh - 140px); }
+#vault-lightbox .vlb-state { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#71717a; font:700 11px ui-monospace,monospace; text-transform:uppercase; }
+#vault-lightbox .vlb-bar { position:absolute; top:0; right:0; display:flex; gap:6px; padding:10px; z-index:3; }
+#vault-lightbox .vlb-bar button, #vault-lightbox .vlb-nav { min-width:40px; height:40px; background:rgba(24,24,27,.9); border:1px solid #3f3f46; color:#e4e4e7; font:700 14px ui-monospace,monospace; cursor:pointer; }
+#vault-lightbox .vlb-bar button:hover, #vault-lightbox .vlb-nav:hover { color:#2dd4bf; border-color:#2dd4bf; }
+#vault-lightbox .vlb-nav { position:absolute; top:50%; transform:translateY(-50%); z-index:3; height:64px; }
+#vault-lightbox .vlb-prev { left:10px; } #vault-lightbox .vlb-next { right:10px; }
+#vault-lightbox .vlb-count { position:absolute; left:12px; top:14px; z-index:3; padding:4px 8px; background:rgba(24,24,27,.9); border:1px solid #3f3f46; color:#a1a1aa; font:700 11px ui-monospace,monospace; }
+#vault-lightbox .vlb-side { width:320px; flex-shrink:0; overflow-y:auto; padding:18px 16px; background:#09090b; border-left:1px solid #27272a; color:#d4d4d8; display:flex; flex-direction:column; gap:10px; }
+#vault-lightbox .vlb-title { font-size:14px; font-weight:800; color:#fff; word-break:break-word; }
+#vault-lightbox .vlb-text { font:12px/1.55 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; color:#d4d4d8; }
+#vault-lightbox .vlb-empty { font-size:11px; color:#52525b; }
+#vault-lightbox .vlb-meta { font-size:10px; color:#71717a; }
+#vault-lightbox .vlb-open { align-self:flex-start; padding:6px 10px; background:none; border:1px solid #3f3f46; color:#2dd4bf; font:800 10px ui-monospace,monospace; text-transform:uppercase; cursor:pointer; }
+#vault-lightbox .vlb-open:hover { border-color:#2dd4bf; }
+@media (max-width: 767px) {
+  #vault-lightbox { flex-direction:column; }
+  #vault-lightbox .vlb-side { width:auto; max-height:36vh; border-left:0; border-top:1px solid #27272a; }
+  #vault-lightbox .vlb-media { padding:56px 8px 8px; }
+}
+#editor-image-container img, #editor-attachments .na-body img, #media-stage img { cursor:zoom-in; }
+
+/* A stack's pictures and clips, one under another. */
+.gal { display:flex; flex-direction:column; gap:2px; background:#050505; padding:2px 0; }
+.gal-item { position:relative; background:#000; cursor:zoom-in; }
+.gal-item.gal-dragging { opacity:.35; }
+.gal-item.gal-drop-before::before, .gal-item.gal-drop-after::after { content:''; position:absolute; left:0; right:0; height:3px; background:#2dd4bf; box-shadow:0 0 6px rgba(45,212,191,.8); z-index:4; }
+.gal-item.gal-drop-before::before { top:-2px; } .gal-item.gal-drop-after::after { bottom:-2px; }
+.gal-item .gal-img { display:block; width:100%; height:auto; max-height:420px; object-fit:contain; background:#000; }
+.gal-item .gal-clip { display:flex; align-items:center; justify-content:center; min-height:120px; background:#0a0a0a; color:#71717a; font:700 11px ui-monospace,monospace; position:relative; }
+.gal-item .gal-clip .gal-play { font-size:28px; color:#e4e4e7; opacity:.85; }
+.gal-item .gal-dur { position:absolute; right:6px; bottom:6px; padding:1px 5px; background:rgba(0,0,0,.8); color:#fff; font:700 10px ui-monospace,monospace; }
+.gal-item .gal-ctl { position:absolute; top:4px; right:4px; display:flex; gap:3px; opacity:0; transition:opacity .12s; z-index:3; }
+.gal-item:hover .gal-ctl, .gal-item:focus-within .gal-ctl { opacity:1; }
+@media (pointer: coarse) { .gal-item .gal-ctl { opacity:1; } .gal-item .gal-ctl button { min-width:34px; height:34px; } }
+.gal-item .gal-ctl button { min-width:26px; height:26px; background:rgba(9,9,11,.85); border:1px solid #3f3f46; color:#d4d4d8; font:700 11px ui-monospace,monospace; cursor:pointer; }
+.gal-item .gal-ctl button:hover { color:#2dd4bf; border-color:#2dd4bf; }
+.gal-item .gal-ctl button.gal-out:hover { color:#f87171; border-color:#f87171; }
 
 /* Selection toolbar */
 #vault-selection-bar {
-  position:fixed; bottom:0; left:0; right:0; z-index:50;
+  position:fixed; bottom:0; left:0; right:0; z-index:60;
   background:#18181b; border-top:1px solid #27272a;
   padding:8px 16px; display:none; align-items:center; justify-content:space-between;
   gap:12px;
@@ -784,6 +855,8 @@ body.vault-selection-mode .tile-card[draggable="true"] { cursor:default; }
 <div id="vault-selection-bar">
   <span class="selection-info" id="selection-info">Выбрано: 0</span>
   <div class="selection-actions">
+    <button id="vault-selection-move" data-net-action="openMoveSelectedMenu" data-net-args='[]'>Перенести</button>
+    <button data-net-action="vaultStackSelected" data-net-args='[]'>В стопку</button>
     <button data-net-action="selectAllTiles" data-net-args='[]'>Все</button>
     <button data-net-action="deselectAllTiles" data-net-args='[]'>Сброс</button>
     <button data-net-action="deleteSelected" data-net-args='[]' class="danger">Удалить</button>
@@ -960,6 +1033,7 @@ var longPressTimer = null;
 var longPressTarget = null;
 var longPressTriggered = false;
 var selectionPointerStart = null;
+var vaultSwallowNextClick = false;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, ch => ({
@@ -2630,6 +2704,14 @@ function statusLabel(status) {
 // One footer for every tile kind: pin, date, open, quick delete. Media tiles
 // sit directly on the card (no padded body wrapper), so `framed` restores the
 // horizontal rhythm document tiles get from theirs.
+/* The one place a card is dragged by or ticked from: a small handle at the
+   bottom centre. Taps on it select the card, a drag from it moves the card, and
+   neither opens it. Nothing else on the tile starts a drag. */
+function tileGripHtml(itemId) {
+  if (readOnlyMode || packageMode) return '';
+  return `<div class="tile-grip-row"><span class="tile-grip" draggable="true" role="button" tabindex="0" data-tile-grip="${itemId}" title="Нажмите, чтобы выделить. Потяните, чтобы переместить" aria-label="Выделить или перетащить карточку"><i></i><i></i><i></i></span></div>`;
+}
+
 function tileFooterHtml(item, itemId, openAction, framed) {
   const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('ru-RU') : '';
   const pinned = Boolean(item.is_pinned);
@@ -2715,12 +2797,13 @@ function audioTileHtml(item, itemId, openAction) {
     : !item.has_media ? statusLabel(item.media_status)
     : (duration || 'Аудио');
   return `
-    <div class="tile-card ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}" draggable="true">
+    <div class="tile-card ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}">
     <div class="border-b border-zinc-800 cursor-pointer" data-net-action="${openAction}" data-net-args='[${itemId}]'>
       <div class="vu-audio-face">${waveHtml(itemId)}<span class="vu-audio-meta">♪ ${escapeHtml(meta)}</span></div>
     </div>
     ${caption ? `<div class="px-3 pt-2 text-xs text-zinc-200 truncate cursor-pointer hover:text-teal-400" data-net-action="${openAction}" data-net-args='[${itemId}]'>${escapeHtml(caption)}</div>` : ''}
     ${tileFooterHtml(item, itemId, openAction, true)}
+    ${tileGripHtml(itemId)}
   </div>`;
 }
 
@@ -2749,7 +2832,7 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
   }
 
     return `
-    <div class="tile-card sm:col-span-2 lg:col-span-2 ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}" draggable="true">
+    <div class="tile-card sm:col-span-2 lg:col-span-2 ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}">
     <div class="bg-zinc-950 border-b border-zinc-800 cursor-pointer overflow-hidden flex items-center justify-center relative"
          style="min-height: 120px" data-net-action="${openAction}" data-net-args='[${itemId}]'>
       ${displayImg
@@ -2759,6 +2842,7 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
     </div>
     ${caption ? `<div class="px-3 pt-2 text-xs text-zinc-200 truncate cursor-pointer hover:text-teal-400" data-net-action="${openAction}" data-net-args='[${itemId}]'>${escapeHtml(caption)}</div>` : ''}
     ${tileFooterHtml(item, itemId, openAction, true)}
+    ${tileGripHtml(itemId)}
   </div>`;
 }
 
@@ -3577,6 +3661,566 @@ async function lockWorkspace(collectionId) {
   if (typeof refreshVaultCalendar === 'function') refreshVaultCalendar();
 }
 
+// ── CARD STACKS ──────────────────────────────────────────────────────
+/* Drop a card on the middle of another one: the target stays the cover and the
+   dropped card hangs under it, a title and nothing else. Both stay cards of their
+   own (a `parent_id` link), search still reads every card's text, and taking one
+   out puts its tile back. Dropping on an edge instead puts the card beside it. */
+var vaultExpandedStacks = {};
+
+function toggleStack(coverId, wasOpen) {
+  vaultExpandedStacks[coverId] = !wasOpen;
+  renderTiles(currentItems);
+}
+
+function stackKidsCount(coverId) {
+  return currentItems.filter(card => Number(card.parent_id) === Number(coverId) && !isNoteAttachment(card, null)).length;
+}
+
+function buildStackBar(cover, allKids, forceOpen) {
+  const kids = allKids.slice().sort(stackOrder);
+  // Pictures and clips make a gallery; whatever else is in the stack keeps a row.
+  const gallery = kids.filter(isGalleryCard);
+  const rows = kids.filter(card => !isGalleryCard(card));
+  // A gallery is what the stack is for, so it starts open; a plain list starts closed.
+  const stored = vaultExpandedStacks[cover.id];
+  const open = forceOpen || (stored === undefined ? gallery.length > 0 : stored);
+  const wrap = document.createElement('div');
+  wrap.className = 'tile-stackbar';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'tile-stacktoggle';
+  toggle.textContent = `${open ? '▾' : '▸'} ▤ ${kids.length} внутри`;
+  toggle.addEventListener('click', () => toggleStack(cover.id, open));
+  wrap.appendChild(toggle);
+  if (open) {
+    if (gallery.length) wrap.appendChild(buildGallery(cover, gallery));
+    rows.forEach(kid => {
+      const row = document.createElement('div');
+      row.className = 'stack-child';
+      const title = document.createElement('span');
+      title.className = 'stack-title';
+      title.textContent = kid.is_locked ? '🔒 Зашифровано' : (kid.title || kid.og_title || `Карточка #${kid.id}`);
+      const show = () => { if (!kid.is_locked) openVaultItemView(window._vaultCache[kid.id] || kid); };
+      title.addEventListener('click', show);
+      row.appendChild(title);
+      if (!kid.is_locked) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.textContent = 'Открыть';
+        openBtn.addEventListener('click', show);
+        row.appendChild(openBtn);
+        if (!readOnlyMode && !packageMode) {
+          const outBtn = document.createElement('button');
+          outBtn.type = 'button';
+          outBtn.className = 'stack-out';
+          outBtn.textContent = '✕';
+          outBtn.title = 'Убрать из стопки';
+          outBtn.setAttribute('aria-label', 'Убрать из стопки');
+          outBtn.addEventListener('click', () => vaultUnstack(kid.id));
+          row.appendChild(outBtn);
+        }
+      }
+      wrap.appendChild(row);
+    });
+  }
+  return wrap;
+}
+
+async function vaultUnstack(id) {
+  const freed = await mutationJson(`/api/vault/items/${pathSegment(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent_id: null })
+  }, 'Не удалось достать из стопки');
+  if (!freed) return;
+  updateCachedItem(freed);
+  loadWorkspace();
+}
+
+function vaultStackRefusal(fromId, toId) {
+  const from = window._vaultCache[fromId];
+  const to = window._vaultCache[toId];
+  if (!from || !to) return 'Карточки уже нет на экране';
+  if (fromId === toId) return 'Карточку нельзя положить саму в себя';
+  if (from.is_locked || to.is_locked) return 'Стопки собираются только в открытом пространстве';
+  if ((from.collection_id ?? null) !== (to.collection_id ?? null)) return 'Стопка живёт внутри одного пространства';
+  if (to.parent_id !== null && to.parent_id !== undefined) return 'Бросайте на обложку стопки, а не внутрь неё';
+  if (currentItems.some(card => Number(card.parent_id) === Number(fromId))) return 'В этой карточке уже лежит стопка: сначала разберите её';
+  return null;
+}
+
+// Which cards a drop carries: the one dragged, or the whole selection it belongs to.
+function vaultCarriedIds(fromId) {
+  if (vaultSelectionMode && vaultSelectedIds.has(Number(fromId)) && vaultSelectedIds.size > 1) {
+    return Array.from(vaultSelectedIds);
+  }
+  return [Number(fromId)];
+}
+
+async function vaultStackInto(coverId, ids) {
+  let done = 0;
+  let attached = 0;
+  let refused = null;
+  let failed = false;
+  const cover = window._vaultCache[coverId];
+  for (const id of ids) {
+    if (Number(id) === Number(coverId)) continue;
+    const refusal = vaultStackRefusal(Number(id), Number(coverId));
+    if (refusal) { refused = refusal; continue; }
+    const moved = await mutationJson(`/api/vault/items/${pathSegment(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ parent_id: coverId })
+    }, 'Не удалось собрать стопку');
+    if (!moved) { failed = true; continue; }
+    updateCachedItem(moved);
+    done++;
+    if (cover && ATTACHMENT_PARENT_TYPES.has(cover.node_type || 'note') && isMediaCard(moved)) attached++;
+  }
+  if (done) {
+    vaultExpandedStacks[coverId] = true;
+    showToast(attached === done ? `Прикреплено к заметке: ${done}` : `В стопке: ${done}`);
+  } else if (refused && !failed) {
+    showToast(refused, true);
+  }
+  if (vaultSelectionMode) leaveSelectionMode();
+  if (done || failed) await loadWorkspace();
+}
+
+function vaultStackDrop(fromId, toId) {
+  return vaultStackInto(Number(toId), vaultCarriedIds(fromId));
+}
+
+// The selection bar's button: the card that comes first on the page is the cover.
+function vaultStackSelected() {
+  const order = Array.from(document.querySelectorAll('#tiles-grid .tile-card'))
+    .map(tile => Number(tile.dataset.tileId))
+    .filter(id => vaultSelectedIds.has(id));
+  if (order.length < 2) return showToast('Выделите хотя бы две карточки', true);
+  return vaultStackInto(order[0], order.slice(1));
+}
+
+// The middle of a tile means "into this stack"; its edges mean "next to it".
+function vaultInStackZone(event, tile) {
+  const box = tile.getBoundingClientRect();
+  const dx = (event.clientX - box.left) / (box.width || 1);
+  const dy = (event.clientY - box.top) / (box.height || 1);
+  return dx > 0.25 && dx < 0.75 && dy > 0.2 && dy < 0.8;
+}
+
+// ── PICTURE VIEWER ───────────────────────────────────────────────────
+/* Full-screen viewing for a picture, or for a stack's gallery. A picture zooms by
+   wheel or pinch, pans by drag and toggles on double tap; a clip plays in the
+   player; arrows or the side buttons walk the gallery; and the card's own text
+   sits beside it. It shows the blob the card already decoded, so a sealed
+   picture needs no second fetch. */
+var vaultViewer = null;
+
+function closeVaultLightbox() {
+  if (vaultViewer) vaultViewer.destroy();
+}
+
+function openVaultLightbox(source) {
+  if (source) openVaultViewer([{ src: source }], 0);
+}
+
+function openVaultViewer(entries, start) {
+  if (!entries || !entries.length || vaultViewer) return;
+  let index = Math.min(Math.max(start || 0, 0), entries.length - 1);
+  const withText = entries.some(entry => entry.card);
+  const root = document.createElement('div');
+  root.id = 'vault-lightbox';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', 'Просмотр');
+  const stage = document.createElement('div');
+  stage.className = 'vlb-stage';
+  const side = document.createElement('div');
+  side.className = 'vlb-side';
+  const bar = document.createElement('div');
+  bar.className = 'vlb-bar';
+  const count = document.createElement('div');
+  count.className = 'vlb-count';
+  const button = (label, title, handler, className) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.textContent = label;
+    el.title = title;
+    el.setAttribute('aria-label', title);
+    if (className) el.className = className;
+    el.addEventListener('click', (event) => { event.stopPropagation(); handler(); });
+    el.addEventListener('pointerdown', (event) => event.stopPropagation());
+    return el;
+  };
+
+  let scale = 1, x = 0, y = 0, base = 1;
+  let img = null;
+  let player = null;
+  let isClip = false;
+  const apply = () => { if (img) img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+  const size = () => ({ w: stage.clientWidth, h: stage.clientHeight });
+  const fit = () => {
+    if (!img) return;
+    const { w, h } = size();
+    const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
+    base = Math.min(w / nw, h / nh, 1);
+    scale = base;
+    x = (w - nw * scale) / 2;
+    y = (h - nh * scale) / 2;
+    apply();
+  };
+  const zoomAt = (factor, cx, cy) => {
+    if (!img) return;
+    const next = Math.min(Math.max(scale * factor, base * 0.5), 12);
+    const k = next / scale;
+    x = cx - (cx - x) * k;
+    y = cy - (cy - y) * k;
+    scale = next;
+    apply();
+  };
+  const zoomBy = (factor) => { const { w, h } = size(); zoomAt(factor, w / 2, h / 2); };
+
+  const zoomButtons = [
+    button('+', 'Приблизить', () => zoomBy(1.4)),
+    button('−', 'Отдалить', () => zoomBy(1 / 1.4)),
+    button('1:1', 'Реальный размер', () => { const { w, h } = size(); zoomAt(1 / scale, w / 2, h / 2); }),
+    button('⤢', 'Вписать в экран', fit),
+  ];
+  bar.append(...zoomButtons, button('✕', 'Закрыть', () => viewer.destroy()));
+  stage.append(bar);
+  if (entries.length > 1) {
+    stage.append(
+      count,
+      button('‹', 'Предыдущая', () => go(-1), 'vlb-nav vlb-prev'),
+      button('›', 'Следующая', () => go(1), 'vlb-nav vlb-next'),
+    );
+  }
+  root.append(stage);
+  if (withText) root.append(side);
+
+  const clearStage = () => {
+    if (player && player.stop) player.stop();
+    player = null;
+    stage.querySelectorAll('.vlb-img, .vlb-media, .vlb-state').forEach(node => node.remove());
+    img = null;
+  };
+
+  const showSide = (entry) => {
+    side.replaceChildren();
+    const card = entry.card;
+    if (!card) return;
+    const title = String(card.title || card.og_title || '').trim();
+    const text = String(card.content || '').trim();
+    const head = document.createElement('div');
+    head.className = 'vlb-title';
+    head.textContent = title || `Карточка #${card.id}`;
+    side.append(head);
+    const body = document.createElement('div');
+    body.className = text ? 'vlb-text' : 'vlb-empty';
+    body.textContent = text || 'Текста у этой карточки нет.';
+    side.append(body);
+    if (card.created_at) {
+      const meta = document.createElement('div');
+      meta.className = 'vlb-meta';
+      meta.textContent = new Date(card.created_at).toLocaleString('ru-RU');
+      side.append(meta);
+    }
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'vlb-open';
+    open.textContent = 'Открыть карточку';
+    open.addEventListener('click', () => { viewer.destroy(); openVaultItemView(window._vaultCache[card.id] || card); });
+    side.append(open);
+  };
+
+  const show = (next) => {
+    index = (next + entries.length) % entries.length;
+    const entry = entries[index];
+    clearStage();
+    count.textContent = `${index + 1} / ${entries.length}`;
+    const card = entry.card;
+    isClip = !!card && isVideoCard(card);
+    zoomButtons.forEach(el => { el.style.display = isClip ? 'none' : ''; });
+    stage.classList.remove('panning');
+    if (isClip) {
+      const playable = card.has_media && card.media_status !== 'blind';
+      if (playable) {
+        const poster = safeImageUrl(card.og_image);
+        const posterAttr = poster && !isVaultFileUrl(poster) ? poster : '';
+        const wrap = document.createElement('div');
+        wrap.className = 'vlb-media';
+        wrap.innerHTML = vaultPlayerHtml(card, 'video', posterAttr);
+        stage.append(wrap);
+        player = bindVaultPlayer(wrap.querySelector('[data-vp-root]'), card, 'video');
+      } else {
+        const note = document.createElement('div');
+        note.className = 'vlb-state';
+        note.textContent = card.is_locked ? 'Зашифровано' : statusLabel(card.media_status);
+        stage.append(note);
+      }
+    } else {
+      const url = entry.src || (card ? (safeImageUrl(card.og_image) || itemImageUrl(card)) : '');
+      if (!url) {
+        const note = document.createElement('div');
+        note.className = 'vlb-state';
+        note.textContent = 'Изображение недоступно';
+        stage.append(note);
+      } else {
+        const holder = document.createElement('div');
+        holder.innerHTML = (!entry.src && card) ? vaultImgTag(card, url, 'vlb-img') : '';
+        img = holder.firstElementChild || document.createElement('img');
+        img.className = 'vlb-img';
+        img.alt = '';
+        img.draggable = false;
+        img.addEventListener('load', fit, { once: true });
+        stage.append(img);
+        if (entry.src || !card) img.src = url;
+        else bindVaultFileImages(stage);
+        if (img.complete && img.naturalWidth) fit();
+      }
+    }
+    showSide(entry);
+  };
+
+  const go = (step) => { if (entries.length > 1) show(index + step); };
+
+  // Pointers: one pans, two pinch.
+  const pointers = new Map();
+  let pinch = null, moved = false, downAt = null;
+  stage.addEventListener('pointerdown', (event) => {
+    if (isClip || event.target.closest('.vlb-bar, .vlb-nav')) return;
+    stage.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    moved = false;
+    downAt = { x: event.clientX, y: event.clientY, onImage: event.target === img };
+    if (pointers.size === 2) {
+      const [a, b] = Array.from(pointers.values());
+      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    }
+    stage.classList.add('panning');
+  });
+  stage.addEventListener('pointermove', (event) => {
+    const last = pointers.get(event.pointerId);
+    if (!last) return;
+    const now = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, now);
+    if (pointers.size === 2 && pinch) {
+      const [a, b] = Array.from(pointers.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const box = stage.getBoundingClientRect();
+      zoomAt(dist / pinch.dist, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top);
+      pinch.dist = dist;
+      moved = true;
+      return;
+    }
+    if (pointers.size === 1 && downAt) {
+      if (Math.abs(now.x - downAt.x) + Math.abs(now.y - downAt.y) > 6) moved = true;
+      x += now.x - last.x;
+      y += now.y - last.y;
+      apply();
+    }
+  });
+  const release = (event) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) stage.classList.remove('panning');
+  };
+  stage.addEventListener('pointerup', (event) => {
+    const wasTap = !moved && pointers.size === 1;
+    release(event);
+    // A bare picture closes on a tap on the dark; a gallery keeps its place.
+    if (wasTap && !withText && downAt && !downAt.onImage && !event.target.closest('.vlb-bar, .vlb-nav')) viewer.destroy();
+  });
+  stage.addEventListener('pointercancel', release);
+  stage.addEventListener('wheel', (event) => {
+    if (isClip) return;
+    event.preventDefault();
+    const box = stage.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - box.left, event.clientY - box.top);
+  }, { passive: false });
+  stage.addEventListener('dblclick', (event) => {
+    if (isClip || event.target.closest('.vlb-bar, .vlb-nav')) return;
+    const box = stage.getBoundingClientRect();
+    if (scale > base * 1.05) fit(); else zoomAt(2.5 / (scale / base), event.clientX - box.left, event.clientY - box.top);
+  });
+
+  const onKey = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); viewer.destroy(); return; }
+    if (event.target && event.target.closest && event.target.closest('input, textarea')) return;
+    // Arrows walk the gallery here and must not also walk the page's reading order.
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (isClip && event.target && event.target.closest && event.target.closest('.vp-seek')) return;
+      event.preventDefault(); event.stopPropagation();
+      go(event.key === 'ArrowLeft' ? -1 : 1);
+    } else if (!isClip && (event.key === '+' || event.key === '=')) zoomBy(1.25);
+    else if (!isClip && event.key === '-') zoomBy(0.8);
+    else if (!isClip && event.key === '0') fit();
+  };
+
+  const viewer = {
+    destroy() {
+      clearStage();
+      root.remove();
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', fit);
+      vaultViewer = null;
+    },
+  };
+  vaultViewer = viewer;
+  document.body.appendChild(root);
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', fit);
+  show(index);
+}
+
+// The pictures that open: the note's own, a note's media, the media view. Not a
+// grid tile (that opens the card) and not a video poster (that plays).
+if (!window.__vaultLightboxBound) document.addEventListener('click', (event) => {
+  const img = event.target instanceof Element ? event.target.closest('#editor-image-container img, #editor-attachments .na-body img, #media-stage img') : null;
+  if (!img || img.closest('[data-vp-root]')) return;
+  const source = img.currentSrc || img.src;
+  if (!source) return;
+  event.preventDefault();
+  openVaultLightbox(source);
+});
+window.__vaultLightboxBound = true;
+
+// ── STACK GALLERY ────────────────────────────────────────────────────
+/* A stack of pictures and clips is a gallery: they show one under another, can be
+   moved up and down, and open beside their text. Anything else in the stack keeps
+   its one-line row. */
+function isGalleryCard(card) {
+  return !!card && isMediaCard(card) && !isAudioCard(card) && !card.is_locked;
+}
+
+// The owner's order, then the order they were dropped in.
+function stackOrder(a, b) {
+  const pa = a.position === null || a.position === undefined ? Infinity : Number(a.position);
+  const pb = b.position === null || b.position === undefined ? Infinity : Number(b.position);
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id);
+}
+
+function openVaultGallery(coverId, startId) {
+  const cover = window._vaultCache[coverId];
+  const kids = currentItems.filter(card => Number(card.parent_id) === Number(coverId) && isGalleryCard(card)).sort(stackOrder);
+  const cards = (isGalleryCard(cover) ? [cover] : []).concat(kids);
+  const entries = cards.map(card => ({ card: window._vaultCache[card.id] || card }));
+  const at = Math.max(0, cards.findIndex(card => Number(card.id) === Number(startId)));
+  openVaultViewer(entries, at);
+}
+
+function galleryThumbHtml(card) {
+  if (isVideoCard(card)) {
+    const poster = safeImageUrl(card.og_image) || itemImageUrl(card);
+    const duration = formatDuration(card.media_duration);
+    return poster
+      ? `<div class="gal-clip">${vaultImgTag(card, poster, 'gal-img')}<span class="gal-play" style="position:absolute">▶</span>${duration ? `<span class="gal-dur">${escapeHtml(duration)}</span>` : ''}</div>`
+      : `<div class="gal-clip"><span class="gal-play">▶</span>${duration ? `<span class="gal-dur">${escapeHtml(duration)}</span>` : ''}</div>`;
+  }
+  const url = safeImageUrl(card.og_image) || itemImageUrl(card);
+  return url ? vaultImgTag(card, url, 'gal-img') : '<div class="gal-clip">нет изображения</div>';
+}
+
+// Put a picture where it was dropped, between the two it landed between.
+async function vaultGalleryMove(coverId, id, toIndex) {
+  const ids = currentItems
+    .filter(card => Number(card.parent_id) === Number(coverId) && isGalleryCard(card))
+    .sort(stackOrder).map(card => Number(card.id));
+  const from = ids.indexOf(Number(id));
+  if (from === -1) return;
+  ids.splice(from, 1);
+  const at = Math.min(Math.max(toIndex, 0), ids.length);
+  ids.splice(at, 0, Number(id));
+  if (ids.indexOf(Number(id)) === from) return;
+  const moved = await mutationJson('/api/vault/items/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      item_id: Number(id),
+      before_id: at > 0 ? ids[at - 1] : null,
+      after_id: at < ids.length - 1 ? ids[at + 1] : null,
+    })
+  }, 'Не удалось изменить порядок');
+  if (!moved) return;
+  updateCachedItem(moved);
+  await loadWorkspace();
+}
+
+function buildGallery(cover, kids) {
+  const strip = document.createElement('div');
+  strip.className = 'gal';
+  const editable = !readOnlyMode && !packageMode;
+  kids.forEach((kid, position) => {
+    const item = document.createElement('div');
+    item.className = 'gal-item';
+    item.dataset.galId = String(kid.id);
+    item.title = kid.title || '';
+    item.innerHTML = galleryThumbHtml(kid);
+    item.addEventListener('click', (event) => {
+      if (event.target.closest('.gal-ctl')) return;
+      openVaultGallery(cover.id, kid.id);
+    });
+    if (editable) {
+      const ctl = document.createElement('div');
+      ctl.className = 'gal-ctl';
+      const add = (label, title, handler, className) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        if (className) b.className = className;
+        b.addEventListener('click', (event) => { event.stopPropagation(); handler(); });
+        ctl.append(b);
+      };
+      if (position > 0) add('▲', 'Выше', () => vaultGalleryMove(cover.id, kid.id, position - 1));
+      if (position < kids.length - 1) add('▼', 'Ниже', () => vaultGalleryMove(cover.id, kid.id, position + 1));
+      add('✕', 'Убрать из стопки', () => vaultUnstack(kid.id), 'gal-out');
+      item.append(ctl);
+
+      item.draggable = true;
+      item.addEventListener('dragstart', (event) => {
+        event.stopPropagation();
+        vaultGalleryDrag = { coverId: cover.id, id: kid.id };
+        item.classList.add('gal-dragging');
+        event.dataTransfer.effectAllowed = 'move';
+        try { event.dataTransfer.setData('text/plain', String(kid.id)); } catch (err) {}
+      });
+      item.addEventListener('dragend', () => {
+        vaultGalleryDrag = null;
+        strip.querySelectorAll('.gal-dragging, .gal-drop-before, .gal-drop-after')
+          .forEach(el => el.classList.remove('gal-dragging', 'gal-drop-before', 'gal-drop-after'));
+      });
+      item.addEventListener('dragover', (event) => {
+        if (!vaultGalleryDrag || vaultGalleryDrag.coverId !== cover.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const box = item.getBoundingClientRect();
+        const upper = event.clientY < box.top + box.height / 2;
+        strip.querySelectorAll('.gal-drop-before, .gal-drop-after').forEach(el => el.classList.remove('gal-drop-before', 'gal-drop-after'));
+        item.classList.add(upper ? 'gal-drop-before' : 'gal-drop-after');
+      });
+      item.addEventListener('drop', (event) => {
+        if (!vaultGalleryDrag || vaultGalleryDrag.coverId !== cover.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const dragged = vaultGalleryDrag;
+        vaultGalleryDrag = null;
+        const box = item.getBoundingClientRect();
+        const upper = event.clientY < box.top + box.height / 2;
+        const ids = kids.map(card => Number(card.id));
+        const without = ids.filter(id => id !== Number(dragged.id));
+        const targetAt = without.indexOf(Number(kid.id));
+        vaultGalleryMove(cover.id, dragged.id, upper ? targetAt : targetAt + 1);
+      });
+    }
+    strip.append(item);
+  });
+  return strip;
+}
+var vaultGalleryDrag = null;
+
 // ── SELECTION MODE ───────────────────────────────────────────────────
 
 function toggleSelectionMode() {
@@ -3588,6 +4232,7 @@ function toggleSelectionMode() {
 }
 
 function clearSelection() {
+  vaultSwallowNextClick = false;
   vaultSelectedIds.clear();
   vaultSelectionMode = false;
   document.body.classList.remove('vault-selection-mode');
@@ -3606,15 +4251,45 @@ function toggleTileSelection(itemId) {
   } else {
     vaultSelectedIds.add(itemId);
   }
+  // Deselecting the last card ends the selecting: otherwise taps would keep
+  // doing nothing visible and the cards would seem dead.
+  if (vaultSelectedIds.size === 0) {
+    leaveSelectionMode();
+    return;
+  }
   updateSelectionUI();
   // Update the DOM tile class without full re-render
   const tile = document.querySelector(`.tile-card[data-tile-id="${itemId}"]`);
   if (tile) tile.classList.toggle('vault-selected', vaultSelectedIds.has(itemId));
 }
 
-function selectAllTiles() {
+// Leave selecting without redrawing the grid.
+function leaveSelectionMode() {
+  vaultSelectionMode = false;
   vaultSelectedIds.clear();
-  currentItems.forEach(item => vaultSelectedIds.add(Number(item.id)));
+  document.body.classList.remove('vault-selection-mode');
+  document.querySelectorAll('.tile-card.vault-selected').forEach(tile => tile.classList.remove('vault-selected'));
+  closeMoveMenu();
+  updateSelectionUI();
+}
+
+// A tap on a card's handle, or on any card while selecting, ticks it.
+function selectTile(itemId) {
+  if (!vaultSelectionMode) {
+    vaultSelectionMode = true;
+    document.body.classList.add('vault-selection-mode');
+  }
+  toggleTileSelection(itemId);
+}
+
+function selectAllTiles() {
+  // What is on screen: attachments live inside their note, not in the grid.
+  vaultSelectedIds.clear();
+  document.querySelectorAll('#tiles-grid .tile-card').forEach(tile => vaultSelectedIds.add(Number(tile.dataset.tileId)));
+  if (vaultSelectedIds.size && !vaultSelectionMode) {
+    vaultSelectionMode = true;
+    document.body.classList.add('vault-selection-mode');
+  }
   updateSelectionUI();
   document.querySelectorAll('.tile-card').forEach(tile => {
     tile.classList.toggle('vault-selected', vaultSelectedIds.has(Number(tile.dataset.tileId)));
@@ -3640,7 +4315,9 @@ function updateSelectionUI() {
 async function deleteSelected() {
   if (vaultSelectedIds.size === 0) return;
   const count = vaultSelectedIds.size;
-  if (!await vaultConfirm(`Удалить ${count} карточку(ей)? Это нельзя отменить.`)) return;
+  const inside = Array.from(vaultSelectedIds).reduce((sum, id) => sum + stackKidsCount(id), 0);
+  const tail = inside ? ` Вместе с ними удалятся карточки из стопок (${inside}).` : '';
+  if (!await vaultConfirm(`Удалить ${count} карточку(ей)?${tail} Это нельзя отменить.`)) return;
 
   let successCount = 0;
   let firstError = null;
@@ -3654,7 +4331,7 @@ async function deleteSelected() {
       }, `Не удалось удалить карточку ${id}`);
       if (deleted) {
         successCount++;
-        deleteItem(id); // Update cache
+        delete window._vaultCache[id];
       }
     } catch (e) {
       if (!firstError) firstError = e.message;
@@ -3666,13 +4343,14 @@ async function deleteSelected() {
   loadWorkspace();
 }
 
-// Long-press handler for touch devices
+// Long-press on a card selects it on a touch screen, where there is no
+// modifier key. The handle does the same with a plain tap.
 function startLongPress(e) {
-  if (readOnlyMode) return;
+  if (readOnlyMode || packageMode) return;
   const tile = e.target.closest('.tile-card');
   if (!tile) return;
   // Ignore if clicking on interactive elements
-  if (e.target.closest('a, button, input, textarea, [contenteditable="true"]')) return;
+  if (e.target.closest('a, button, input, textarea, [contenteditable="true"], .tile-grip')) return;
 
   longPressTarget = tile;
   longPressTriggered = false;
@@ -3680,12 +4358,12 @@ function startLongPress(e) {
   longPressTimer = setTimeout(() => {
     if (longPressTarget === tile) {
       longPressTriggered = true;
-      if (!vaultSelectionMode) toggleSelectionMode();
-      toggleTileSelection(Number(tile.dataset.tileId));
-      // Vibrate if available
+      // The finger is still down: the click that follows its lift must not open the card.
+      vaultSwallowNextClick = true;
+      selectTile(Number(tile.dataset.tileId));
       if (navigator.vibrate) navigator.vibrate(50);
     }
-  }, 500); // 500ms long press
+  }, 450);
 }
 
 function cancelLongPress() {
@@ -3694,7 +4372,6 @@ function cancelLongPress() {
     longPressTimer = null;
   }
   longPressTarget = null;
-  longPressTriggered = false;
   selectionPointerStart = null;
 }
 
@@ -4210,7 +4887,12 @@ function __vaultBindFolderDrop() {
   });
 }
 
+/* Dragging one of several selected cards, or filing it from its own menu, takes
+   the whole selection with it. */
 async function vaultMoveCardToSpace(cardId, collectionId) {
+  if (vaultSelectionMode && vaultSelectedIds.has(Number(cardId)) && vaultSelectedIds.size > 1) {
+    return vaultMoveSelectedToSpace(collectionId);
+  }
   const card = window._vaultCache[cardId];
   const targetName = collectionId === null
     ? 'Все карточки'
@@ -4225,6 +4907,62 @@ async function vaultMoveCardToSpace(cardId, collectionId) {
   await loadVaultSummary();
   if (Number(collectionId) === Number(currentCollectionId)) loadWorkspace();
   else if (!syncLockedView()) loadWorkspace();
+}
+
+// The spaces every selected card may go to, and the card ids that would move.
+function vaultSelectedMoveTargets() {
+  const cards = Array.from(vaultSelectedIds).map(id => window._vaultCache[id]).filter(Boolean);
+  const anySealed = cards.some(card => card.is_sealed);
+  const targets = anySealed ? [] : [{ id: null, name: '— без пространства —' }];
+  Object.keys(vaultCollectionsById).forEach(key => {
+    const target = vaultCollectionsById[key];
+    // A sealed card cannot leave for a plain space: its key belongs to where it came from.
+    if (!target.is_encrypted && anySealed) return;
+    // Nowhere to go if every card is already there.
+    if (cards.every(card => Number(card.collection_id ?? null) === Number(key))) return;
+    targets.push({ id: Number(key), name: target.name });
+  });
+  return targets;
+}
+
+function openMoveSelectedMenu() {
+  const targets = vaultSelectedMoveTargets();
+  if (!targets.some(target => target.id !== null)) return showToast('Выделенным некуда переноситься', true);
+  document.getElementById('ws-move-options').innerHTML = targets.map(target =>
+    `<button class="ws-move-opt" data-net-action="vaultMoveSelectedToSpace" data-net-args='[${target.id}]'>${escapeHtml(target.name)}</button>`
+  ).join('');
+  const menu = document.getElementById('ws-move-menu');
+  const anchor = anchorRect(null, document.getElementById('vault-selection-move'));
+  menu.style.left = Math.min(window.innerWidth - 200, Math.max(8, anchor.left)) + 'px';
+  menu.style.top = Math.max(8, anchor.top - Math.min(menu.scrollHeight || 200, window.innerHeight * 0.6) - 8) + 'px';
+  menu.classList.remove('hidden');
+}
+
+async function vaultMoveSelectedToSpace(collectionId) {
+  closeMoveMenu();
+  const ids = Array.from(vaultSelectedIds);
+  if (!ids.length) return;
+  const targetName = collectionId === null
+    ? 'Все карточки'
+    : ((vaultCollectionsById[collectionId] || {}).name || 'пространство');
+  let moved = 0;
+  let skipped = 0;
+  for (const id of ids) {
+    const card = window._vaultCache[id];
+    // Already there, or sealed and headed for a plain space: leave it be.
+    if (card && Number(card.collection_id ?? null) === Number(collectionId ?? null)) { skipped++; continue; }
+    if (card && card.is_sealed && (collectionId === null || !(vaultCollectionsById[collectionId] || {}).is_encrypted)) { skipped++; continue; }
+    const result = await mutationJson(`/api/vault/items/${pathSegment(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ collection_id: collectionId })
+    }, `Не удалось перенести карточку ${id} в «${targetName}»`);
+    if (result) { moved++; updateCachedItem(result); }
+  }
+  showToast(skipped ? `Перенесено: ${moved}, пропущено: ${skipped}` : `Перенесено в «${targetName}»: ${moved}`);
+  leaveSelectionMode();
+  await loadVaultSummary();
+  if (!syncLockedView()) loadWorkspace();
 }
 
 function vaultCardDropTargetValid(collectionId) {
@@ -4675,10 +5413,32 @@ function renderTiles(items) {
   // dies with them. Re-fetching is cheap against the private cache header.
   revokeVaultBlobUrls();
 
-  const sortedItems = items.sort((a, b) => {
+  // The server's order is the owner's own arrangement: pinned first, then the
+  // positions every drag rewrites, and only then the newest. Sorting by date alone
+  // here put every dragged card straight back where it started.
+  items.sort((a, b) => {
     if (a.is_pinned !== b.is_pinned) return b.is_pinned ? 1 : -1;
-    return new Date(b.created_at) - new Date(a.created_at);
+    const pa = a.position === null || a.position === undefined ? Infinity : Number(a.position);
+    const pb = b.position === null || b.position === undefined ? Infinity : Number(b.position);
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return new Date(b.created_at) - new Date(a.created_at) || Number(a.id) - Number(b.id);
   });
+
+  // Stacks: a card with a cover on this page hangs under it instead of being a
+  // tile. A note's media are its attachments, not a stack, and a card whose cover
+  // is off this page stays a tile so nothing ever vanishes from the grid.
+  const byId = new Map(items.map(card => [Number(card.id), card]));
+  const kidsByParent = {};
+  const sortedItems = [];
+  items.forEach(card => {
+    const pid = card.parent_id === null || card.parent_id === undefined ? null : Number(card.parent_id);
+    if (pid !== null && byId.has(pid) && !isNoteAttachment(card, byId)) {
+      (kidsByParent[pid] || (kidsByParent[pid] = [])).push(card);
+    } else {
+      sortedItems.push(card);
+    }
+  });
+  Object.values(kidsByParent).forEach(kids => kids.sort(stackOrder));
 
   grid.innerHTML = sortedItems.map(item => {
     const itemId = Number(item.id);
@@ -4746,7 +5506,7 @@ function renderTiles(items) {
     const escapedUrl = escapeAttr(itemUrl);
 
     return `
-    <div class="tile-card ${itemColSpan} ${item.is_pinned?'pinned':''}" data-tile-id="${itemId}" data-vault-selection-id="${itemId}" draggable="true">
+    <div class="tile-card ${itemColSpan} ${item.is_pinned?'pinned':''}" data-tile-id="${itemId}" data-vault-selection-id="${itemId}">
       ${displayImg ? `
         <div class="bg-zinc-950 border-b border-zinc-800 cursor-pointer overflow-hidden flex items-center justify-center p-1" data-net-action="${openAction}" data-net-args='[${itemId}]'>
           ${vaultImgTag(item, displayImg, 'w-full h-auto max-h-[420px] object-contain block mx-auto')}
@@ -4771,12 +5531,17 @@ function renderTiles(items) {
 
         ${tileFooterHtml(item, itemId, openAction, false)}
       </div>
+      ${tileGripHtml(itemId)}
     </div>`;
   }).join('');
 
   // Old spans die with the old nodes; searches force every stack open.
   vaultUnobserveTiles();
   const searchActive = document.getElementById('vault-search').value.trim() !== '';
+  Object.keys(kidsByParent).forEach(pid => {
+    const tile = grid.querySelector(`.tile-card[data-tile-id="${Number(pid)}"]`);
+    if (tile) tile.insertBefore(buildStackBar(byId.get(Number(pid)), kidsByParent[pid], searchActive), tile.querySelector('.tile-grip-row'));
+  });
   grid.querySelectorAll('.tile-card').forEach(card => {
     resizeGridItem(card);
     vaultObserveTile(card);
@@ -4786,6 +5551,20 @@ function renderTiles(items) {
   bindVaultFileImages(grid);
   // Bind selection handlers
   __vaultBindSelection();
+  // A redraw (a move, a pin) must not forget what was ticked.
+  grid.querySelectorAll('.tile-card').forEach(tile => {
+    tile.classList.toggle('vault-selected', vaultSelectedIds.has(Number(tile.dataset.tileId)));
+  });
+}
+
+/* While cards are being selected, a tap anywhere on a card ticks it and opens
+   nothing. The dispatcher runs in the capture phase on `document`, ahead of any
+   listener on the grid, so the claim is made through its guard hook. */
+function vaultClickIsSelecting(event) {
+  if (!event.target.closest) return false;
+  const tile = event.target.closest('#tiles-grid .tile-card');
+  if (!tile) return false;
+  return vaultSwallowNextClick || vaultSelectionMode || event.shiftKey || event.ctrlKey || event.metaKey || !!event.target.closest('.tile-grip');
 }
 
 function __vaultBindSelection() {
@@ -4794,65 +5573,47 @@ function __vaultBindSelection() {
   if (window.__vaultSelectionBound) return;
   window.__vaultSelectionBound = true;
 
-  // Pointer down: start long press timer
-  grid.addEventListener('pointerdown', (e) => {
+  window.netSanctumClickGuard = (event) => vaultClickIsSelecting(event);
+
+  grid.addEventListener('click', (e) => {
+    if (!vaultClickIsSelecting(e)) return;
     const tile = e.target.closest('.tile-card');
-    if (!tile) return;
-    // Don't interfere with interactive elements
-    if (e.target.closest('a, button, input, textarea, [contenteditable="true"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (vaultSwallowNextClick) { vaultSwallowNextClick = false; return; }
+    if (readOnlyMode || packageMode) return;
+    selectTile(Number(tile.dataset.tileId));
+  }, true);
 
-    if (vaultSelectionMode) {
-      // In selection mode, click toggles selection
-      e.preventDefault();
-      toggleTileSelection(Number(tile.dataset.vaultSelectionId));
-      return;
-    }
-
+  // Touch: hold a card to start selecting. A mouse has the handle and Shift.
+  grid.addEventListener('pointerdown', (e) => {
+    vaultSwallowNextClick = false;
+    if (e.pointerType === 'mouse' || vaultSelectionMode) return;
     startLongPress(e);
   });
-
-  // Pointer up/move: cancel long press
   grid.addEventListener('pointerup', cancelLongPress);
+  grid.addEventListener('pointercancel', cancelLongPress);
   grid.addEventListener('pointermove', (e) => {
-    if (longPressTriggered) return; // Already triggered, stay in selection mode
-    if (selectionPointerStart) {
-      const dx = e.clientX - selectionPointerStart.x;
-      const dy = e.clientY - selectionPointerStart.y;
-      // If dragged more than 10px, cancel long press (user is scrolling)
-      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-        cancelLongPress();
-        selectionPointerStart = null;
-      }
-    }
+    if (!selectionPointerStart) return;
+    // Moved: this is a scroll, not a hold.
+    if (Math.abs(e.clientX - selectionPointerStart.x) > 10 || Math.abs(e.clientY - selectionPointerStart.y) > 10) cancelLongPress();
+  });
+  // The long press must not also raise the browser's own menu.
+  grid.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('.tile-card') && (vaultSelectionMode || longPressTarget)) e.preventDefault();
   });
 
-  // Shift+click for multi-select on desktop
-  grid.addEventListener('click', (e) => {
-    if (longPressTriggered) return; // Long press already handled it
-    const tile = e.target.closest('.tile-card');
-    if (!tile) return;
-    // Ignore if clicking on interactive elements
-    if (e.target.closest('a, button, input, textarea, [contenteditable="true"]')) return;
-
-    if (e.shiftKey && !vaultSelectionMode) {
-      // Shift+click: enter selection mode and toggle this tile
-      toggleSelectionMode();
-      toggleTileSelection(Number(tile.dataset.vaultSelectionId));
-      e.preventDefault();
-      return;
-    }
-
-    if (vaultSelectionMode && !e.shiftKey) {
-      // Click without shift in selection mode: just toggle, don't exit
-      return;
-    }
+  // Keyboard: Enter or Space on the focused handle ticks the card.
+  grid.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const grip = e.target.closest ? e.target.closest('.tile-grip') : null;
+    if (!grip) return;
+    e.preventDefault();
+    selectTile(Number(grip.dataset.tileGrip));
   });
 
-  // Escape to exit selection mode
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && vaultSelectionMode) {
-      clearSelection();
-    }
+    if (e.key === 'Escape' && vaultSelectionMode) leaveSelectionMode();
   });
 }
 
@@ -4861,7 +5622,11 @@ async function togglePin(id) {
   if (updated) loadWorkspace();
 }
 async function deleteItem(id) {
-  if (!await vaultConfirm('Удалить карточку? Это нельзя отменить.')) return;
+  const inside = stackKidsCount(id);
+  const warning = inside
+    ? `Удалить карточку вместе со стопкой (${inside} внутри)? Это нельзя отменить.`
+    : 'Удалить карточку? Это нельзя отменить.';
+  if (!await vaultConfirm(warning)) return;
   const deleted = await mutationJson(`/api/vault/items/${pathSegment(id)}`, {method:'DELETE'}, 'Не удалось удалить карточку');
   if (deleted) { loadWorkspace(); loadVaultSummary(); }
 }
@@ -5004,7 +5769,7 @@ Object.assign(window.netSanctumActions, {
   submitGateUnlock: netLazy('submitGateUnlock'), submitLink: netLazy('submitLink'), submitUnlock: netLazy('submitUnlock'), submitVcalModal: netLazy('submitVcalModal'), submitWorkspace: netLazy('submitWorkspace'),
   triggerAutoSave: netLazy('triggerAutoSave'), triggerSheetAutoSave: netLazy('triggerSheetAutoSave'), triggerWbAutoSave: netLazy('triggerWbAutoSave'), toggleExportMenu: netLazy('toggleExportMenu'),
   togglePin: netLazy('togglePin'), togglePlusDropdown: netLazy('togglePlusDropdown'), toggleSealedFields: netLazy('toggleSealedFields'), toggleSidebar: netLazy('toggleSidebar'), validateBrushSize: netLazy('validateBrushSize'),
-  vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
+  vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveSelectedToSpace: netLazy('vaultMoveSelectedToSpace'), vaultStackSelected: netLazy('vaultStackSelected'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
   // Uploads and voice notes, the note's picture, the type filter.
   pickEditorImage: netLazy('pickEditorImage'), setTypeFilter: netLazy('setTypeFilter'),
   openUploadPicker: netLazy('openUploadPicker'), closeUploadTray: netLazy('closeUploadTray'), openVoiceRecorder: netLazy('openVoiceRecorder'),
@@ -5052,6 +5817,11 @@ Object.assign(window.netSanctumActions, {
     window.netSanctumEvent.stopPropagation();
     openMoveCardMenu(window.netSanctumEvent, id, this);
   },
+  // The page closes the menu on any click it sees, so this one must not reach it.
+  openMoveSelectedMenu: function () {
+    window.netSanctumEvent.stopPropagation();
+    openMoveSelectedMenu();
+  },
 });
 
 // Every action the dashboard delegates to, registered into the shared registry
@@ -5080,7 +5850,7 @@ Object.assign(window.netSanctumActions, {
   submitGateUnlock: netLazy('submitGateUnlock'), submitLink: netLazy('submitLink'), submitUnlock: netLazy('submitUnlock'), submitVcalModal: netLazy('submitVcalModal'), submitWorkspace: netLazy('submitWorkspace'),
   triggerAutoSave: netLazy('triggerAutoSave'), triggerSheetAutoSave: netLazy('triggerSheetAutoSave'), triggerWbAutoSave: netLazy('triggerWbAutoSave'), toggleExportMenu: netLazy('toggleExportMenu'),
   togglePin: netLazy('togglePin'), togglePlusDropdown: netLazy('togglePlusDropdown'), toggleSealedFields: netLazy('toggleSealedFields'), toggleSidebar: netLazy('toggleSidebar'), validateBrushSize: netLazy('validateBrushSize'),
-  vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
+  vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveSelectedToSpace: netLazy('vaultMoveSelectedToSpace'), vaultStackSelected: netLazy('vaultStackSelected'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
 
   // The four Enter keys. A wrapper per modal rather than a condition in the
   // attribute: `if (event.key === 'Enter')` is exactly the kind of thing that
@@ -5123,6 +5893,11 @@ Object.assign(window.netSanctumActions, {
   openMoveCardMenuFromTile: function (id) {
     window.netSanctumEvent.stopPropagation();
     openMoveCardMenu(window.netSanctumEvent, id, this);
+  },
+  // The page closes the menu on any click it sees, so this one must not reach it.
+  openMoveSelectedMenu: function () {
+    window.netSanctumEvent.stopPropagation();
+    openMoveSelectedMenu();
   },
 });
 
@@ -5248,7 +6023,7 @@ function syncEdgeStrips() {
 // position number: two tabs that disagree about the order still produce the same
 // result, and the server picks the midpoint.
 
-var vaultReorder = { fromId: null, beforeId: null, afterId: null, marker: null };
+var vaultReorder = { fromId: null, beforeId: null, afterId: null, marker: null, stackToId: null };
 
 function vaultTopTiles() {
   return Array.from(document.querySelectorAll('#tiles-grid > .tile-card'));
@@ -5269,8 +6044,9 @@ function vaultClearDropMarker() {
   vaultReorder.marker = null;
   vaultReorder.beforeId = null;
   vaultReorder.afterId = null;
-  document.querySelectorAll('.vault-drop-before, .vault-drop-after')
-    .forEach(el => el.classList.remove('vault-drop-before', 'vault-drop-after'));
+  vaultReorder.stackToId = null;
+  document.querySelectorAll('.vault-drop-before, .vault-drop-after, .vault-stack-target')
+    .forEach(el => el.classList.remove('vault-drop-before', 'vault-drop-after', 'vault-stack-target'));
 }
 
 function vaultDropSlotFromPointer(e) {
@@ -5319,6 +6095,10 @@ async function vaultCommitReorder() {
   vaultReorder.fromId = null;
   vaultClearDropMarker();
   if (fromId === null) return;
+  if (vaultSelectionMode && vaultSelectedIds.has(fromId) && vaultSelectedIds.size > 1) {
+    showToast('Порядок меняется по одной карточке; выделенные можно перенести в пространство', true);
+    return;
+  }
   // Order is per space, so a card dropped on another card in the aggregate has
   // nowhere to store it. Dropping it on a space still works from there.
   if (!currentCollectionId) { showToast('Порядок задаётся внутри пространства', true); return; }
@@ -5341,8 +6121,15 @@ function __vaultBindReorder() {
   grid.dataset.vaultReorderBound = '1';
 
   grid.addEventListener('dragstart', (e) => {
-    const tile = e.target.closest ? e.target.closest('.tile-card') : null;
-    if (!tile) return;
+    if (e.target.closest && e.target.closest('.gal-item')) return;
+    const grip = e.target.closest ? e.target.closest('.tile-grip') : null;
+    const tile = grip ? grip.closest('.tile-card') : null;
+    if (!tile) {
+      // Only the handle drags. A picture or a link inside a card must not carry
+      // the whole card away with it.
+      if (e.target.closest && e.target.closest('.tile-card')) e.preventDefault();
+      return;
+    }
     const refusal = vaultReorderRefusal();
     if (refusal) {
       e.preventDefault();
@@ -5357,6 +6144,11 @@ function __vaultBindReorder() {
     tile.classList.add('vault-dragging');
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', String(vaultReorder.fromId)); } catch (err) {}
+    // Drag the whole card, not the little handle it was picked up by.
+    try {
+      const box = tile.getBoundingClientRect();
+      e.dataTransfer.setDragImage(tile, Math.min(e.clientX - box.left, 240), Math.min(e.clientY - box.top, 160));
+    } catch (err) {}
   });
 
   grid.addEventListener('dragover', (e) => {
@@ -5366,6 +6158,16 @@ function __vaultBindReorder() {
     e.preventDefault();
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
+    const toId = Number(tile.dataset.tileId);
+    if (vaultInStackZone(e, tile) && vaultStackRefusal(vaultReorder.fromId, toId) === null) {
+      // Over the middle of a card that can take it: this drop makes a stack.
+      vaultClearDropMarker();
+      vaultReorder.stackToId = toId;
+      tile.classList.add('vault-stack-target');
+      return;
+    }
+    grid.querySelectorAll('.vault-stack-target').forEach(el => el.classList.remove('vault-stack-target'));
+    vaultReorder.stackToId = null;
     vaultShowDropMarker(e);
   });
 
@@ -5373,6 +6175,15 @@ function __vaultBindReorder() {
     if (vaultReorder.fromId === null) return;
     e.preventDefault();
     e.stopPropagation();
+    const stackTo = vaultReorder.stackToId;
+    const fromId = vaultReorder.fromId;
+    if (stackTo !== null && stackTo !== undefined) {
+      vaultReorder.fromId = null;
+      vaultClearDropMarker();
+      grid.querySelectorAll('.vault-dragging').forEach(el => el.classList.remove('vault-dragging'));
+      vaultStackDrop(fromId, stackTo);
+      return;
+    }
     vaultCommitReorder();
   });
 

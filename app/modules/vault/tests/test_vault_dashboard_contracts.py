@@ -62,24 +62,117 @@ class ReadingOrderContractTests(unittest.TestCase):
             self.assertIn(field, TEMPLATE)
 
 
+class SelectionContractTests(unittest.TestCase):
+    def test_every_tile_kind_carries_the_handle(self):
+        self.assertEqual(TEMPLATE.count("${tileGripHtml(itemId)}"), 3)
+
+    def test_selecting_claims_the_click_before_the_dispatcher_runs(self):
+        """The dispatcher listens in the capture phase on `document`; a listener on
+        the grid would come too late to stop a card from opening."""
+        self.assertIn("window.netSanctumClickGuard", TEMPLATE)
+        base = Path("app/core/templates/base.html").read_text()
+        self.assertIn("netSanctumClickGuard", base)
+
+    def test_a_tap_on_a_card_selects_while_selecting(self):
+        guard = TEMPLATE.split("function vaultClickIsSelecting(event) {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("vaultSelectionMode", guard)
+        self.assertIn(".tile-grip", guard)
+
+    def test_the_last_deselect_ends_selecting(self):
+        body = TEMPLATE.split("function toggleTileSelection(itemId) {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("leaveSelectionMode()", body)
+
+    def test_selected_cards_can_be_moved_together(self):
+        self.assertIn("vaultMoveSelectedToSpace", TEMPLATE)
+        self.assertIn('data-net-action="openMoveSelectedMenu"', TEMPLATE)
+
+    def test_a_picture_in_a_card_opens_in_the_viewer(self):
+        self.assertIn("function openVaultLightbox(source)", TEMPLATE)
+        self.assertIn("function openVaultViewer(entries, start)", TEMPLATE)
+        self.assertIn("#editor-image-container img", TEMPLATE)
+
+
+class StackContractTests(unittest.TestCase):
+    def test_a_drop_on_the_middle_of_a_card_stacks_and_the_edges_reorder(self):
+        reorder = TEMPLATE.split("function __vaultBindReorder() {", 1)[1]
+        self.assertIn("vaultInStackZone(e, tile)", reorder)
+        self.assertIn("vaultStackDrop(fromId, stackTo)", reorder)
+        self.assertIn("vaultShowDropMarker(e)", reorder)
+
+    def test_children_hang_under_their_cover_and_attachments_do_not(self):
+        render = TEMPLATE.split("function renderTiles(items) {", 1)[1].split("grid.innerHTML", 1)[0]
+        self.assertIn("kidsByParent", render)
+        self.assertIn("isNoteAttachment(card, byId)", render)
+
+    def test_a_stack_is_sent_as_a_parent_link(self):
+        body = TEMPLATE.split("async function vaultStackInto(coverId, ids) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("parent_id: coverId", body)
+
+    def test_the_selection_bar_can_stack(self):
+        self.assertIn('data-net-action="vaultStackSelected"', TEMPLATE)
+
+    def test_deleting_a_cover_says_what_goes_with_it(self):
+        body = TEMPLATE.split("async function deleteItem(id) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("stackKidsCount", body)
+
+
+class GalleryContractTests(unittest.TestCase):
+    def test_pictures_and_clips_in_a_stack_form_a_gallery(self):
+        bar = TEMPLATE.split("function buildStackBar(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("kids.filter(isGalleryCard)", bar)
+        self.assertIn("buildGallery(cover, gallery)", bar)
+        # Sound and notes in the same stack keep their one-line rows.
+        self.assertIn("!isGalleryCard(card)", bar)
+
+    def test_the_gallery_is_moved_by_dragging_and_by_buttons_through_the_order_endpoint(self):
+        move = TEMPLATE.split("async function vaultGalleryMove(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("/api/vault/items/move", move)
+        self.assertIn("before_id", move)
+        gallery = TEMPLATE.split("function buildGallery(", 1)[1]
+        self.assertIn("item.draggable = true", gallery)
+        self.assertIn("'Выше'", gallery)
+        self.assertIn("'Ниже'", gallery)
+
+    def test_a_gallery_drag_is_not_taken_for_a_card_drag(self):
+        reorder = TEMPLATE.split("function __vaultBindReorder() {", 1)[1]
+        self.assertIn("closest('.gal-item')", reorder.split("dragover", 1)[0])
+
+    def test_the_viewer_shows_the_cards_text_beside_the_picture(self):
+        viewer = TEMPLATE.split("function openVaultViewer(", 1)[1].split("// The pictures that open", 1)[0]
+        self.assertIn("vlb-side", viewer)
+        self.assertIn("card.content", viewer)
+        # A clip plays in the player instead of being zoomed.
+        self.assertIn("vaultPlayerHtml(card, 'video'", viewer)
+        self.assertIn("ArrowLeft", viewer)
+
+    def test_the_grid_keeps_the_owners_order(self):
+        render = TEMPLATE.split("function renderTiles(items) {", 1)[1].split("grid.innerHTML", 1)[0]
+        self.assertIn("a.position", render)
+
+    def test_a_notes_media_stay_attachments_not_a_gallery(self):
+        render = TEMPLATE.split("function renderTiles(items) {", 1)[1].split("grid.innerHTML", 1)[0]
+        self.assertIn("isNoteAttachment(card, byId)", render)
+
+
 class ManualOrderContractTests(unittest.TestCase):
-    def test_tiles_are_draggable_and_the_drop_goes_to_the_move_endpoint(self):
+    def test_the_handle_drags_and_the_drop_goes_to_the_move_endpoint(self):
         self.assertIn("/api/vault/items/move", TEMPLATE)
-        self.assertIn('data-tile-id="${itemId}" draggable="true"', TEMPLATE)
+        # The body of a card opens it; only the handle is draggable.
+        self.assertNotIn('data-tile-id="${itemId}" draggable="true"', TEMPLATE)
+        self.assertIn('class="tile-grip" draggable="true"', TEMPLATE)
+        reorder = TEMPLATE.split("function __vaultBindReorder() {", 1)[1]
+        self.assertIn("e.target.closest('.tile-grip')", reorder.split("dragover", 1)[0])
 
     def test_a_drop_is_sent_as_neighbours_not_as_a_number(self):
         body = TEMPLATE.split("async function vaultCommitReorder() {", 1)[1].split("\n}", 1)[0]
         self.assertIn("before_id", body)
         self.assertIn("after_id", body)
 
-    def test_the_grip_keeps_the_stack_gesture_to_itself(self):
-        """The grip has been removed; no data-grip check exists in reorder."""
-        reorder = TEMPLATE.split("function __vaultBindReorder() {", 1)[1]
-        self.assertNotIn("data-grip", reorder)
-
-    def test_stacking_does_not_answer_a_reorder_drop(self):
-        """Stacking gesture has been removed; __vaultBindCardStacks no longer exists."""
+    def test_the_handle_does_both_jobs_by_where_the_drop_lands(self):
+        """One handle drags; the middle of the target stacks, its edges reorder, and
+        there is no second drag handler racing the first."""
         self.assertNotIn("__vaultBindCardStacks", TEMPLATE)
+        self.assertNotIn("data-grip", TEMPLATE)
 
     def test_the_root_drop_ignores_a_card_being_reordered(self):
         root_drop = TEMPLATE.split("function __vaultAttachRootDrop() {", 1)[1]
@@ -607,9 +700,10 @@ class CardOntoSpaceGestureTests(unittest.TestCase):
         self.assertIn("Порядок задаётся внутри пространства", commit)
 
     def test_the_three_drop_targets_are_three_different_meanings(self):
-        """Stacking gesture removed: grip check is gone, only reorder and folder move remain."""
+        """A space moves it, a card's middle stacks it, a card's edge reorders it. The
+        old separate stack handler (a second `[data-grip]` drag) stays gone."""
         self.assertNotIn("[data-grip]", TEMPLATE)
-        self.assertNotIn("vaultStackDrop(fromId, toId)", TEMPLATE)
+        self.assertIn("vaultStackDrop(fromId, stackTo)", TEMPLATE)
         self.assertIn("/api/vault/items/move", TEMPLATE)
 
     def test_the_folder_tiles_have_their_own_drop_binding(self):

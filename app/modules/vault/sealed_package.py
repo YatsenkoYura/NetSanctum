@@ -409,6 +409,46 @@ def _file_mime(kind: str, path: str, item: VaultItem) -> str:
     return media_type_for(path)
 
 
+def _file_path(item: VaultItem, kind: str) -> str | None:
+    return {"image": item.image_path, "media": item.media_path, "thumbnail": item.media_thumbnail_path}.get(
+        kind
+    )
+
+
+def _decrypts(path: str, file_key: bytes) -> bool:
+    """Whether the first bytes of a stored file open under `file_key`."""
+    storage = get_storage()
+    try:
+        if storage.is_seekable_encrypted(path):
+            for _chunk in storage.read_seekable_range(path, 0, 1, key=file_key):
+                break
+        else:
+            storage.get_file_decrypted(path, key=file_key)
+    except Exception:
+        return False
+    return True
+
+
+def _readable_files(item: VaultItem, present: set[str], file_key: bytes) -> set[str]:
+    """Drop the files of a card that cannot be decrypted under this space's key.
+
+    One such file — left under another space's key by a move made before files
+    followed their card — failed the whole container build halfway through the
+    stream. The card is packed without it (its flags then say it has no file) and
+    the build goes on; the log names the card so it can be repaired.
+    """
+    keep = set()
+    for kind in present:
+        path = _file_path(item, kind)
+        if path and _decrypts(path, file_key):
+            keep.add(kind)
+        else:
+            logger.warning(
+                "sealed package: item %s %s is not readable under its space's key; left out", item.id, kind
+            )
+    return keep
+
+
 async def collect_sealed_snapshot(session, collection: VaultCollection, private_key: bytes) -> SealedSnapshot:
     """Open every card of the collection and shape it for the offline dashboard.
 
@@ -430,8 +470,9 @@ async def collect_sealed_snapshot(session, collection: VaultCollection, private_
     opened_rows = [open_item(private_key, row) for row in rows if row.sealed_payload]
     items: list[dict] = []
     files: list[tuple[str, str, str]] = []
+    file_key = derive_file_key(private_key, collection.id)
     for opened in opened_rows:
-        present = package_item_files(opened)
+        present = _readable_files(opened, package_item_files(opened), file_key)
         payload = serialize_package_item(opened, package_id, present)
         if "image" in present and isinstance(payload.get("og_image"), str):
             # A blind write not yet externalized carries the picture twice: as a

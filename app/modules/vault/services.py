@@ -568,9 +568,24 @@ async def get_vault_item(session: AsyncSession, item_id: int) -> VaultItem | Non
     return res.scalar_one_or_none()
 
 
-async def update_vault_item(session: AsyncSession, item: VaultItem, update_in: VaultItemUpdate) -> VaultItem:
-    """Update vault item properties."""
+async def update_vault_item(
+    session: AsyncSession,
+    item: VaultItem,
+    update_in: VaultItemUpdate,
+    *,
+    target_file_key: bytes | None = None,
+) -> VaultItem:
+    """Update vault item properties.
+
+    `target_file_key` is the file key of a sealed space a plain card is filed
+    into, when the caller's tab has it open; without it the card's files go in
+    as a blind write the space's next unlock finalizes.
+    """
     update_data = update_in.model_dump(exclude_unset=True)
+    if update_data.get("parent_id") is not None:
+        await _assert_can_stack(
+            session, item, int(update_data["parent_id"]), update_data.get("collection_id", item.collection_id)
+        )
     moved_to = None
     sealed_target = None
     # "collection_id was in the patch" and "moved to a space" are different
@@ -589,9 +604,17 @@ async def update_vault_item(session: AsyncSession, item: VaultItem, update_in: V
             # the safe answer, but it made a sealed folder unusable: the one thing
             # you would put inside a locked space is something you want locked.
             # Sealing needs only the target's *public* key, so no unlock is needed.
-            await _seal_stack_into(session, item, sealed_target)
-        else:
-            await _move_stack_with_cover(session, item, moved_to)
+            plan = await _seal_stack_into(session, item, sealed_target, target_file_key=target_file_key)
+            item.updated_at = datetime.datetime.utcnow()
+            try:
+                await session.commit()
+            except BaseException:
+                plan.discard_written()
+                raise
+            plan.discard_stale()
+            await session.refresh(item)
+            return item
+        await _move_stack_with_cover(session, item, moved_to)
 
     item.updated_at = datetime.datetime.utcnow()
     await session.commit()
@@ -599,7 +622,13 @@ async def update_vault_item(session: AsyncSession, item: VaultItem, update_in: V
     return item
 
 
-async def _seal_stack_into(session: AsyncSession, cover: VaultItem, target: VaultCollection) -> None:
+async def _seal_stack_into(
+    session: AsyncSession,
+    cover: VaultItem,
+    target: VaultCollection,
+    *,
+    target_file_key: bytes | None = None,
+):
     """Move a plain stack into a sealed space, sealing the cover and everything in it.
 
     Sealing the cover alone left the cards behind in the open space: the stack
@@ -613,10 +642,61 @@ async def _seal_stack_into(session: AsyncSession, cover: VaultItem, target: Vaul
         # this escaped as a 500; a move that cannot happen is a refusal, not a crash.
         raise VaultMoveError("Это пространство не может принять зашифрованную карточку") from exc
     rows = [cover, *await _stack_children(session, cover)]
+    # A plain card's files are under the application key, which the sealed
+    # reader never tries for media: they are re-encrypted for the target first.
+    from app.modules.vault.file_rekey import RekeyPlan, rekey_row_files
+
+    plan = RekeyPlan()
+    try:
+        for row in rows:
+            await asyncio.to_thread(
+                rekey_row_files,
+                row,
+                plan,
+                source_collection_id=None,
+                source_private_key=None,
+                source_file_key=None,
+                target_id=target.id,
+                target_file_key=target_file_key,
+                target_inbox_public_b64=target.inbox_public_key,
+            )
+    except Exception as exc:
+        plan.discard_written()
+        logger.warning("filing item %s: its files could not be re-encrypted", cover.id, exc_info=True)
+        raise VaultMoveError(
+            "Не удалось перешифровать файлы карточки для нового пространства. Карточка осталась на месте."
+        ) from exc
+    except BaseException:
+        plan.discard_written()
+        raise
     for row in rows:
         row.collection_id = target.id
         seal_item(row, key)
         row.public_title = row.public_title or DEFAULT_ITEM_ALIAS
+    return plan
+
+
+async def _assert_can_stack(
+    session: AsyncSession, item: VaultItem, cover_id: int, collection_id: int | None
+) -> None:
+    """A stack is one level deep and lives inside one space.
+
+    The page refuses the same things before it asks; this is the rule that holds
+    when something else does the asking, so a loop or an orphan cannot be written.
+    """
+    from app.modules.vault.sealing import VaultMoveError
+
+    if cover_id == item.id:
+        raise VaultMoveError("Карточку нельзя положить саму в себя")
+    cover = await session.get(VaultItem, cover_id)
+    if cover is None:
+        raise VaultMoveError("Обложки стопки больше нет")
+    if cover.parent_id is not None:
+        raise VaultMoveError("Бросайте на обложку стопки, а не внутрь неё")
+    if cover.collection_id != collection_id:
+        raise VaultMoveError("Стопка живёт внутри одного пространства")
+    if await _stack_children(session, item):
+        raise VaultMoveError("В этой карточке уже лежит стопка: сначала разберите её")
 
 
 async def _move_stack_with_cover(session: AsyncSession, cover: VaultItem, collection_id: int | None) -> int:
