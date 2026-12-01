@@ -116,6 +116,18 @@ class StackContractTests(unittest.TestCase):
         self.assertIn("stackKidsCount", body)
 
 
+class PieceUploadContractTests(unittest.TestCase):
+    def test_big_files_go_in_pieces_and_a_refused_piece_is_halved(self):
+        sender = TEMPLATE.split("async function sendInPieces(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("reply.status === 413", sender)
+        self.assertIn("Math.floor(piece / 2)", sender)
+        self.assertIn("reply.status === 409", sender)
+        self.assertIn("/finish", sender)
+        one = TEMPLATE.split("async function uploadOne(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("VAULT_SEND_WHOLE_BELOW", one)
+        self.assertIn("error.status !== 413", one)
+
+
 class GalleryContractTests(unittest.TestCase):
     def test_pictures_and_clips_in_a_stack_form_a_gallery(self):
         bar = TEMPLATE.split("function buildStackBar(", 1)[1].split("\n}\n", 1)[0]

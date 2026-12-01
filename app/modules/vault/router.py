@@ -5,7 +5,7 @@ import secrets
 
 import anyio
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -132,13 +132,19 @@ from app.modules.vault.services import (
     update_vault_item,
 )
 from app.modules.vault.uploads import (
+    MAX_CHUNK_BYTES,
+    ChunkOffsetError,
     UploadRejectedError,
+    append_chunk,
     classify_upload,
+    discard_staged,
     image_data_url,
     plain_media_path,
     read_head,
     served_media_mime,
+    staging_path,
     stream_length,
+    sweep_staging,
 )
 
 router = APIRouter()
@@ -600,6 +606,92 @@ async def upload_item(
         raise
     payload = _apply_lock_state(_serialize_full_item(item), item, locked=locked)
     return await attach_media_url(payload, item, locked=locked, unlock_token=unlock_token)
+
+
+@router.put("/api/vault/upload/{upload_id}")
+async def upload_piece(
+    upload_id: str,
+    request: Request,
+    offset: int = Query(0, ge=0),
+    user=Depends(get_current_user),
+):
+    """One piece of a file being uploaded in pieces (see `uploads.append_chunk`).
+
+    The body is the raw bytes. A piece that does not start where the staged file
+    ends is answered with 409 and what is staged, so the page can resume.
+    """
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_CHUNK_BYTES:
+        raise HTTPException(status_code=413, detail="Часть файла слишком большая")
+    data = await request.body()
+    if len(data) > MAX_CHUNK_BYTES:
+        raise HTTPException(status_code=413, detail="Часть файла слишком большая")
+    try:
+        if offset == 0:
+            await anyio.to_thread.run_sync(sweep_staging)
+        received = await anyio.to_thread.run_sync(
+            append_chunk, upload_id, offset, data, get_settings().VAULT_MAX_VIDEO_BYTES
+        )
+    except ChunkOffsetError as exc:
+        return JSONResponse(
+            status_code=409, content={"detail": "Часть пришла не по порядку", "received": exc.received}
+        )
+    except UploadRejectedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"received": received}
+
+
+@router.post("/api/vault/upload/{upload_id}/finish", response_model=VaultItemResponse, status_code=201)
+async def finish_upload(
+    upload_id: str,
+    filename: str = Form("upload"),
+    content_type: str | None = Form(None),
+    collection_id: int | None = Form(None),
+    title: str | None = Form(None),
+    content: str | None = Form(None),
+    public_title: str | None = Form(None),
+    duration: float | None = Form(None),
+    width: int | None = Form(None),
+    height: int | None = Form(None),
+    poster: str | None = Form(None),
+    parent_id: int | None = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+    unlock_token: str = UNLOCK_HEADER,
+):
+    """Turn the staged pieces into a card, exactly as a single upload would."""
+    from starlette.datastructures import Headers, UploadFile as StarletteUploadFile
+
+    try:
+        path = staging_path(upload_id)
+    except UploadRejectedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Загруженные части не найдены, начните загрузку заново")
+    try:
+        with path.open("rb") as handle:
+            staged = StarletteUploadFile(
+                file=handle,
+                filename=filename,
+                headers=Headers({"content-type": content_type or "application/octet-stream"}),
+            )
+            return await upload_item(
+                file=staged,
+                collection_id=collection_id,
+                title=title,
+                content=content,
+                public_title=public_title,
+                duration=duration,
+                width=width,
+                height=height,
+                poster=poster,
+                parent_id=parent_id,
+                db=db,
+                user=user,
+                unlock_token=unlock_token,
+            )
+    finally:
+        discard_staged(upload_id)
 
 
 @router.put("/api/vault/items/{item_id}/image")

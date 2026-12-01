@@ -538,3 +538,117 @@ class MoveKeepsFilesReadableTests(_UploadCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChunkedUploadTests(_UploadCase):
+    """A file sent in pieces ends up exactly where a single upload would put it."""
+
+    def setUp(self):
+        super().setUp()
+        import secrets
+
+        self.upload_id = secrets.token_hex(16)
+        self.addCleanup(self._discard)
+
+    def _discard(self):
+        from app.modules.vault.uploads import discard_staged
+
+        discard_staged(self.upload_id)
+
+    def piece(self, offset, data):
+        from app.modules.vault.router import upload_piece
+
+        class _Request:
+            def __init__(self):
+                self.headers = {"content-length": str(len(data))}
+
+            async def body(self):
+                return data
+
+        return asyncio.run(upload_piece(self.upload_id, _Request(), offset=offset, user=None))
+
+    def finish(self, **form):
+        from app.modules.vault.router import finish_upload
+
+        defaults = {
+            "filename": "clip.mp4",
+            "content_type": "video/mp4",
+            "collection_id": None,
+            "title": None,
+            "content": None,
+            "public_title": None,
+            "duration": None,
+            "width": None,
+            "height": None,
+            "poster": None,
+            "parent_id": None,
+        }
+        defaults.update(form)
+        return asyncio.run(
+            finish_upload(self.upload_id, db=_Session(self.db), user=None, unlock_token="", **defaults)
+        )
+
+    def test_pieces_become_the_same_card_as_one_request(self):
+        data = ftyp(b"isom") + bytes(range(256)) * 900
+        cut = (70_000, 150_000)
+        offset = 0
+        for end in (*cut, len(data)):
+            reply = self.piece(offset, data[offset:end])
+            offset = end
+            self.assertEqual(offset, reply["received"])
+        payload = self.finish(duration=9.0)
+        row = self.db.get(VaultItem, payload["id"])
+        self.assertEqual(NodeType.VIDEO, row.node_type)
+        self.assertEqual("clip", row.title)
+        self.assertEqual(len(data), row.media_size)
+        self.assertEqual(data, self.read_media(row))
+
+    def test_the_staging_file_is_gone_afterwards(self):
+        from app.modules.vault.uploads import staging_path
+
+        self.piece(0, ftyp(b"isom") + b"\x01" * 3000)
+        self.assertTrue(staging_path(self.upload_id).exists())
+        self.finish()
+        self.assertFalse(staging_path(self.upload_id).exists())
+
+    def test_a_piece_out_of_order_is_answered_with_what_is_staged(self):
+        self.piece(0, b"a" * 100)
+        reply = self.piece(500, b"b" * 10)
+        self.assertEqual(409, reply.status_code)
+        self.assertIn(b'"received":100', reply.body.replace(b" ", b""))
+
+    def test_a_repeated_piece_is_not_written_twice(self):
+        self.piece(0, b"a" * 100)
+        self.assertEqual(409, self.piece(0, b"a" * 100).status_code)
+        from app.modules.vault.uploads import staging_path
+
+        self.assertEqual(100, staging_path(self.upload_id).stat().st_size)
+
+    def test_an_id_that_is_not_ours_is_refused(self):
+        from app.modules.vault.uploads import UploadRejectedError, staging_path
+
+        for bad in ("../../etc/passwd", "short", "g" * 32, ""):
+            with self.assertRaises(UploadRejectedError):
+                staging_path(bad)
+
+    def test_finishing_without_pieces_is_a_404(self):
+        with self.assertRaises(HTTPException) as raised:
+            self.finish()
+        self.assertEqual(404, raised.exception.status_code)
+
+    def test_a_staged_file_that_is_not_media_is_refused_and_cleaned(self):
+        from app.modules.vault.uploads import staging_path
+
+        self.piece(0, b"%PDF-1.7" + b"\x00" * 100)
+        with self.assertRaises(HTTPException) as raised:
+            self.finish(filename="doc.pdf", content_type="application/pdf")
+        self.assertEqual(422, raised.exception.status_code)
+        self.assertFalse(staging_path(self.upload_id).exists())
+        self.assertEqual(0, self.db.query(VaultItem).count())
+
+    def test_the_total_is_capped(self):
+        from app.modules.vault.uploads import UploadRejectedError, append_chunk
+
+        append_chunk(self.upload_id, 0, b"x" * 60, limit=100)
+        with self.assertRaises(UploadRejectedError):
+            append_chunk(self.upload_id, 60, b"x" * 60, limit=100)

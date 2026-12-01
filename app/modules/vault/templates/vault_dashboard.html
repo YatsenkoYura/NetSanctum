@@ -1667,10 +1667,10 @@ function readMediaFacts(file) {
   });
 }
 
-function sendUpload(form, report) {
+function sendUpload(form, report, url = '/api/vault/upload') {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open('POST', '/api/vault/upload');
+    request.open('POST', url);
     const headers = vaultUnlockHeader({});
     Object.entries(headers).forEach(([name, value]) => request.setRequestHeader(name, value));
     request.upload.addEventListener('progress', (event) => {
@@ -1691,6 +1691,81 @@ function sendUpload(form, report) {
   });
 }
 
+/* A whole video in one request is what a reverse proxy or a tunnel in front of the
+   app refuses ("HTTP 413") whatever the app itself allows. Big files therefore go
+   in pieces, and a piece the path still refuses is halved until it fits. */
+const VAULT_PIECE_START = 8 * 1024 * 1024;
+const VAULT_PIECE_MIN = 128 * 1024;
+const VAULT_SEND_WHOLE_BELOW = 24 * 1024 * 1024;
+// What the path in front of the app was found to accept; the next file starts there.
+var vaultPieceSize = VAULT_PIECE_START;
+
+function putPiece(uploadId, offset, blob, report) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', `/api/vault/upload/${uploadId}?offset=${offset}`);
+    Object.entries(vaultUnlockHeader({})).forEach(([name, value]) => request.setRequestHeader(name, value));
+    request.upload.addEventListener('progress', (event) => { if (event.lengthComputable) report(event.loaded); });
+    request.addEventListener('load', () => {
+      let body = null;
+      try { body = JSON.parse(request.responseText || 'null'); } catch (e) { /* not JSON */ }
+      resolve({ status: request.status, body });
+    });
+    request.addEventListener('error', () => reject(new Error('Соединение прервалось')));
+    request.addEventListener('abort', () => reject(new Error('Загрузка отменена')));
+    request.send(blob);
+  });
+}
+
+async function sendInPieces(file, form, report) {
+  const random = new Uint8Array(16);
+  crypto.getRandomValues(random);
+  const uploadId = Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('');
+  let piece = vaultPieceSize;
+  let offset = 0;
+  let failures = 0;
+  while (offset < file.size) {
+    let reply;
+    try {
+      const from = offset;
+      reply = await putPiece(uploadId, from, file.slice(from, Math.min(from + piece, file.size)),
+        (loaded) => report((from + loaded) / file.size));
+    } catch (error) {
+      // A dropped connection: try the same piece again. If it did arrive, the
+      // server answers 409 with what it has and the loop carries on from there.
+      if (++failures > 5) throw error;
+      await new Promise(resolve => setTimeout(resolve, 800 * failures));
+      continue;
+    }
+    if (reply.status === 413) {
+      if (piece <= VAULT_PIECE_MIN) {
+        const error = new Error('Сервер или прокси перед ним не принимают даже маленькие части файла (HTTP 413). Проверьте лимит размера запроса.');
+        error.status = 413;
+        throw error;
+      }
+      piece = Math.max(VAULT_PIECE_MIN, Math.floor(piece / 2));
+      vaultPieceSize = piece;
+      continue;
+    }
+    if (reply.status === 409 && reply.body && Number.isInteger(reply.body.received)) {
+      offset = reply.body.received;
+      continue;
+    }
+    if (reply.status < 200 || reply.status >= 300) {
+      const error = new Error(reply.body && typeof reply.body.detail === 'string' ? reply.body.detail : `HTTP ${reply.status}`);
+      error.status = reply.status;
+      throw error;
+    }
+    failures = 0;
+    offset = reply.body.received;
+  }
+  const rest = new FormData();
+  form.forEach((value, name) => { if (name !== 'file') rest.append(name, value); });
+  rest.append('filename', file.name || 'upload');
+  rest.append('content_type', file.type || '');
+  return sendUpload(rest, () => {}, `/api/vault/upload/${uploadId}/finish`);
+}
+
 async function uploadOne(file, extra = {}) {
   const row = uploadRow(file);
   vaultUploadActive += 1;
@@ -1708,7 +1783,20 @@ async function uploadOne(file, extra = {}) {
     if (facts.height) form.append('height', String(facts.height));
     if (facts.poster && facts.poster.length < 2 * 1024 * 1024) form.append('poster', facts.poster);
     if (facts.parent_id) form.append('parent_id', String(facts.parent_id));
-    const created = await sendUpload(form, (fraction) => row && row.progress(fraction));
+    const report = (fraction) => row && row.progress(fraction);
+    let created;
+    if (file.size >= VAULT_SEND_WHOLE_BELOW) {
+      created = await sendInPieces(file, form, report);
+    } else {
+      try {
+        created = await sendUpload(form, report);
+      } catch (error) {
+        // Even a small file can meet a strict limit: the pieces are smaller still.
+        if (error.status !== 413) throw error;
+        vaultPieceSize = Math.min(vaultPieceSize, Math.max(VAULT_PIECE_MIN, Math.floor(file.size / 2)));
+        created = await sendInPieces(file, form, report);
+      }
+    }
     if (row) row.done();
     return created;
   } catch (error) {

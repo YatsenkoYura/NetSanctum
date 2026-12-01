@@ -21,7 +21,11 @@ never allowed to turn one family into another.
 from __future__ import annotations
 
 import base64
+import re
+import tempfile
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import BinaryIO
 
 from app.modules.vault.node_types import NodeType
@@ -160,15 +164,97 @@ def served_media_mime(item) -> str:
     return DEFAULT_MEDIA_MIME.get(str(getattr(item, "node_type", "") or ""), "video/mp4")
 
 
+# ── Uploads in pieces ────────────────────────────────────────────────────
+#
+# One request carrying a whole video is refused by whatever sits in front of the
+# app — a reverse proxy's body limit, a tunnel's — long before the app's own limit
+# matters, and the person sees a bare "HTTP 413". So the page can send the file in
+# pieces, each small enough for any of them, which are appended to a staging file
+# here and turned into a card by the same code as a single upload.
+
+UPLOAD_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+# Bigger than any sane piece; a piece is read into memory.
+MAX_CHUNK_BYTES = 32 * 1024 * 1024
+# A staging file nobody finished is not kept for ever.
+STAGING_MAX_AGE_SECONDS = 24 * 3600
+
+
+class ChunkOffsetError(ValueError):
+    """A piece arrived out of order; `received` is what is staged, so the sender resumes."""
+
+    def __init__(self, received: int):
+        super().__init__(f"expected offset {received}")
+        self.received = received
+
+
+def staging_directory() -> Path:
+    directory = Path(tempfile.gettempdir()) / "netsanctum-vault-uploads"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def staging_path(upload_id: str) -> Path:
+    """Where an upload is assembled. Raises `UploadRejectedError` for any id that
+    is not exactly what the page generates, so a path can never be steered."""
+    if not UPLOAD_ID_PATTERN.fullmatch(upload_id or ""):
+        raise UploadRejectedError("Неверный идентификатор загрузки.")
+    return staging_directory() / upload_id
+
+
+def sweep_staging(max_age: float = STAGING_MAX_AGE_SECONDS) -> int:
+    removed = 0
+    cutoff = time.time() - max_age
+    for entry in staging_directory().iterdir():
+        try:
+            if entry.is_file() and entry.stat().st_mtime < cutoff:
+                entry.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def append_chunk(upload_id: str, offset: int, data: bytes, limit: int) -> int:
+    """Append one piece at exactly the staged length; returns the new length.
+
+    Pieces are strictly in order. A repeated piece (a retry after a lost reply)
+    is answered with the staged length instead of being written twice.
+    """
+    if not data:
+        raise UploadRejectedError("Пустая часть файла.")
+    path = staging_path(upload_id)
+    received = path.stat().st_size if path.exists() else 0
+    if offset != received:
+        raise ChunkOffsetError(received)
+    if received + len(data) > limit:
+        raise UploadRejectedError(f"Файл слишком большой: можно не больше {limit / 1024 / 1024:.0f} МиБ.")
+    with path.open("ab") as handle:
+        handle.write(data)
+    return received + len(data)
+
+
+def discard_staged(upload_id: str) -> None:
+    try:
+        staging_path(upload_id).unlink(missing_ok=True)
+    except (OSError, UploadRejectedError):
+        pass
+
+
 __all__ = [
     "DEFAULT_MEDIA_MIME",
+    "MAX_CHUNK_BYTES",
     "SNIFF_BYTES",
+    "ChunkOffsetError",
     "UploadKind",
     "UploadRejectedError",
+    "append_chunk",
     "classify_upload",
+    "discard_staged",
     "image_data_url",
     "plain_media_path",
     "read_head",
     "served_media_mime",
+    "staging_path",
     "stream_length",
+    "sweep_staging",
 ]
