@@ -263,7 +263,7 @@ class ShareRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
             ) as dispatch,
             patch.object(sharing_router, "_has_session", AsyncMock()) as has_session,
         ):
-            response = await shared_module_api("share-id", "api/video-archiver/videos", request, db)
+            response = await shared_module_api("share-id", "video-archiver/videos", request, db)
 
         self.assertEqual(b"asset", response.body)
         active_share.assert_awaited_once_with(db, "share-id")
@@ -531,6 +531,28 @@ class ShareProviderTests(unittest.TestCase):
         self.assertNotIn("serve_asset", provider)
         self.assertIn('"/s/{share_id}/api/{path:path}"', router)
         self.assertFalse((ROOT / "app/modules/video_archiver/templates/shared_video.html").exists())
+
+
+class SharedApiRoutingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_scoped_url_reaches_its_provider_through_the_real_route(self):
+        # What the route captures is the point, so the URL a shared page asks for
+        # is matched by the route's own pattern rather than typed in by hand.
+        route = next(r for r in sharing_router.router.routes if r.path == "/s/{share_id}/api/{path:path}")
+        params = route.path_regex.match("/s/share-id/api/video-archiver/videos").groupdict()
+        share = SimpleNamespace(id="share-id", module_id="video_archiver")
+        provider = SimpleNamespace(entities=AsyncMock(return_value=[{"id": "video-id"}]))
+
+        with (
+            patch.object(sharing_router, "_active_share", AsyncMock(return_value=share)),
+            patch.object(sharing_router, "_is_authorized", AsyncMock(return_value=True)),
+            patch.object(sharing_router, "_provider", return_value=provider),
+        ):
+            response = await shared_module_api(
+                params["share_id"], params["path"], make_request(), AsyncMock()
+            )
+
+        self.assertEqual(200, response.status_code)
+        provider.entities.assert_awaited_once()
 
 
 class SharedVideoUiTests(unittest.IsolatedAsyncioTestCase):

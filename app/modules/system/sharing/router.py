@@ -129,9 +129,7 @@ async def _dispatch_shared_api(
 
     spec = _share_spec(share.module_id)
     provider = _provider(share.module_id)
-    # The `{path:path}` captured by `/s/{share_id}/api/{path:path}` keeps the
-    # leading `api/` segment (e.g. `api/music/audio/7`), so match against the
-    # full API prefix instead of stripping it.
+    # `path` is the full API path, `api/` included, as a declared prefix is.
     expected_prefix = spec.api_prefix.strip("/")
     normalized = path.strip("/")
     if normalized == expected_prefix:
@@ -554,7 +552,8 @@ async def shared_module_api(
     share = await _active_share(db, share_id)
     if not await _is_authorized(request, share):
         raise _not_found()
-    response = await _dispatch_shared_api(request, share, db, path)
+    # The route consumes `api/` itself, so `path` arrives without it.
+    response = await _dispatch_shared_api(request, share, db, f"api/{path}")
     return _harden_shared_response(response)
 
 
