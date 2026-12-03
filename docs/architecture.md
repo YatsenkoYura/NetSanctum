@@ -10,13 +10,15 @@ Only modules tracked in git appear here. Excluded on purpose:
 
 | Excluded | Reason |
 | --- | --- |
-| `app/modules/torrent/` | listed in `.gitignore` |
+| `app/modules/archiver/` | listed in `.gitignore` |
+| `app/modules/drive/` | listed in `.gitignore` |
 | `app/modules/pianoboost/` | listed in `.gitignore` |
-| `app/modules/private_gallery/` | not tracked; contains only `__pycache__` |
+| `app/modules/torrent/` | listed in `.gitignore` |
+| `app/modules/vault/local_types/` | listed in `.gitignore` |
 
-Fifteen modules are in git, and all fifteen appear in the committed `module-build.json`
-catalog. Eleven of them are in `default_modules`; `auth`, `settings`, and `sharing` are `required`;
-`miku` is explicitly opt-in (`default_enabled=False`).
+`module-build.json` is the source of truth for what an image can contain: thirteen bundled
+modules, ten of them in `default_modules`, with `auth`, `settings`, and `sharing` `required`.
+`mail` is tracked but declares `bundled=False`, so it is not in the catalog.
 
 > **MIKU is frozen (2026-12).** The assistant module, the agent runtime (`app/core/agent*`), the
 > voice stack (`app/voice`, `docker/voice`) and their compose services were taken out of `main`.

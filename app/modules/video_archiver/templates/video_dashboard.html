@@ -3,6 +3,88 @@
 {% block title %}{{ _('video_archiver', 'module_title') }}{% endblock %}
 
 {% block content %}
+{% if shared_mode %}
+<div id="shared-video-library" class="space-y-5">
+    <div class="flex flex-col gap-3 border-b border-zinc-800 pb-4 sm:flex-row">
+        <input id="shared-video-search" type="search" placeholder="{{ _('video_archiver', 'shared_search_placeholder') }}"
+               class="min-w-0 flex-1 border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-teal-400">
+        <span class="self-center font-mono text-xs uppercase text-zinc-500">{{ _('video_archiver', 'shared_library') }}</span>
+    </div>
+    <div id="shared-video-status" class="py-12 text-center font-mono text-xs text-zinc-500">{{ _('video_archiver', 'shared_loading') }}</div>
+    <div id="shared-video-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"></div>
+    <section id="shared-video-player-panel" class="hidden space-y-3 border border-zinc-800 bg-zinc-950 p-3">
+        <div id="shared-video-title" class="font-semibold text-white"></div>
+        <video id="shared-video-player" class="aspect-video w-full bg-black" controls playsinline preload="metadata"></video>
+    </section>
+</div>
+<script>
+(() => {
+    const grid = document.getElementById('shared-video-grid');
+    const status = document.getElementById('shared-video-status');
+    const search = document.getElementById('shared-video-search');
+    const panel = document.getElementById('shared-video-player-panel');
+    const player = document.getElementById('shared-video-player');
+    const title = document.getElementById('shared-video-title');
+    let videos = [];
+    const text = {
+        untitled: {{ _('video_archiver', 'shared_untitled')|tojson }},
+        noMatch: {{ _('video_archiver', 'shared_no_match')|tojson }},
+        empty: {{ _('video_archiver', 'shared_empty')|tojson }},
+        loadFailed: {{ _('video_archiver', 'shared_load_failed')|tojson }},
+    };
+
+    function render() {
+        const query = search.value.trim().toLowerCase();
+        const visible = videos.filter(video =>
+            !query || [video.title, video.channel_name, video.description]
+                .some(value => (value || '').toLowerCase().includes(query))
+        );
+        grid.replaceChildren(...visible.map(video => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'border border-zinc-800 bg-zinc-950 p-2 text-left hover:border-teal-500/70';
+            if (video.thumbnail_path) {
+                const image = document.createElement('img');
+                image.src = `/api/video-archiver/videos/${encodeURIComponent(video.id)}/thumbnail`;
+                image.alt = '';
+                image.loading = 'lazy';
+                image.className = 'mb-2 aspect-video w-full bg-zinc-900 object-cover';
+                card.append(image);
+            }
+            const name = document.createElement('div');
+            name.className = 'text-sm font-semibold text-zinc-100';
+            name.textContent = video.title || text.untitled;
+            card.append(name);
+            if (video.channel_name) {
+                const channel = document.createElement('div');
+                channel.className = 'mt-1 text-xs text-zinc-500';
+                channel.textContent = video.channel_name;
+                card.append(channel);
+            }
+            card.addEventListener('click', () => {
+                title.textContent = video.title || text.untitled;
+                player.src = `/api/video-archiver/videos/${encodeURIComponent(video.id)}/stream`;
+                panel.classList.remove('hidden');
+                player.play().catch(() => {});
+                panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+            });
+            return card;
+        }));
+        status.textContent = visible.length ? '' : (videos.length ? text.noMatch : text.empty);
+        status.classList.toggle('hidden', Boolean(visible.length));
+    }
+
+    search.addEventListener('input', render);
+    fetch('/api/video-archiver/videos')
+        .then(response => {
+            if (!response.ok) throw new Error(`${text.loadFailed} (${response.status})`);
+            return response.json();
+        })
+        .then(items => { videos = items; render(); })
+        .catch(error => { status.textContent = error.message; });
+})();
+</script>
+{% else %}
 <div class="space-y-6">
     <!-- ── Universal Top Bar ── -->
     <div class="flex flex-col md:flex-row gap-4 w-full">
@@ -3132,6 +3214,7 @@
         initVideoDashboard();
     }
 </script>
+{% endif %}
 {% endblock %}
 
 {% block scripts_extra %}{% endblock %}

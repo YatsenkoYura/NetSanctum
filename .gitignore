@@ -168,3 +168,7 @@ app/contracts/site_archive_v1.py
 docs/archiver-provider-standard.md
 docs/module-developer-guide.md
 tests/test_archiver_module.py
+
+# Local tooling and scratch files
+.gigacode/
+*.bak
