@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ _('settings', 'db_title') }}{% endblock %}
+
+{% block content %}
+{#- Read-only by construction: links and one GET form, no script, no write route. -#}
+{% set order = 'desc' if not current or current.descending else 'asc' %}
+<div class="space-y-4">
+    <header class="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-800 pb-3">
+        <div>
+            <h1 class="font-mono text-sm font-black uppercase tracking-wider text-white">{{ _('settings', 'db_title') }}</h1>
+            <p class="mt-1 font-mono text-[10px] text-zinc-500">{{ _('settings', 'db_subtitle') }}</p>
+        </div>
+        <span class="border border-teal-500/50 px-2 py-1 font-mono text-[10px] font-bold text-teal-400">{{ _('settings', 'db_read_only') }}</span>
+    </header>
+
+    {% if error %}
+    <div class="border border-red-900 bg-black px-4 py-3 font-mono text-xs text-red-400" role="alert">
+        {{ _('settings', 'db_' ~ error) }}
+    </div>
+    {% endif %}
+
+    <div class="grid gap-4 md:grid-cols-[260px_1fr]">
+        <aside class="min-w-0 space-y-2">
+            <form method="get" action="/settings/ui/database" class="flex gap-2">
+                {% if selected %}<input type="hidden" name="table" value="{{ selected }}">{% endif %}
+                <input type="search" name="q" value="{{ filter_text }}" maxlength="64"
+                       placeholder="{{ _('settings', 'db_filter') }}"
+                       class="min-w-0 flex-1 border border-zinc-800 bg-black px-2 py-1.5 font-mono text-xs text-zinc-200 focus:border-teal-400 focus:outline-none">
+                <button type="submit"
+                        class="border border-zinc-700 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-zinc-300 hover:border-teal-400 hover:text-teal-400">
+                    {{ _('settings', 'db_filter_btn') }}
+                </button>
+            </form>
+            <p class="font-mono text-[10px] uppercase text-zinc-600">{{ _('settings', 'db_tables') }}: {{ tables|length }}{% if tables|length != table_count %} / {{ table_count }}{% endif %}</p>
+            <nav class="max-h-[70vh] overflow-y-auto border border-zinc-800 bg-black" aria-label="{{ _('settings', 'db_tables') }}">
+                {% for item in tables %}
+                <a href="/settings/ui/database?table={{ item.name|urlencode }}{% if filter_text %}&q={{ filter_text|urlencode }}{% endif %}"
+                   class="flex items-center justify-between gap-2 border-b border-zinc-900 px-3 py-1.5 font-mono text-[11px] {% if item.name == selected %}bg-teal-400 text-black{% else %}text-zinc-300 hover:bg-zinc-900 hover:text-teal-400{% endif %}">
+                    <span class="truncate">{{ item.name }}</span>
+                    {% if item.rows is not none %}<span class="shrink-0 text-[9px] {% if item.name == selected %}text-black{% else %}text-zinc-600{% endif %}">~{{ item.rows }}</span>{% endif %}
+                </a>
+                {% else %}
+                <div class="px-3 py-6 text-center font-mono text-[10px] text-zinc-700">{{ _('settings', 'db_no_tables') }}</div>
+                {% endfor %}
+            </nav>
+        </aside>
+
+        <section class="min-w-0 space-y-3">
+            {% if current %}
+            {% set base_url = '/settings/ui/database?table=' ~ (current.name|urlencode) ~ ('&q=' ~ (filter_text|urlencode) if filter_text else '') %}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-mono text-sm font-black text-teal-400">{{ current.name }}</h2>
+                    <p class="mt-1 font-mono text-[10px] text-zinc-500">
+                        {{ _('settings', 'db_showing', first=current.first_row, last=current.last_row, total=current.total) }}
+                    </p>
+                </div>
+                {% if current.order_by %}
+                <div class="flex gap-1">
+                    <a href="{{ base_url }}&order=desc"
+                       class="border px-2 py-1 font-mono text-[10px] font-bold uppercase {% if current.descending %}border-teal-400 bg-teal-400 text-black{% else %}border-zinc-700 text-zinc-400 hover:text-teal-400{% endif %}">
+                        {{ _('settings', 'db_newest_first') }}
+                    </a>
+                    <a href="{{ base_url }}&order=asc"
+                       class="border px-2 py-1 font-mono text-[10px] font-bold uppercase {% if not current.descending %}border-teal-400 bg-teal-400 text-black{% else %}border-zinc-700 text-zinc-400 hover:text-teal-400{% endif %}">
+                        {{ _('settings', 'db_oldest_first') }}
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <details class="border border-zinc-800 bg-black">
+                <summary class="cursor-pointer px-3 py-2 font-mono text-[10px] font-bold uppercase text-zinc-400 hover:text-teal-400">
+                    {{ _('settings', 'db_columns') }}: {{ current.columns|length }}
+                </summary>
+                <div class="overflow-x-auto border-t border-zinc-800">
+                    <table class="w-full font-mono text-[11px]">
+                        <tbody>
+                            {% for col in current.columns %}
+                            <tr class="border-b border-zinc-900">
+                                <td class="px-3 py-1 text-zinc-200">{% if col.primary_key %}<span class="text-teal-400">PK </span>{% endif %}{{ col.name }}{% if col.masked %} <span class="text-zinc-600">••</span>{% endif %}</td>
+                                <td class="px-3 py-1 text-zinc-500">{{ col.type }}</td>
+                                <td class="px-3 py-1 text-zinc-600">{% if col.nullable %}NULL{% else %}NOT NULL{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+
+            {% if current.rows %}
+            <div class="overflow-x-auto border border-zinc-800 bg-black">
+                <table class="min-w-full font-mono text-[11px]">
+                    <thead class="bg-zinc-950">
+                        <tr>
+                            {% for col in current.columns %}
+                            <th scope="col" class="whitespace-nowrap border-b border-zinc-800 px-3 py-2 text-left text-[10px] font-bold uppercase text-zinc-400">
+                                {{ col.name }}{% if col.masked %} <span class="text-zinc-600">••</span>{% endif %}
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in current.rows %}
+                        <tr class="border-b border-zinc-900 hover:bg-zinc-950">
+                            {% for cell in row %}
+                            <td class="max-w-[28rem] break-words px-3 py-1.5 align-top
+                                {% if cell.kind == 'null' or cell.kind == 'masked' or cell.kind == 'bytes' %}text-zinc-600
+                                {% elif cell.kind == 'number' or cell.kind == 'bool' %}text-teal-400
+                                {% elif cell.kind == 'time' %}whitespace-nowrap text-zinc-400
+                                {% else %}text-zinc-200{% endif %}"
+                                {% if cell.title %}title="{{ cell.title }}"{% endif %}>{{ cell.text }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="border border-dashed border-zinc-800 bg-black py-16 text-center font-mono text-xs text-zinc-700">{{ _('settings', 'db_empty') }}</div>
+            {% endif %}
+
+            {% if current.pages > 1 %}
+            <nav class="flex items-center justify-between gap-2 font-mono text-[10px]" aria-label="Pagination">
+                {% if current.page > 1 %}
+                <a href="{{ base_url }}&order={{ order }}&page={{ current.page - 1 }}" class="border border-zinc-700 px-3 py-1.5 font-bold uppercase text-zinc-300 hover:border-teal-400 hover:text-teal-400">{{ _('settings', 'db_prev') }}</a>
+                {% else %}<span></span>{% endif %}
+                <span class="text-zinc-500">{{ _('settings', 'db_page', page=current.page, pages=current.pages) }}</span>
+                {% if current.page < current.pages %}
+                <a href="{{ base_url }}&order={{ order }}&page={{ current.page + 1 }}" class="border border-zinc-700 px-3 py-1.5 font-bold uppercase text-zinc-300 hover:border-teal-400 hover:text-teal-400">{{ _('settings', 'db_next') }}</a>
+                {% else %}<span></span>{% endif %}
+            </nav>
+            {% endif %}
+
+            {% if current.columns|selectattr('masked')|list %}
+            <p class="font-mono text-[10px] text-zinc-600">{{ _('settings', 'db_masked_note') }}</p>
+            {% endif %}
+            {% elif not error %}
+            <div class="border border-dashed border-zinc-800 bg-black py-16 text-center font-mono text-xs text-zinc-700">{{ _('settings', 'db_pick_table') }}</div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

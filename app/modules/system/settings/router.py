@@ -13,11 +13,15 @@ Endpoints:
     GET    /settings/ui/panel      — HTMX fragment: settings panel
     POST   /settings/ui/add        — HTMX: add a setting from dashboard
     DELETE /settings/ui/{id}       — HTMX: delete a setting from dashboard
+    GET    /settings/ui/database   — read-only database viewer (System menu)
 
 All endpoints are JWT-protected. Superuser required for global/module writes.
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.control_center import (
@@ -30,13 +34,13 @@ from app.core.control_center import (
     tasks_blocking_module_change,
     tracked_tasks,
 )
-from app.core.database import get_db
+from app.core.database import async_engine, get_db
 from app.core.module_config import reset_enabled_module_ids, save_enabled_module_ids
 from app.core.modules import module_registry
 from app.core.secret_values import decrypt_secret_value, encrypt_secret_value
 from app.core.security import get_current_user
 from app.core.templates import templates
-from app.modules.system.settings import schemas, service
+from app.modules.system.settings import database_view, schemas, service
 from app.modules.system.settings.schemas import (
     SettingBulkCreate,
     SettingCreate,
@@ -45,6 +49,8 @@ from app.modules.system.settings.schemas import (
     SettingResponse,
     SettingUpdate,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
@@ -247,6 +253,68 @@ async def control_center(request: Request, user=Depends(get_current_user)):
         "control_center.html",
         {"user": user, "module_state": module_control_state()},
     )
+
+
+@router.get("/ui/database", include_in_schema=False)
+async def ui_database(
+    request: Request,
+    table_name: str | None = Query(None, alias="table", max_length=128),
+    page: int = Query(1, ge=1, le=1_000_000),
+    order: str = Query("desc", pattern="^(asc|desc)$"),
+    filter_text: str = Query("", alias="q", max_length=64),
+    user=Depends(get_current_user),
+):
+    """Look at the database: tables, their columns and rows. Nothing here writes."""
+    lang = request.cookies.get("lang") or "en"
+    tables: list[database_view.TableSummary] = []
+    current: database_view.TablePage | None = None
+    error: str | None = None
+    status_code = 200
+
+    def load(connection):
+        database_view.prepare_read_only(connection)
+        found = database_view.list_tables(connection)
+        if not table_name:
+            return found, None, None
+        try:
+            return (
+                found,
+                database_view.read_table(connection, table_name, page=page, descending=order == "desc"),
+                None,
+            )
+        except database_view.UnknownTableError:
+            return found, None, "unknown_table"
+
+    try:
+        # A connection of its own, rolled back on close: the viewer never commits.
+        async with async_engine.connect() as connection:
+            tables, current, error = await connection.run_sync(load)
+    except SQLAlchemyError:
+        logger.exception("Database viewer query failed")
+        error = "query_failed"
+    if error == "unknown_table":
+        status_code = 404
+
+    needle = filter_text.strip().lower()
+    visible = [item for item in tables if needle in item.name.lower()] if needle else tables
+    response = templates.TemplateResponse(
+        request,
+        "database_viewer.html",
+        {
+            "user": user,
+            "lang": lang,
+            "tables": visible,
+            "table_count": len(tables),
+            "current": current,
+            "selected": table_name or "",
+            "filter_text": filter_text,
+            "error": error,
+        },
+        status_code=status_code,
+    )
+    # It renders whatever the database holds; no cache may keep a copy.
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get("/ui/overview", include_in_schema=False)
