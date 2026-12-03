@@ -306,15 +306,11 @@
     // Attach click handlers for image preview buttons
     attachmentsList.querySelectorAll('button[data-img]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const idx = parseInt(btn.dataset.idx);
-        lightboxImages = attachments.filter(a => a.content_type.startsWith('image/'));
-        lightboxIndex = idx - attachments.findIndex(a => !a.content_type.startsWith('image/'));
-        // Recalculate: find the position among images only
-        const imageAttachments = attachments.filter(a => a.content_type.startsWith('image/'));
-        const imageIdx = imageAttachments.findIndex(img => img.id === parseInt(btn.dataset.idx));
-        if (imageIdx >= 0) {
-          lightboxIndex = imageIdx;
-          lightboxImages = imageAttachments;
+        const images = attachments.filter(a => a.content_type.startsWith('image/'));
+        const position = images.indexOf(attachments[Number(btn.dataset.idx)]);
+        if (position >= 0) {
+          lightboxIndex = position;
+          lightboxImages = images;
           openLightbox();
         }
       });

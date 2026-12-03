@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.mail.sanitize import sanitize_html
 
 # --- Folder schemas ---
 
@@ -82,6 +84,11 @@ class MessageResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @field_validator("body_html")
+    @classmethod
+    def clean_body_html(cls, value: str | None) -> str | None:
+        return sanitize_html(value)
 
 
 class ThreadResponse(BaseModel):

@@ -12,7 +12,14 @@ MODULE = ModuleSpec(
     migrations=MigrationSpec(
         path="migrations",
         baseline_revision="mail_0001",
-        tables=("mail_folders", "mail_messages", "mail_contacts", "mail_accounts", "mail_attachments"),
+        tables=(
+            "mail_folders",
+            "mail_messages",
+            "mail_contacts",
+            "mail_accounts",
+            "mail_attachments",
+            "mail_deleted_messages",
+        ),
     ),
     templates="templates",
     bundled=False,

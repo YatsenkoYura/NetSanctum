@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import Base
 from app.modules.mail import services
-from app.modules.mail.models import MailContact, MailFolder, MailMessage
+from app.modules.mail.models import (
+    MailAccount,
+    MailContact,
+    MailDeletedMessage,
+    MailFolder,
+    MailMessage,
+)
 from app.modules.mail.schemas import ContactCreate, FolderCreate, MessageCreate, MessageUpdate
 
 
@@ -38,7 +44,13 @@ class MailServicesTests(unittest.TestCase):
         self.engine = create_engine("sqlite://")
         Base.metadata.create_all(
             self.engine,
-            tables=[MailFolder.__table__, MailMessage.__table__, MailContact.__table__],
+            tables=[
+                MailFolder.__table__,
+                MailAccount.__table__,
+                MailMessage.__table__,
+                MailContact.__table__,
+                MailDeletedMessage.__table__,
+            ],
         )
         self.session = Session(self.engine, expire_on_commit=False)
         self.db = MailSession(self.session)

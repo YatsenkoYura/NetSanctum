@@ -27,7 +27,8 @@ class MailFolder(Base):
         nullable=False,
     )
 
-    messages = relationship("MailMessage", back_populates="folder", cascade="all, delete-orphan")
+    # Deleting a folder leaves its letters: the database clears their folder_id.
+    messages = relationship("MailMessage", back_populates="folder", passive_deletes=True)
 
 
 class MailMessage(Base):
@@ -43,6 +44,9 @@ class MailMessage(Base):
     user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("mail_folders.id", ondelete="SET NULL"), nullable=True
+    )
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("mail_accounts.id", ondelete="SET NULL"), nullable=True, index=True
     )
     thread_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     message_id: Mapped[str | None] = mapped_column(String(256), nullable=True, index=True)
@@ -166,3 +170,17 @@ class MailAttachment(Base):
     )
 
     message = relationship("MailMessage")
+
+
+class MailDeletedMessage(Base):
+    """A letter deleted here that is still on the server, so sync leaves it out."""
+
+    __tablename__ = "mail_deleted_messages"
+    __table_args__ = (Index("ix_mail_deleted_messages_lookup", "user_id", "message_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("mail_accounts.id", ondelete="CASCADE"), nullable=True
+    )
+    message_id: Mapped[str] = mapped_column(String(256), nullable=False)

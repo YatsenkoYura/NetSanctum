@@ -1,8 +1,7 @@
 """Business logic for the Mail module."""
 
 import base64
-import email
-import imaplib
+import hashlib
 import re
 import smtplib
 import uuid
@@ -12,15 +11,26 @@ from email.header import decode_header, make_header
 from email.message import Message
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import getaddresses, parsedate_to_datetime
+from email.utils import format_datetime, formataddr, getaddresses, make_msgid, parsedate_to_datetime
+from functools import partial
 
-from sqlalchemy import case, func, select
+import anyio
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.mail_encryption import decrypt_or_raise, encrypt_secret
-from app.modules.mail.models import MailAccount, MailAttachment, MailContact, MailFolder, MailMessage
+from app.modules.mail import imap
+from app.modules.mail.models import (
+    MailAccount,
+    MailAttachment,
+    MailContact,
+    MailDeletedMessage,
+    MailFolder,
+    MailMessage,
+)
+from app.modules.mail.sanitize import html_to_text, sanitize_html
 from app.modules.mail.schemas import (
     FolderCreate,
     MailAccountCreate,
@@ -33,102 +43,6 @@ SYSTEM_FOLDERS = ("inbox", "sent", "drafts", "trash", "spam", "archive")
 
 MAX_INLINE_IMAGE_SIZE = 2 * 1024 * 1024  # 2 MB per inline image
 MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024  # 10 MB per attachment
-
-# Allowed HTML tags for email body sanitization (XSS prevention)
-_ALLOWED_HTML_TAGS = frozenset(
-    {
-        "a",
-        "b",
-        "blockquote",
-        "br",
-        "code",
-        "div",
-        "em",
-        "h1",
-        "h2",
-        "h3",
-        "i",
-        "li",
-        "ol",
-        "p",
-        "pre",
-        "span",
-        "strong",
-        "sub",
-        "sup",
-        "table",
-        "tbody",
-        "td",
-        "th",
-        "thead",
-        "tr",
-        "u",
-        "ul",
-    }
-)
-
-# Attributes allowed on <a> tag
-_ALLOWED_A_ATTRS = frozenset({"href", "rel", "target", "title"})
-
-# Attributes allowed on <img> tag
-_ALLOWED_IMG_ATTRS = frozenset({"alt", "src", "width", "height"})
-
-
-def _sanitize_html(html: str | None) -> str | None:
-    """Strip dangerous HTML (script, event handlers, javascript: URIs) from email bodies."""
-    if not html:
-        return html
-
-    # Remove <script>, <style>, <iframe>, <object>, <embed>, <form>, <link>, <meta>
-    html = re.sub(
-        r"<(script|style|iframe|object|embed|form|link|meta)[\s>].*?</\1>",
-        "",
-        html,
-        flags=re.IGNORECASE | re.DOTALL,
-    )
-    html = re.sub(r"<(script|style|iframe|object|embed|form|link|meta)[\s>].*", "", html, flags=re.IGNORECASE)
-
-    # Remove inline event handlers (on*=...)
-    html = re.sub(r'\s+on\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|S*[^\s>]+)', "", html, flags=re.IGNORECASE)
-
-    # Sanitize href/src: replace javascript: and data: with safe fallback
-    html = re.sub(r'(href|src)\s*=\s*"javascript:"', r'\1="#"', html, flags=re.IGNORECASE)
-    html = re.sub(r"(href|src)\s*=\s*'javascript:'", r"\1='#'", html, flags=re.IGNORECASE)
-    html = re.sub(r"(href|src)\s*=\s*javascript:", r'\1="#"', html, flags=re.IGNORECASE)
-
-    # Strip all attributes from disallowed tags, keep only allowed ones
-    # Process <tag ...> -> <tag> if tag not allowed
-    def _strip_disallowed_tags(match):
-        full = match.group(0)
-        tag_match = re.match(r"<(\w+)(\s[^>]*)?\s*/?>", full, re.IGNORECASE)
-        if not tag_match:
-            return full
-        tag_name = tag_match.group(1).lower()
-        if tag_name not in _ALLOWED_HTML_TAGS:
-            return f"<{tag_name}>"
-        # Tag is allowed — keep it with only whitelisted attributes
-        attr_str = tag_match.group(2) or ""
-        allowed_attrs = (
-            _ALLOWED_A_ATTRS
-            if tag_name == "a"
-            else (_ALLOWED_IMG_ATTRS if tag_name == "img" else frozenset())
-        )
-        if not allowed_attrs:
-            return f"<{tag_name}>"
-        # Extract only allowed attributes
-        attr_pattern = r'(\w[\w-]*)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|(\S+))'
-        kept = []
-        for am in re.finditer(attr_pattern, attr_str, re.IGNORECASE):
-            attr_name = am.group(1).lower()
-            if attr_name in allowed_attrs:
-                value = am.group(2) or am.group(3) or am.group(4)
-                kept.append(f'{attr_name}="{value}"')
-        attrs = " " + " ".join(kept) if kept else ""
-        return f"<{tag_name}{attrs}>"
-
-    html = re.sub(r"<\w+[\s>][^<]*>|<\w+[\s/]*>", _strip_disallowed_tags, html)
-
-    return html
 
 
 @dataclass
@@ -195,21 +109,12 @@ def _extract_body(msg: Message) -> _ExtractedBody:
         except Exception:
             return payload.decode("utf-8", errors="replace")
 
-    def _decode_filename(param: str | None) -> str | None:
-        if not param:
-            return None
-        try:
-            decoded = str(make_header(decode_header(param)))
-            return decoded.strip() or None
-        except Exception:
-            return param
-
     def _walk_part(part):
         disposition = (part.get("Content-Disposition") or "").lower()
         content_type = part.get_content_type()
         payload = _get_payload_content(part)
         cid = part.get("Content-ID")
-        filename = _decode_filename(part.get("Content-Disposition")) or _decode_filename(part.get("Filename"))
+        filename = _decode_mime_header(part.get_filename())
 
         if "attachment" in disposition:
             if payload is not None and len(payload) <= MAX_ATTACHMENT_SIZE:
@@ -261,7 +166,7 @@ def _extract_body(msg: Message) -> _ExtractedBody:
     body_html = "\n".join(p for p in html_parts if p).strip() or None
     body_text = "\n".join(p for p in text_parts if p).strip() or None
     if body_html and not body_text:
-        body_text = body_html
+        body_text = html_to_text(body_html)
 
     return _ExtractedBody(
         body_html=body_html,
@@ -386,6 +291,43 @@ async def delete_folder(db: AsyncSession, user_id: int, folder_id: int) -> bool:
     return True
 
 
+# --- Threads ---
+
+_MESSAGE_ID = re.compile(r"<[^<>\s]+>")
+
+
+def _references(*headers: str | None) -> list[str]:
+    """Message ids named by References and In-Reply-To, oldest first."""
+    found = (item[:256] for header in headers if header for item in _MESSAGE_ID.findall(header))
+    return list(dict.fromkeys(found))
+
+
+async def find_thread_id(
+    db: AsyncSession, user_id: int, message_id: str | None, references: list[str]
+) -> str:
+    """The conversation a letter belongs to.
+
+    A stored relative decides it. Otherwise it is derived from the first letter
+    of the conversation, so replies that arrive before their parent still meet.
+    """
+    related = [*references, *([message_id] if message_id else [])]
+    if related:
+        result = await db.execute(
+            select(MailMessage.thread_id)
+            .where(
+                MailMessage.user_id == user_id,
+                or_(MailMessage.message_id.in_(related), MailMessage.in_reply_to.in_(related)),
+                MailMessage.thread_id.is_not(None),
+            )
+            .order_by(MailMessage.id)
+            .limit(1)
+        )
+        if existing := result.scalar_one_or_none():
+            return existing
+    root = references[0] if references else message_id
+    return hashlib.sha256(root.encode()).hexdigest()[:16] if root else uuid.uuid4().hex[:16]
+
+
 # --- Message CRUD ---
 
 
@@ -398,7 +340,7 @@ async def list_messages(
     starred: bool | None = None,
     read: bool | None = None,
     q: str | None = None,
-    account_email: str | None = None,
+    account: MailAccount | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> list[MailMessage]:
@@ -417,12 +359,16 @@ async def list_messages(
     if read is not None:
         query = query.where(MailMessage.is_read.is_(read))
 
-    if account_email:
-        email_value = _normalize_email(account_email)
-        pattern = f"%{email_value}%"
+    if account is not None:
+        # Letters stored before they carried their mailbox can only be matched
+        # by address, which misses blind copies and mailing lists.
+        pattern = f"%{_normalize_email(account.email_address)}%"
+        by_address = or_(
+            func.lower(func.coalesce(MailMessage.sender_email, "")).like(pattern),
+            func.lower(func.coalesce(MailMessage.recipient_emails, "")).like(pattern),
+        )
         query = query.where(
-            (func.lower(func.coalesce(MailMessage.sender_email, "")).like(pattern))
-            | (func.lower(func.coalesce(MailMessage.recipient_emails, "")).like(pattern))
+            or_(MailMessage.account_id == account.id, and_(MailMessage.account_id.is_(None), by_address))
         )
 
     if q:
@@ -458,17 +404,6 @@ async def get_message(db: AsyncSession, user_id: int, message_id: int) -> MailMe
     return result.scalar_one_or_none()
 
 
-async def get_message_by_message_id(db: AsyncSession, user_id: int, message_id: str) -> MailMessage | None:
-    """Get a message by its email Message-ID header."""
-    result = await db.execute(
-        select(MailMessage).where(
-            MailMessage.user_id == user_id,
-            MailMessage.message_id == message_id,
-        )
-    )
-    return result.scalar_one_or_none()
-
-
 async def create_message(
     db: AsyncSession,
     user_id: int,
@@ -484,6 +419,7 @@ async def create_message(
     message_id: str | None = None,
     thread_id: str | None = None,
     raw_source: str | None = None,
+    account_id: int | None = None,
 ) -> MailMessage:
     """Store a new message."""
     now = _utcnow()
@@ -491,10 +427,12 @@ async def create_message(
     msg = MailMessage(
         user_id=user_id,
         folder_id=folder_id,
-        thread_id=thread_id or uuid.uuid4().hex[:16],
+        account_id=account_id,
+        thread_id=thread_id
+        or await find_thread_id(db, user_id, message_id, _references(payload.in_reply_to)),
         message_id=message_id,
         subject=payload.subject,
-        body_html=_sanitize_html(payload.body_html),
+        body_html=sanitize_html(payload.body_html),
         body_text=payload.body_text,
         in_reply_to=payload.in_reply_to,
         sender_name=sender_name,
@@ -520,7 +458,7 @@ async def update_message(db: AsyncSession, message: MailMessage, payload: Messag
     if payload.subject is not None:
         message.subject = payload.subject
     if payload.body_html is not None:
-        message.body_html = _sanitize_html(payload.body_html)
+        message.body_html = sanitize_html(payload.body_html)
     if payload.body_text is not None:
         message.body_text = payload.body_text
     if payload.is_starred is not None:
@@ -536,7 +474,13 @@ async def update_message(db: AsyncSession, message: MailMessage, payload: Messag
 
 
 async def delete_message(db: AsyncSession, message: MailMessage) -> None:
-    """Delete a message."""
+    """Delete a message here. The server keeps it, so remember not to bring it back."""
+    if message.message_id:
+        db.add(
+            MailDeletedMessage(
+                user_id=message.user_id, account_id=message.account_id, message_id=message.message_id
+            )
+        )
     await db.delete(message)
     await db.commit()
 
@@ -601,7 +545,8 @@ async def list_contacts(db: AsyncSession, user_id: int) -> list[MailContact]:
 
 async def create_contact(db: AsyncSession, user_id: int, email: str, name: str | None = None) -> MailContact:
     """Create or update a contact."""
-    normalized = _normalize_email(email)
+    normalized = _normalize_email(email)[:256]
+    name = name[:256] if name else name
     result = await db.execute(
         select(MailContact).where(
             MailContact.user_id == user_id,
@@ -733,7 +678,7 @@ def _replace_inline_cid(html: str | None, cid_map: dict[str, str]) -> str | None
     """Replace cid:... references in HTML with data: URIs for stored images."""
     if not html or not cid_map:
         return html
-    pattern = r"cid:([A-Za-z0-9][A-Za-z0-9!#$%&'*+/=?^_`{|}~-]*)"
+    pattern = r"""cid:([^"'\s<>)]+)"""
     return re.sub(pattern, lambda m: cid_map.get(m.group(1), m.group(0)), html)
 
 
@@ -853,12 +798,20 @@ def _send_via_smtp(
     use_tls: bool,
     from_email: str | None = None,
     from_name: str | None = None,
+    message_id: str | None = None,
 ) -> None:
     sender = from_email or username
     msg = MIMEMultipart("alternative")
-    msg["From"] = f"{from_name} <{sender}>" if from_name else sender
-    msg["To"] = ", ".join(payload.to)
+    # formataddr encodes only the name; encoding the whole header hid the address.
+    msg["From"] = formataddr((from_name, sender), charset="utf-8") if from_name else sender
+    msg["To"] = ", ".join(formataddr(pair, charset="utf-8") for pair in getaddresses(payload.to))
     msg["Subject"] = payload.subject
+    msg["Date"] = format_datetime(_utcnow())
+    if message_id:
+        msg["Message-ID"] = message_id
+    if payload.in_reply_to:
+        msg["In-Reply-To"] = payload.in_reply_to
+        msg["References"] = payload.in_reply_to
 
     plain = payload.body_text or ""
     if payload.body_html:
@@ -897,36 +850,37 @@ async def send_email(
     *,
     from_email: str | None = None,
     account: MailAccount | None = None,
-) -> None:
-    """Send an email via configured account SMTP or global SMTP settings."""
+) -> str:
+    """Send through the account's SMTP or the global one; return the Message-ID."""
     if account is not None:
-        _, smtp_pw = _decrypt_account_passwords(account)
-        _send_via_smtp(
-            payload,
-            host=account.smtp_host,
-            port=account.smtp_port,
-            username=account.smtp_username,
-            password=smtp_pw,
-            use_tls=account.smtp_use_tls,
-            from_email=from_email or account.email_address,
-            from_name=account.name,
-        )
-        return
+        _, password = _decrypt_account_passwords(account)
+        server = {
+            "host": account.smtp_host,
+            "port": account.smtp_port,
+            "username": account.smtp_username,
+            "password": password,
+            "use_tls": account.smtp_use_tls,
+            "from_email": from_email or account.email_address,
+            "from_name": account.name,
+        }
+    else:
+        settings = get_settings()
+        if not _smtp_configured(settings):
+            raise RuntimeError("SMTP not configured. Set MAIL_SMTP_HOST and MAIL_SMTP_USERNAME.")
+        server = {
+            "host": settings.MAIL_SMTP_HOST,
+            "port": int(settings.MAIL_SMTP_PORT),
+            "username": settings.MAIL_SMTP_USERNAME,
+            "password": settings.MAIL_SMTP_PASSWORD,
+            "use_tls": bool(getattr(settings, "MAIL_SMTP_USE_TLS", True)),
+            "from_email": from_email or settings.MAIL_SMTP_USERNAME,
+            "from_name": getattr(settings, "MAIL_SENDER_NAME", "") or None,
+        }
 
-    settings = get_settings()
-    if not _smtp_configured(settings):
-        raise RuntimeError("SMTP not configured. Set MAIL_SMTP_HOST and MAIL_SMTP_USERNAME.")
-
-    _send_via_smtp(
-        payload,
-        host=settings.MAIL_SMTP_HOST,
-        port=int(settings.MAIL_SMTP_PORT),
-        username=settings.MAIL_SMTP_USERNAME,
-        password=settings.MAIL_SMTP_PASSWORD,
-        use_tls=bool(getattr(settings, "MAIL_SMTP_USE_TLS", True)),
-        from_email=from_email or settings.MAIL_SMTP_USERNAME,
-        from_name=getattr(settings, "MAIL_SENDER_NAME", "") or None,
-    )
+    domain = server["from_email"].rpartition("@")[2] or "netsanctum.local"
+    message_id = make_msgid(domain=domain)
+    await anyio.to_thread.run_sync(partial(_send_via_smtp, payload, message_id=message_id, **server))
+    return message_id
 
 
 # --- IMAP sync ---
@@ -945,61 +899,32 @@ def _decrypt_account_passwords(account: MailAccount) -> tuple[str, str]:
     return imap_pw, smtp_pw
 
 
-def _imap_fetch_messages(
-    account: MailAccount,
-    limit: int = 30,
-    search_criteria: str = "UNSEEN",
-) -> list[Message]:
-    """Fetch messages from IMAP inbox.
+async def _stored_keys(db: AsyncSession, user_id: int, account_id: int) -> set[str]:
+    """Message ids this mailbox already has here, or had and the owner deleted.
 
-    *search_criteria* follows the IMAP SEARCH command syntax.
-    ``"UNSEEN"`` (default) pulls only unread messages — fast for
-    accounts with thousands of messages.  ``"ALL"`` re-syncs
-    everything, which is useful on first connection or manual
-    full-sync.
+    Copies in "sent" do not count: a letter to oneself still has to arrive.
     """
-    imap_pw, _ = _decrypt_account_passwords(account)
-    if account.imap_use_ssl:
-        client = imaplib.IMAP4_SSL(account.imap_host, int(account.imap_port))
-    else:
-        client = imaplib.IMAP4(account.imap_host, int(account.imap_port))
-    try:
-        client.login(account.imap_username, imap_pw)
-        typ, _ = client.select("INBOX")
-        if typ != "OK":
-            raise RuntimeError("Не удалось открыть INBOX")
-        typ, data = client.search(None, search_criteria)
-        if typ != "OK":
-            return []
-        ids = (data[0] or b"").split()
-        if not ids:
-            return []
-        messages: list[Message] = []
-        for msg_id in ids[-limit:]:
-            typ, msg_data = client.fetch(msg_id, "(RFC822)")
-            if typ != "OK" or not msg_data:
-                continue
-            raw = None
-            for part in msg_data:
-                if isinstance(part, tuple) and part[1]:
-                    raw = part[1]
-                    break
-            if raw is None:
-                continue
-            try:
-                parsed = email.message_from_bytes(raw)
-            except Exception:
-                continue
-            messages.append(parsed)
-        return messages
-    finally:
-        try:
-            client.logout()
-        except Exception:
-            try:
-                client.shutdown()
-            except Exception:
-                pass
+    sent = select(MailFolder.id).where(MailFolder.user_id == user_id, MailFolder.name == "sent")
+    stored = await db.execute(
+        select(MailMessage.message_id).where(
+            MailMessage.user_id == user_id,
+            MailMessage.message_id.is_not(None),
+            or_(MailMessage.account_id == account_id, MailMessage.account_id.is_(None)),
+            or_(MailMessage.folder_id.is_(None), MailMessage.folder_id.not_in(sent)),
+        )
+    )
+    deleted = await db.execute(
+        select(MailDeletedMessage.message_id).where(
+            MailDeletedMessage.user_id == user_id,
+            or_(MailDeletedMessage.account_id == account_id, MailDeletedMessage.account_id.is_(None)),
+        )
+    )
+    return set(stored.scalars().all()) | set(deleted.scalars().all())
+
+
+def _column(value: str | None, size: int | None) -> str | None:
+    """Fit a value into its column; one odd letter must not stop the sync."""
+    return value.replace("\x00", "")[:size] if value else value
 
 
 async def sync_account_inbox(
@@ -1012,29 +937,47 @@ async def sync_account_inbox(
 ) -> dict:
     """Fetch messages from IMAP inbox into local inbox folder.
 
-    *sync_mode* controls which messages are fetched:
+    *sync_mode* controls which messages are considered:
 
-    * ``"recent"`` (default) — fetches ``UNSEEN`` messages only.
-    * ``"all"`` — fetches ``ALL`` messages (full re-sync).
+    * ``"recent"`` (default) — unread ones on the server.
+    * ``"all"`` — every one.
+
+    Either way at most *limit* letters that are not stored yet are downloaded,
+    newest first, so repeating the sync reaches further back.
     """
-    search_criteria = "ALL" if sync_mode == "all" else "UNSEEN"
     await ensure_system_folders(db, user_id)
     inbox = await get_or_create_folder(db, user_id, "inbox", is_system=True)
+    known = await _stored_keys(db, user_id, account.id)
 
+    password, _ = _decrypt_account_passwords(account)
+    connection = imap.Connection(
+        host=account.imap_host,
+        port=int(account.imap_port),
+        username=account.imap_username,
+        password=password,
+        use_ssl=account.imap_use_ssl,
+    )
     try:
-        fetched = _imap_fetch_messages(account, limit=limit, search_criteria=search_criteria)
+        fetched = await anyio.to_thread.run_sync(
+            partial(
+                imap.fetch_inbox,
+                connection,
+                criteria="ALL" if sync_mode == "all" else "UNSEEN",
+                limit=limit,
+                is_known=known.__contains__,
+            )
+        )
     except Exception as exc:
         raise RuntimeError(f"IMAP sync failed: {exc}") from exc
 
     created = 0
     skipped = 0
-    for msg in fetched:
-        msg_id_header = _decode_mime_header(msg.get("Message-ID"))
-        if msg_id_header:
-            existing = await get_message_by_message_id(db, user_id, msg_id_header)
-            if existing is not None:
-                skipped += 1
-                continue
+    for item in fetched:
+        msg = item.message
+        if item.key in known:
+            skipped += 1
+            continue
+        known.add(item.key)
 
         subject = _decode_mime_header(msg.get("Subject")) or "(no subject)"
         sender_name, sender_email, _ = _parse_addresses(_decode_mime_header(msg.get("From")))
@@ -1042,27 +985,26 @@ async def sync_account_inbox(
         recipient_emails = ", ".join(addr for _, addr in to_parsed) if to_parsed else None
         recipient_names = ", ".join(name for name, _ in to_parsed if name) if to_parsed else None
         extracted = _extract_body(msg)
-        body_html = _sanitize_html(extracted.body_html)
-        body_text = extracted.body_text
-        sent_at = _parse_date(msg.get("Date"))
-        in_reply_to = _decode_mime_header(msg.get("In-Reply-To"))
+        references = _references(msg.get("References"), msg.get("In-Reply-To"))
+        replied_to = _references(msg.get("In-Reply-To"))
 
         stored = MailMessage(
             user_id=user_id,
             folder_id=inbox.id,
-            thread_id=uuid.uuid4().hex[:16],
-            message_id=msg_id_header,
-            in_reply_to=in_reply_to,
-            subject=subject,
-            sender_name=sender_name,
-            sender_email=sender_email,
-            recipient_names=recipient_names,
-            recipient_emails=recipient_emails,
-            body_html=body_html,
-            body_text=body_text,
+            account_id=account.id,
+            thread_id=await find_thread_id(db, user_id, item.key, references),
+            message_id=item.key,
+            in_reply_to=replied_to[0] if replied_to else None,
+            subject=_column(subject, 512),
+            sender_name=_column(sender_name, 256),
+            sender_email=_column(sender_email, 256),
+            recipient_names=_column(recipient_names, 1024),
+            recipient_emails=_column(recipient_emails, 2048),
+            body_html=_column(sanitize_html(extracted.body_html), None),
+            body_text=_column(extracted.body_text, None),
             has_attachments=len(extracted.attachments) > 0,
-            is_read=False,
-            sent_at=sent_at,
+            is_read=item.seen,
+            sent_at=_parse_date(msg.get("Date")),
             received_at=_utcnow(),
             created_at=_utcnow(),
             updated_at=_utcnow(),
@@ -1071,6 +1013,8 @@ async def sync_account_inbox(
         await db.flush()
 
         # Store inline images and attachments
+        for attachment in (*extracted.inline_images, *extracted.attachments):
+            attachment["filename"] = _column(attachment["filename"], 512)
         if extracted.inline_images:
             await store_attachments(db, user_id, stored.id, extracted.inline_images, is_inline=True)
         if extracted.attachments:

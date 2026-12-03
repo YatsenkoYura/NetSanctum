@@ -1,5 +1,7 @@
 """FastAPI routes for the Mail module."""
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +28,24 @@ from app.modules.mail.schemas import (
 )
 
 router = APIRouter()
+
+# Only these are shown in the browser. Anything else a stranger attached, an
+# SVG or a page included, would run as part of this site if opened inline.
+INLINE_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
+
+
+def _attachment_response(attachment, disposition: str) -> Response:
+    # The name goes percent-encoded: a header cannot carry Cyrillic or quotes.
+    name = quote(attachment.filename, safe="")
+    return Response(
+        content=attachment.data,
+        media_type=attachment.content_type,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{name}",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.get("/mail", response_class=HTMLResponse, include_in_schema=False)
@@ -118,13 +138,7 @@ async def api_download_attachment(
         raise HTTPException(status_code=404, detail="Attachment not found")
     if attachment.data is None:
         raise HTTPException(status_code=404, detail="Attachment data not available")
-    return Response(
-        content=attachment.data,
-        media_type=attachment.content_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{attachment.filename}"',
-        },
-    )
+    return _attachment_response(attachment, "attachment")
 
 
 @router.get("/api/mail/attachments/{attachment_id}/preview")
@@ -133,19 +147,14 @@ async def api_preview_attachment(
     user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Preview inline image or any attachment as inline content."""
+    """Show a picture in the browser; anything else is only offered for download."""
     attachment = await services.get_attachment(db, user.id, attachment_id)
     if attachment is None:
         raise HTTPException(status_code=404, detail="Attachment not found")
     if attachment.data is None:
         raise HTTPException(status_code=404, detail="Attachment data not available")
-    return Response(
-        content=attachment.data,
-        media_type=attachment.content_type,
-        headers={
-            "Content-Disposition": f'inline; filename="{attachment.filename}"',
-        },
-    )
+    inline = attachment.content_type in INLINE_IMAGE_TYPES
+    return _attachment_response(attachment, "inline" if inline else "attachment")
 
 
 # --- Message routes ---
@@ -165,12 +174,11 @@ async def api_list_messages(
     db: AsyncSession = Depends(get_db),
 ):
     read = False if unread_only else None
-    account_email = None
+    account = None
     if account_id is not None:
         account = await services.get_account(db, user.id, account_id)
         if account is None:
             raise HTTPException(status_code=404, detail="Account not found")
-        account_email = account.email_address
     return await services.list_messages(
         db,
         user.id,
@@ -179,7 +187,7 @@ async def api_list_messages(
         starred=starred,
         read=read,
         q=q,
-        account_email=account_email,
+        account=account,
         limit=limit,
         offset=offset,
     )
@@ -272,11 +280,17 @@ async def api_create_message(
         body_text=payload.body_text,
         in_reply_to=payload.in_reply_to,
     )
+    # Sent first, stored after: a copy in "sent" has to mean it left.
+    try:
+        message_id = await services.send_email(msg, account=account)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Письмо не отправлено: {exc}") from exc
+
     sent_folder = await services.get_or_create_folder(db, user.id, "sent", is_system=True)
     settings = get_settings()
     sender_email = (account.email_address if account else getattr(settings, "MAIL_SMTP_USERNAME", "")) or None
     sender_name = (account.name if account else getattr(settings, "MAIL_SENDER_NAME", "")) or None
-    message = await services.create_message(
+    return await services.create_message(
         db,
         user.id,
         msg,
@@ -284,15 +298,9 @@ async def api_create_message(
         sender_email=sender_email,
         sender_name=sender_name,
         is_read=True,
+        message_id=message_id,
+        account_id=account.id if account else None,
     )
-
-    try:
-        await services.send_email(msg, account=account)
-    except Exception:
-        # Keep stored copy even if delivery failed (e.g. SMTP not configured/network/auth).
-        pass
-
-    return message
 
 
 @router.get("/api/mail/threads/{thread_id}", response_model=ThreadResponse)
