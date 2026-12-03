@@ -17,6 +17,7 @@ from fastapi import Header, HTTPException, Request, status
 from starlette.requests import HTTPConnection
 
 from app.core.config import get_settings
+from app.core.http_security import EXTENSION_ORIGIN_SCHEMES
 
 settings = get_settings()
 
@@ -135,8 +136,10 @@ async def get_current_user(request: Request):
         if await redis_client.get(_api_session_key(token)) == "1":
             return OwnerUser()
 
-    # 2. Check Session Cookie (UI)
-    session_id = request.cookies.get("access_token")
+    # 2. Check Session Cookie (UI). A packaged extension is bearer-only: a request
+    # that names an extension origin never borrows the browser's session.
+    origin_scheme = request.headers.get("origin", "").split("://", 1)[0]
+    session_id = None if origin_scheme in EXTENSION_ORIGIN_SCHEMES else request.cookies.get("access_token")
     if session_id:
         user_data = await redis_client.get(f"session:{session_id}")
         if user_data == "1":

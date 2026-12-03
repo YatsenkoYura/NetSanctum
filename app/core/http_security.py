@@ -1,3 +1,4 @@
+import re
 import secrets
 from contextvars import ContextVar
 from urllib.parse import urlparse
@@ -27,6 +28,13 @@ EXTENSION_CLIENT_PATHS = frozenset(
 )
 
 
+# The Vault intake the extension uses to send media: one-shot upload, chunked
+# upload and its finish call. Unlike the two routes above these accept the
+# session cookie for the dashboard, so an extension origin is only let through
+# when it presents a bearer token (see `is_extension_origin`).
+EXTENSION_UPLOAD_PATH = re.compile(r"^/api/vault/upload(/[A-Za-z0-9_-]+(/finish)?)?$")
+
+
 def extension_origin_ids() -> frozenset[str]:
     """Extension ids this deployment accepts, from `NETSANCTUM_EXTENSION_ORIGIN_IDS`."""
     configured = (get_settings().NETSANCTUM_EXTENSION_ORIGIN_IDS or "").strip()
@@ -44,7 +52,7 @@ def _is_capability_route(path: str) -> bool:
 
 
 def _is_extension_capability_route(path: str) -> bool:
-    return path in EXTENSION_CLIENT_PATHS
+    return path in EXTENSION_CLIENT_PATHS or bool(EXTENSION_UPLOAD_PATH.match(path))
 
 
 def is_extension_origin(request: Request) -> bool:
@@ -60,6 +68,8 @@ def is_extension_origin(request: Request) -> bool:
     set it, and a set list means an origin that is not on it is refused.
     """
     if not _is_extension_capability_route(request.url.path):
+        return False
+    if not request.headers.get("authorization", "").startswith("Bearer "):
         return False
     origin = request.headers.get("origin", "")
     parsed = urlparse(origin)

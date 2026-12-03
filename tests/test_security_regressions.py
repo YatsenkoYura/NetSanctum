@@ -187,6 +187,19 @@ class CoreBoundarySecurityTests(unittest.TestCase):
         join_request.scope["path"] = "/tabletop/join/ABCD2345"
         self.assertFalse(is_cross_site_request(join_request))
 
+    def test_extension_upload_requires_bearer_and_declared_path(self):
+        def extension_request(path: str, bearer: bool):
+            request = self.request("POST", "sanctum.example", "chrome-extension://abcdef", "cross-site")
+            request.scope["path"] = path
+            if bearer:
+                request.scope["headers"].append((b"authorization", b"Bearer token"))
+            return request
+
+        for path in ("/api/vault/upload", "/api/vault/upload/abc123", "/api/vault/upload/abc123/finish"):
+            self.assertFalse(is_cross_site_request(extension_request(path, bearer=True)), path)
+            self.assertTrue(is_cross_site_request(extension_request(path, bearer=False)), path)
+        self.assertTrue(is_cross_site_request(extension_request("/api/vault/items", bearer=True)))
+
     def test_secret_values_are_encrypted_and_authenticated(self):
         encrypted = encrypt_secret_value("sensitive-value")
 
