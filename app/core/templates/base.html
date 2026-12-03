@@ -314,6 +314,10 @@
                                 class="block px-3 py-1.5 text-[11px] font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
                                 {% if lang == 'ru' %}Конфигурация{% else %}Configuration{% endif %}
                             </a>
+                            <a href="/settings/ui/database"
+                                class="block px-3 py-1.5 text-[11px] font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
+                                {% if lang == 'ru' %}База данных{% else %}Database{% endif %}
+                            </a>
                             {% if navigation_modules %}
                             {% for mod in navigation_modules if mod.name in ('storage', 'sharing') %}
                             <a href="{{ mod.dashboard_url }}"
@@ -344,6 +348,9 @@
                         <optgroup label="{% if lang == 'ru' %}Система{% else %}System{% endif %}">
                             <option value="/dashboard" {% if request.url.path == '/dashboard' %}selected{% endif %}>
                                 {% if lang == 'ru' %}Конфигурация{% else %}Config{% endif %}
+                            </option>
+                            <option value="/settings/ui/database" {% if request.url.path == '/settings/ui/database' %}selected{% endif %}>
+                                {% if lang == 'ru' %}База данных{% else %}Database{% endif %}
                             </option>
                             {% for mod in navigation_modules if mod.name in ('storage', 'sharing') %}
                             <option value="{{ mod.dashboard_url }}" {% if request.url.path.startswith(mod.dashboard_url) %}selected{% endif %}>
