@@ -146,7 +146,9 @@ class MailServicesTests(unittest.TestCase):
         self.assertIsNotNone(found)
         deleted = asyncio.run(services.delete_contact(self.db, self.user_id, contact.id))
         self.assertTrue(deleted)
-        self.assertIsNone(asyncio.run(services.find_contact_by_email(self.db, self.user_id, "test@example.com")))
+        self.assertIsNone(
+            asyncio.run(services.find_contact_by_email(self.db, self.user_id, "test@example.com"))
+        )
 
     def test_folder_counts_include_empty_folders(self):
         asyncio.run(services.ensure_system_folders(self.db, self.user_id))

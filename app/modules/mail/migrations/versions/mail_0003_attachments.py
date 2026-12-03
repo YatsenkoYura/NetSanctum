@@ -21,7 +21,9 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Integer(), nullable=False),
         sa.Column("message_id", sa.Integer(), nullable=False),
         sa.Column("filename", sa.String(length=512), nullable=False),
-        sa.Column("content_type", sa.String(length=256), nullable=False, server_default="application/octet-stream"),
+        sa.Column(
+            "content_type", sa.String(length=256), nullable=False, server_default="application/octet-stream"
+        ),
         sa.Column("size", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("is_inline", sa.Boolean(), nullable=False, server_default="f"),
         sa.Column("cid", sa.String(length=256), nullable=True),

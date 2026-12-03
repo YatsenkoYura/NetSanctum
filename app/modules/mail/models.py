@@ -154,7 +154,9 @@ class MailAttachment(Base):
         ForeignKey("mail_messages.id", ondelete="CASCADE"), nullable=False, index=True
     )
     filename: Mapped[str] = mapped_column(String(512), nullable=False)
-    content_type: Mapped[str] = mapped_column(String(256), nullable=False, server_default="application/octet-stream")
+    content_type: Mapped[str] = mapped_column(
+        String(256), nullable=False, server_default="application/octet-stream"
+    )
     size: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_inline: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     cid: Mapped[str | None] = mapped_column(String(256), nullable=True, index=True)

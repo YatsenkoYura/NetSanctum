@@ -200,6 +200,13 @@ class LazyRegistrationTests(unittest.TestCase):
             # a 4000-line template, and a failed assertRegex dumps the whole file
             # into the output, which buries the one name that mattered.
             declared = re.search(rf"^(?:async )?function {re.escape(target)}\(", self.page, re.M)
+            # A few actions come from the layout, whose script runs after the page's
+            # (`netLazy` exists for exactly that), and are assigned on `window` there.
+            declared = declared or re.search(
+                rf"^\s*window\.{re.escape(target)}\s*=\s*(?:async\s+)?function\b",
+                LAYOUT.read_text(),
+                re.M,
+            )
             self.assertTrue(declared, f"netLazy('{target}') has no function declaration to resolve")
 
     def test_the_layout_resolves_lazily_too(self):
