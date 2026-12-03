@@ -490,11 +490,11 @@ async def global_search(
     request: GlobalSearchRequest,
     context: IntegrationContext,
 ) -> GlobalSearchResult:
-    if context.consumer_id != "miku":
-        raise IntegrationUnavailableError("Global search is currently scoped to MIKU")
+    if context.consumer_id != "search":
+        raise IntegrationUnavailableError("Global search is scoped to the search module")
     if refresh_lock.locked():
-        # Another turn is already syncing the index. Searching the current snapshot
-        # beats queueing every turn behind one lock.
+        # Another request is already syncing the index. Searching the current snapshot
+        # beats queueing every request behind one lock.
         warnings = ["search index refresh is running"]
     else:
         async with refresh_lock:

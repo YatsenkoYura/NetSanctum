@@ -206,7 +206,8 @@ a description of what it has always been doing.
   private roles, messaging, and game-specific GM tools. Each game lives in its own package under
   `app/modules/tabletop_games/games/`.
 - **Storage Manager** displays storage usage and performs module-aware cleanup.
-- **Search** maintains a private cross-module metadata index for ranked local search.
+- **Search** maintains a private cross-module metadata index for ranked local search, with a quick
+  palette on every page (Ctrl+K or the header button) and a full results page at `/search`.
 - **ComputerCraft** runs the NetSanctumOS controller, monitor viewers, and speaker playback.
 - **Auth and Settings** provide internal platform services used by the other modules.
 - **Sharing** publishes an isolated, read-only module view with optional content selection, password, and expiry.

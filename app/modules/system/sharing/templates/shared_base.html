@@ -55,6 +55,11 @@
             }
         };
     </script>
+    {# A module's dashboard is the same markup here, so it needs the same
+       dispatcher its buttons are written against. #}
+    <script>
+{% include "net_actions.js" %}
+    </script>
     {% include "media_player_script.html" %}
     {% block head_extra %}{% endblock %}
 </head>

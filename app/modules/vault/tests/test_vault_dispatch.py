@@ -34,8 +34,14 @@ RUNNER_END = "window.netSanctumActions = window.netSanctumActions || {};"
 ACTION_END = "window.netSanctumActions,\n"
 
 
+def layout_source() -> str:
+    """The layout with the dispatcher it includes, as a browser receives it."""
+    dispatcher = TEMPLATE.with_name("net_actions.js").read_text()
+    return TEMPLATE.read_text().replace('{% include "net_actions.js" %}', dispatcher)
+
+
 def extract_dispatcher() -> str:
-    source = TEMPLATE.read_text()
+    source = layout_source()
     start = source.index(START)
     end = source.index("Object.assign(window.netSanctumActions, {")
     return f"window.netSanctumActions = window.netSanctumActions || {{}};\n{source[start:end]}\n"
@@ -249,10 +255,8 @@ console.log(JSON.stringify(outcome));
         self.assertEqual("never registered", outcome["eagerResult"])
 
     def test_the_layout_defines_the_helper_the_templates_use(self):
-        self.assertIn("function netLazy(name)", TEMPLATE.read_text())
-        self.assertIn(
-            "return function () { return window[name].apply(this, arguments); };", TEMPLATE.read_text()
-        )
+        self.assertIn("function netLazy(name)", layout_source())
+        self.assertIn("return function () { return window[name].apply(this, arguments); };", layout_source())
 
     def test_the_page_resolves_everything_lazily(self):
         """A single eager entry left in a registry block is a broken button.
@@ -274,7 +278,7 @@ class DispatcherTests(unittest.TestCase):
         cls.cases = run_node()
 
     def test_the_dispatcher_comes_from_the_shipped_layout(self):
-        source = TEMPLATE.read_text()
+        source = layout_source()
         self.assertIn(START, source)
         self.assertIn("function netRunAction(", source)
 
@@ -417,7 +421,7 @@ class LayoutWiringTests(unittest.TestCase):
     """What the dispatcher needs, in the layout it ships in."""
 
     def setUp(self):
-        self.source = TEMPLATE.read_text()
+        self.source = layout_source()
         self.page = PAGE.read_text()
 
     def test_the_layout_registers_only_what_it_uses(self):
@@ -452,7 +456,7 @@ class AttributeWiringTests(unittest.TestCase):
     """The attributes, which are where a migration actually goes wrong."""
 
     def setUp(self):
-        self.sources = {"base.html": TEMPLATE.read_text(), PAGE.name: PAGE.read_text()}
+        self.sources = {"base.html": layout_source(), PAGE.name: PAGE.read_text()}
 
     def test_no_inline_handler_survives_in_either_file(self):
         from scripts.dashboard_inline_audit import report

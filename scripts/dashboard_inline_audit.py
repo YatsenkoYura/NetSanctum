@@ -34,12 +34,18 @@ from pathlib import Path
 # exactly what the first version of this script walked past, which is how four
 # handlers survived a migration that reported zero.
 BOUNDARY = r"""(?:^|[\s"'%}])"""
+# Markup a script assembles is markup all the same: `\`onfocus="..."\`` inside a
+# template literal ends up in the page and the policy refuses it there. Only a
+# literal that opens with the attribute, or carries it inside a tag, counts.
+BUILT_HANDLER = re.compile(r"""(?:`|<[^<>`]*\s)(on[a-z]+)=["']""")
 HANDLER = re.compile(
-    BOUNDARY + r'(on(?:click|input|change|keydown|keyup|submit|error|load))\s*=\s*(?:"([^"]*)"|\'([^\']*)\')',
+    BOUNDARY
+    + r'(on(?:click|input|change|keydown|keyup|submit|error|load|blur|focus))\s*=\s*(?:"([^"]*)"|\'([^\']*)\')',
     re.IGNORECASE,
 )
 SCRIPT_BODY = re.compile(r"<script\b[^>]*>.*?</script>", re.DOTALL | re.IGNORECASE)
 SCRIPT_TAG = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*\bnonce=)[^>]*>", re.IGNORECASE)
+LINE_COMMENT = re.compile(r"^\s*//.*$", re.MULTILINE)
 # The leading call in an inline handler: `fn(...)`, `if (...)`, `this.style=...`.
 CALL = re.compile(r"^\s*([A-Za-z_$][\w$.]*)\s*\(")
 
@@ -98,6 +104,14 @@ def report(paths: list[Path]) -> Summary:
             summary.handlers.append(Handler(template=str(path), event=event[2:], body=body))
             match = CALL.match(body)
             summary.by_function[match.group(1) if match else body.split("=")[0].strip()] += 1
+        for script in SCRIPT_BODY.findall(raw):
+            # Comments quote the old attributes to explain why they went.
+            for match in BUILT_HANDLER.finditer(LINE_COMMENT.sub("", script)):
+                event = match.group(1)
+                summary.handlers.append(
+                    Handler(template=str(path), event=event[2:], body="(built by a script)")
+                )
+                summary.by_function[f"{event} built by a script"] += 1
         summary.script_blocks[str(path)] = len(SCRIPT_TAG.findall(raw))
     return summary
 

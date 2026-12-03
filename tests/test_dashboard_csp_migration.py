@@ -25,6 +25,14 @@ from app.core.http_security import DASHBOARD_CONTENT_SECURITY_POLICY, dashboard_
 from scripts.dashboard_inline_audit import HANDLER, SCRIPT_BODY, format_report, main, report
 
 LAYOUT = Path("app/core/templates/base.html")
+DISPATCHER = Path("app/core/templates/net_actions.js")
+
+
+def layout_source() -> str:
+    """The layout with the dispatcher it includes, as a browser receives it."""
+    return LAYOUT.read_text().replace('{% include "net_actions.js" %}', DISPATCHER.read_text())
+
+
 DASHBOARD = Path("app/modules/vault/templates/vault_dashboard.html")
 
 
@@ -70,6 +78,21 @@ class AuditToolTests(unittest.TestCase):
 
         self.assertEqual(4, summary.handler_count)
         self.assertEqual(summary.handler_count, sum(summary.by_function.values()))
+
+    def test_it_finds_blur_and_focus(self):
+        self.path.write_text('<input onblur="a()">\n<input onfocus="b()">\n')
+        summary = self.summary()
+        self.assertEqual(2, summary.handler_count)
+
+    def test_it_finds_a_handler_a_script_builds(self):
+        self.path.write_text('<script nonce="n">const x = `onchange="c(${i})"`;</script>\n')
+        summary = self.summary()
+        self.assertEqual(1, summary.handler_count)
+
+    def test_a_comment_about_a_handler_is_not_one(self):
+        self.path.write_text('<script nonce="n">\n  // it replaced `onerror="x()"`\n</script>\n')
+        summary = self.summary()
+        self.assertEqual(0, summary.handler_count)
 
     def test_a_single_quoted_body_is_read_not_emptied(self):
         """`findall` hands back `''` where a group did not take part, which made
@@ -130,7 +153,7 @@ class IncludedPartialsTests(unittest.TestCase):
     """
 
     def test_every_included_template_nonces_its_inline_scripts(self):
-        layout = LAYOUT.read_text()
+        layout = layout_source()
         included = re.findall(r'\{% include "([^"]+)"', layout)
         self.assertTrue(included, "the layout includes partials")
 
@@ -204,13 +227,13 @@ class LazyRegistrationTests(unittest.TestCase):
             # (`netLazy` exists for exactly that), and are assigned on `window` there.
             declared = declared or re.search(
                 rf"^\s*window\.{re.escape(target)}\s*=\s*(?:async\s+)?function\b",
-                LAYOUT.read_text(),
+                layout_source(),
                 re.M,
             )
             self.assertTrue(declared, f"netLazy('{target}') has no function declaration to resolve")
 
     def test_the_layout_resolves_lazily_too(self):
-        self.assertIn("function netLazy(name)", LAYOUT.read_text())
+        self.assertIn("function netLazy(name)", layout_source())
 
 
 class FontPolicyTests(unittest.TestCase):
@@ -233,7 +256,7 @@ class FontPolicyTests(unittest.TestCase):
         self.assertEqual(sorted(set(names)), sorted(names), names)
 
     def test_the_page_actually_asks_for_those_fonts(self):
-        self.assertIn("fonts.googleapis.com", LAYOUT.read_text())
+        self.assertIn("fonts.googleapis.com", layout_source())
 
 
 class OrderingTests(unittest.TestCase):
@@ -247,7 +270,7 @@ class OrderingTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self.layout = LAYOUT.read_text()
+        self.layout = layout_source()
 
     def _line_of(self, needle: str, *, anchored: bool = False) -> int:
         """Where something is in the layout.
@@ -378,7 +401,7 @@ class TemplateBoundaryTests(unittest.TestCase):
             self.assertIn("{% if csp_nonce() %}nonce=", path.read_text())
 
     def test_the_dispatcher_lives_in_the_layout(self):
-        source = LAYOUT.read_text()
+        source = layout_source()
 
         self.assertIn("function netRunAction(", source)
         self.assertIn("data-net-action", source)

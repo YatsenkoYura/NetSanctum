@@ -110,6 +110,18 @@ async def api_create_task(
     return task
 
 
+@router.get("/api/planner/tasks/{task_id}", response_model=TaskResponse)
+async def api_get_task(
+    task_id: int,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    task = await services.get_task(db, user.id, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
 @router.patch("/api/planner/tasks/{task_id}", response_model=TaskResponse)
 async def api_update_task(
     task_id: int,
@@ -232,6 +244,18 @@ async def api_create_event(
 ):
     event = await services.create_event(db, user.id, payload)
     await ensure_sweep_armed()
+    return event
+
+
+@router.get("/api/planner/events/{event_id}", response_model=EventResponse)
+async def api_get_event(
+    event_id: int,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    event = await services.get_event(db, user.id, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
     return event
 
 

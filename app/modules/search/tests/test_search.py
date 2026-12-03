@@ -214,7 +214,7 @@ class SearchContractTests(unittest.TestCase):
             session=session,
             user=SimpleNamespace(id=1),
             registry=SimpleNamespace(),
-            consumer_id="miku",
+            consumer_id="search",
         )
         with patch("app.modules.search.integrations.refresh_index", AsyncMock(return_value=[])):
             result = asyncio.run(global_search(GlobalSearchRequest(query="zero escape", limit=2), context))
@@ -235,7 +235,7 @@ class SearchContractTests(unittest.TestCase):
             session=session,
             user=SimpleNamespace(id=1),
             registry=SimpleNamespace(),
-            consumer_id="miku",
+            consumer_id="search",
         )
         with patch("app.modules.search.integrations.refresh_index", AsyncMock(return_value=[])):
             result = asyncio.run(
@@ -256,7 +256,7 @@ class SearchContractTests(unittest.TestCase):
             session=session,
             user=SimpleNamespace(id=1),
             registry=SimpleNamespace(),
-            consumer_id="miku",
+            consumer_id="search",
         )
         with patch("app.modules.search.integrations.refresh_index", AsyncMock(return_value=[])):
             result = asyncio.run(
@@ -288,7 +288,7 @@ class SearchContractTests(unittest.TestCase):
             session=session,
             user=SimpleNamespace(id=1),
             registry=SimpleNamespace(),
-            consumer_id="miku",
+            consumer_id="search",
         )
         with patch("app.modules.search.integrations.refresh_index", AsyncMock(return_value=[])):
             result = asyncio.run(
@@ -307,9 +307,8 @@ class SearchContractTests(unittest.TestCase):
         )
 
     def test_registry_scopes_index_publishers_to_search(self):
-        # search.global.v1 was consumed by MIKU, which is frozen on archive/miku:
-        # it is no longer an active consumer, and the index publishers stay
-        # visible to the search module alone.
+        # MIKU is frozen on archive/miku: it is no longer an active consumer,
+        # and the index publishers stay visible to the search module alone.
         registry = ModuleRegistry.discover()
         search_ids = {item["id"] for item in registry.integration_catalog(consumer_id="search")}
 
@@ -330,7 +329,7 @@ class SearchContractTests(unittest.TestCase):
                 session=session,
                 user=SimpleNamespace(id=1),
                 registry=registry,
-                consumer_id="miku",
+                consumer_id="search",
             )
 
             first = asyncio.run(global_search(GlobalSearchRequest(query="zero escape"), context))
@@ -383,7 +382,12 @@ class SearchContractTests(unittest.TestCase):
         }
 
         self.assertEqual(
-            {("GET", "/api/search/status"), ("POST", "/api/search/reindex")},
+            {
+                ("GET", "/search"),
+                ("GET", "/api/search"),
+                ("GET", "/api/search/status"),
+                ("POST", "/api/search/reindex"),
+            },
             set(routes),
         )
         for route in routes.values():
@@ -426,11 +430,11 @@ class SearchContractTests(unittest.TestCase):
                 session=AsyncSessionAdapter(sync_session),
                 user=SimpleNamespace(id=1),
                 registry=registry,
-                consumer_id="miku",
+                consumer_id="search",
             )
 
-            # The handler, not registry.invoke_integration: its only consumer
-            # (MIKU) is frozen, but indexing real module providers still works.
+            # The handler, not registry.invoke_integration: the search page
+            # calls it directly.
             result = asyncio.run(
                 global_search(GlobalSearchRequest(query="Zero Escape finale", limit=10), context)
             )

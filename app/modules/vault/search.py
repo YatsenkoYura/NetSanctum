@@ -44,7 +44,7 @@ async def search_documents(
                 body=(item.content or item.og_description or "")[:4000] or None,
                 keywords=[str(tag)[:100] for tag in (item.tags or []) if str(tag).strip()][:50],
                 updated_at=item.updated_at or item.created_at,
-                open_path="/vault/dashboard",
+                open_path=f"/vault/dashboard?item={item.id}",
             )
             for item in items[: request.limit]
         ],

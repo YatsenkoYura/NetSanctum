@@ -34,7 +34,7 @@ const content = [];
   }
 })("app");
 
-content.push("static/browser-runtime.js", "static/notifications.js");
+content.push("static/browser-runtime.js", "static/notifications.js", "static/search-palette.js");
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {

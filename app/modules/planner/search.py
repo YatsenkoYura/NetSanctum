@@ -28,7 +28,7 @@ def _task_document(task: PlannerTask) -> SearchDocument:
         body=" ".join(body_parts)[:4000] or None,
         keywords=[item for item in (task.space_name, task.status, task.recurrence) if item][:50],
         updated_at=task.updated_at,
-        open_path="/planner",
+        open_path=f"/planner?task={task.id}",
     )
 
 
@@ -43,7 +43,7 @@ def _event_document(event: PlannerEvent) -> SearchDocument:
         body=" ".join(body_parts)[:4000] or None,
         keywords=[item for item in (event.space_name, event.status, event.recurrence) if item][:50],
         updated_at=event.updated_at,
-        open_path="/planner",
+        open_path=f"/planner?event={event.id}",
     )
 
 

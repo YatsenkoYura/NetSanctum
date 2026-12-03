@@ -70,7 +70,7 @@ class SelectionContractTests(unittest.TestCase):
         """The dispatcher listens in the capture phase on `document`; a listener on
         the grid would come too late to stop a card from opening."""
         self.assertIn("window.netSanctumClickGuard", TEMPLATE)
-        base = Path("app/core/templates/base.html").read_text()
+        base = Path("app/core/templates/net_actions.js").read_text()
         self.assertIn("netSanctumClickGuard", base)
 
     def test_a_tap_on_a_card_selects_while_selecting(self):

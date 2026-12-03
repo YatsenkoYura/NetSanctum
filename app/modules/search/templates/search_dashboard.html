@@ -1,0 +1,56 @@
+{% extends module_base|default("base.html") %}
+{% set ru = lang == 'ru' %}
+{% block title %}{% if ru %}Поиск{% else %}Search{% endif %} — NetSanctum{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl py-4 font-mono">
+    <form method="get" action="/search" role="search" class="flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ query }}" maxlength="200" autofocus required
+            aria-label="{% if ru %}Запрос{% else %}Query{% endif %}"
+            placeholder="{% if ru %}Искать по всем модулям{% else %}Search all modules{% endif %}"
+            class="min-w-0 flex-1 bg-black border border-zinc-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-400">
+        <select name="module" aria-label="{% if ru %}Модуль{% else %}Module{% endif %}"
+            class="bg-black border border-zinc-800 px-2 py-2 text-xs text-zinc-400 focus:outline-none focus:border-teal-400">
+            <option value="">{% if ru %}Все модули{% else %}All modules{% endif %}</option>
+            {% for id, spec in sources.items() %}
+            <option value="{{ id }}" {% if id == selected %}selected{% endif %}>{{ spec.title_ru if ru else spec.title_en }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit"
+            class="border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold uppercase tracking-wider text-teal-400 hover:bg-zinc-800">
+            {% if ru %}Найти{% else %}Search{% endif %}
+        </button>
+    </form>
+
+    {% if unavailable %}
+    <p class="mt-4 text-xs text-red-400">{% if ru %}Поисковый индекс недоступен.{% else %}The search index is unavailable.{% endif %}</p>
+    {% elif result %}
+    {% if result.stale %}
+    <p class="mt-4 text-xs text-amber-400">
+        {% if ru %}Индекс обновлён не полностью, часть результатов может отсутствовать.{% else %}The index is not fully up to date, some results may be missing.{% endif %}
+    </p>
+    {% endif %}
+    {% if result['items'] %}
+    <ul class="mt-4 flex flex-col gap-2">
+        {% for hit in result['items'] %}
+        {% set spec = sources.get(hit.source_module_id) %}
+        <li class="border border-zinc-800 bg-zinc-950 px-3 py-2 hover:border-zinc-700">
+            <div class="text-[9px] font-bold uppercase tracking-widest text-teal-400">
+                {% if spec %}{{ spec.title_ru if ru else spec.title_en }}{% else %}{{ hit.source_module_id }}{% endif %}
+            </div>
+            {% if hit.open_path %}
+            <a href="{{ hit.open_path }}" data-net-full-load class="block break-words text-sm font-bold text-white hover:text-teal-400">{{ hit.title }}</a>
+            {% else %}
+            <div class="break-words text-sm font-bold text-white">{{ hit.title }}</div>
+            {% endif %}
+            {% if hit.subtitle %}<div class="break-words text-xs text-zinc-500">{{ hit.subtitle }}</div>{% endif %}
+            {% if hit.summary %}<div class="mt-1 break-words text-xs text-zinc-400">{{ hit.summary }}</div>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-4 text-xs text-zinc-500">{% if ru %}Ничего не найдено.{% else %}Nothing found.{% endif %}</p>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

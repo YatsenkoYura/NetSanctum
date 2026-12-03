@@ -80,6 +80,25 @@ class NavigationContractTests(unittest.TestCase):
         self.assertIn("/^\\/youtube\\/watch\\/[^/]+$/", base)
         self.assertIn("'/alllib/dashboard'", base)
 
+    def test_the_vault_is_only_ever_loaded_whole(self):
+        # Its policy belongs to the document: swapped in, the Vault runs without
+        # it; swapped out, the next module is refused its own scripts.
+        base = (ROOT / "app/core/templates/base.html").read_text()
+        paths = base.split("const navigationPaths = [", 1)[1].split("]", 1)[0]
+        self.assertNotIn("/vault/dashboard", paths)
+        self.assertIn("const strictDocument = {{ 'true' if csp_nonce() else 'false' }};", base)
+        self.assertIn("if (strictDocument ||", base)
+
+    def test_a_shared_page_has_the_dispatcher_its_buttons_need(self):
+        shared = (ROOT / "app/modules/system/sharing/templates/shared_base.html").read_text()
+        self.assertIn('{% include "net_actions.js" %}', shared)
+        self.assertLess(shared.index("net_actions.js"), shared.index("{% block content %}"))
+
+    def test_the_vault_sends_pending_edits_when_the_page_is_left(self):
+        page = (ROOT / "app/modules/vault/templates/vault_dashboard.html").read_text()
+        self.assertIn("window.addEventListener('beforeunload'", page)
+        self.assertIn("keepalive: true", page)
+
 
 if __name__ == "__main__":
     unittest.main()

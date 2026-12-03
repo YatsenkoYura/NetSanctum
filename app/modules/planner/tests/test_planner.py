@@ -407,7 +407,7 @@ class PlannerSearchDocumentsTests(unittest.TestCase):
         self.assertEqual("Купить молоко", by_id["task-1"].title)
         self.assertIn("2 литра", by_id["task-1"].body or "")
         self.assertIn("Дом", by_id["task-1"].keywords)
-        self.assertEqual("/planner", by_id["task-1"].open_path)
+        self.assertEqual("/planner?task=1", by_id["task-1"].open_path)
         self.assertIsNone(result.next_offset)
 
     def test_pagination_and_cancelled_excluded(self):

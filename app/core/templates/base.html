@@ -136,120 +136,7 @@
        this registry: infrastructure that is defined after its consumers is not
        infrastructure, it is an ordering bug waiting to be found in a browser. #}
     <script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>
-    // Delegated actions.
-    //
-    // An inline `onclick="fn()"` is a Content-Security-Policy hole with a
-    // convenient syntax: it runs script the policy never saw. So a call lives in
-    // attributes the policy cannot execute — a name in `data-net-action` and a
-    // JSON argument list in `data-net-args` — and this dispatches it.
-    //
-    // It lives in the layout rather than in a page because the layout has handlers
-    // too: the player and the two selects are on every page, and a policy that
-    // covers a page covers everything that page includes.
-    //
-    // Two deliberate properties. The arguments are data and never evaluated, so
-    // an argument can be a string a user typed rather than code. And `$el`,
-    // `$el.value` and `$event` stand in for `this` and `event`, so no existing
-    // function had to change its signature — the migration is the attribute, not
-    // the callee.
-    //
-    // The name is looked up in a registry, never on `window`: a name nobody
-    // registered does nothing at all rather than running something.
-    window.netSanctumActions = window.netSanctumActions || {};
-
-    // Register by name, resolved when the action runs.
-    //
-    // A page's script is several blocks, and a function declared in a later one
-    // does not exist yet while an earlier block is still executing. Passing the
-    // function itself would capture `undefined` and register a button that fails
-    // on click with no error at registration to explain it. An inline attribute
-    // never had this problem: it was resolved at click time. This puts it back.
-    function netLazy(name) {
-      return function () { return window[name].apply(this, arguments); };
-    }
-
-    function netArg(spec, el, event) {
-      if (spec === '$el') return el;
-      if (spec === '$event') return event;
-      // A page-level value the attribute cannot spell, read at dispatch time so a
-      // click sees the state the user is actually in rather than the state the
-      // page was rendered in.
-      if (spec === '$currentCollection') return window.currentCollectionId;
-      if (typeof spec === 'string' && spec.startsWith('$el.')) {
-        return spec.slice(4).split('.').reduce(
-          (value, key) => (value == null ? value : value[key]), el);
-      }
-      return spec;
-    }
-
-    function netRunAction(name, el, event) {
-      const action = window.netSanctumActions[name];
-      if (!action) return;
-      let args;
-      try {
-        args = JSON.parse(el.dataset.netArgs || '[]').map(spec => netArg(spec, el, event));
-      } catch (e) {
-        // Malformed arguments must not take the page down: a button that quietly
-        // does nothing is better than a dashboard that stops responding at all.
-        return;
-      }
-      // The event of the dispatch in flight, for an action that has to reach past
-      // its own element — to stop propagation, say. Not an argument, because that
-      // would change every other action's signature.
-      window.netSanctumEvent = event;
-      try {
-        action.apply(el, args);
-      } finally {
-        window.netSanctumEvent = null;
-      }
-    }
-
-    // Capture phase, not bubble: an inline handler ran before the event reached an
-    // ancestor with a handler of its own, and a link that stops propagation to keep
-    // its parent from opening still has to be able to. At document, in the bubble
-    // phase, stopping propagation would be too late to stop anything.
-    // Which of those events an element's action answers. An inline attribute
-    // named its event (`onclick`, `oninput`, `onchange`...); a `data-net-action`
-    // does not, and running it on every one of them ran a button twice — once
-    // on the focus a mouse press gives it, once on the click — which is how a
-    // dropdown opened and shut in the same press, a pin flipped back and a
-    // create button made two spaces. So the element's kind decides, the way the
-    // attribute it replaced did, and `data-net-on="input change"` overrides.
-    function netEventFits(el, type) {
-      const declared = el.dataset && el.dataset.netOn;
-      if (declared) return declared.split(/[\s,]+/).includes(type);
-      const tag = String(el.tagName || '').toUpperCase();
-      if (tag === 'FORM') return type === 'submit';
-      if (tag === 'SELECT') return type === 'change';
-      if (tag === 'TEXTAREA' || el.isContentEditable) return type === 'input' || type === 'keydown';
-      if (tag === 'INPUT') {
-        const kind = String(el.type || 'text').toLowerCase();
-        if (kind === 'checkbox' || kind === 'radio' || kind === 'file') return type === 'change';
-        if (kind === 'button' || kind === 'submit' || kind === 'reset' || kind === 'image') return type === 'click';
-        // Text-like fields: what is typed, and the key that typed it (the
-        // Enter-to-submit actions read `key` off the event).
-        return type === 'input' || type === 'keydown';
-      }
-      return type === 'click';
-    }
-
-    for (const type of ['click', 'input', 'change', 'keydown', 'submit', 'focus']) {
-      document.addEventListener(type, event => {
-        const el = event.target.closest('[data-net-action]');
-        // A page may claim a click for itself (the Vault grid does while cards
-        // are being selected: a tap then selects, it never opens). The claim is
-        // made here because this listener runs first, in the capture phase.
-        if (el && type === 'click' && typeof window.netSanctumClickGuard === 'function' && window.netSanctumClickGuard(event, el)) return;
-        if (el && netEventFits(el, type)) netRunAction(el.dataset.netAction, el, event);
-      }, true);
-    }
-
-    // A broken picture hides itself. `error` does not bubble, so this listens in
-    // the capture phase; it replaced `onerror="this.style.display='none'"`.
-    document.addEventListener('error', event => {
-      const target = event.target;
-      if (target && target.tagName === 'IMG') target.style.display = 'none';
-    }, true);
+{% include "net_actions.js" %}
 
     Object.assign(window.netSanctumActions, {
       // Registered here rather than inline because each one reaches through a
@@ -261,6 +148,7 @@
         const value = this.value;
         if (value && !window.netSanctumNavigate?.(value)) window.location.href = value;
       },
+      openSearchPalette: function () { window.netSanctumSearch?.open(); },
       persistentPlayerClose: function () { window.persistentVideoPlayer.close(); },
       musicToggleCollapse: function () { window.musicPlayer.toggleCollapse(); },
       musicCloseAndStop: function () {
@@ -282,18 +170,18 @@
     <nav class="bg-black border-b-2 border-zinc-800 px-3 sm:px-6 py-3">
         <div class="flex items-center justify-between gap-2">
             <!-- Logo & Left Section -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
                 <a href="/"
-                    class="text-base sm:text-xl font-black tracking-tight text-white uppercase font-mono flex items-center gap-2 shrink-0">
+                    class="text-base sm:text-xl font-black tracking-tight text-white uppercase font-mono flex items-center gap-2 shrink-0" aria-label="NetSanctum">
                     <span class="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-teal-400 inline-block"></span>
-                    <span>NetSanctum</span>
+                    <span class="hidden sm:inline">NetSanctum</span>
                 </a>
 
                 {% if user %}
                 <!-- Desktop Module Switcher (Horizontal stark tabs) -->
-                <div class="hidden md:flex items-center gap-2 border-l-2 border-zinc-800 pl-4">
+                <div class="hidden md:flex flex-wrap min-w-0 items-center gap-2 border-l-2 border-zinc-800 pl-4">
                     {% if navigation_modules %}
-                    {% for mod in navigation_modules if mod.name not in ('storage', 'sharing') %}
+                    {% for mod in navigation_modules if mod.name not in ('storage', 'sharing', 'search') %}
                     <a href="{{ mod.dashboard_url }}"
                         class="text-xs font-mono font-bold tracking-wider px-3 py-1.5 bg-zinc-900 border border-zinc-700 text-teal-400 rounded-none hover:bg-zinc-800 transition-colors uppercase whitespace-nowrap">
                         {% if lang == 'ru' %}{{ mod.title_ru }}{% else %}{{ mod.title_en }}{% endif %}
@@ -339,7 +227,7 @@
                     <select data-net-action="navigateSelect"
                         class="bg-zinc-950 border border-teal-500/50 text-teal-400 font-mono text-xs px-2 py-1.5 rounded-none focus:outline-none focus:border-teal-400 font-bold uppercase cursor-pointer max-w-[130px] truncate">
                         {% if navigation_modules %}
-                        {% for mod in navigation_modules if mod.name not in ('storage', 'sharing') %}
+                        {% for mod in navigation_modules if mod.name not in ('storage', 'sharing', 'search') %}
                         <option value="{{ mod.dashboard_url }}" {% if request.url.path.startswith(mod.dashboard_url) %}selected{% endif %}>
                             {% if lang == 'ru' %}{{ mod.title_ru }}{% else %}{{ mod.title_en }}{% endif %}
                         </option>
@@ -360,6 +248,13 @@
                         {% endif %}
                     </select>
                 </div>
+                {% endif %}
+
+                {% if user and not request.query_params.get('package_id') and navigation_modules and navigation_modules | selectattr('name', 'equalto', 'search') | list %}
+                <button type="button" data-net-action="openSearchPalette"
+                    class="text-xs font-mono text-teal-400 border border-zinc-700 rounded-none px-2 py-1.5 hover:bg-zinc-900 hover:border-teal-400 whitespace-nowrap"
+                    title="{% if lang == 'ru' %}Поиск (Ctrl+K){% else %}Search (Ctrl+K){% endif %}"
+                    aria-label="{% if lang == 'ru' %}Поиск{% else %}Search{% endif %}">&#128269;<span class="hidden xl:inline"> Ctrl K</span></button>
                 {% endif %}
 
                 <!-- Stark Dropdown Language Selector -->
@@ -499,6 +394,9 @@
 
     {% if user and not request.query_params.get('package_id') %}
     <script src="/static/notifications.js?v=1" defer></script>
+    {% if navigation_modules and navigation_modules | selectattr('name', 'equalto', 'search') | list %}
+    <script src="/static/search-palette.js?v=1" defer></script>
+    {% endif %}
     {% endif %}
 
     <script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>
@@ -933,7 +831,6 @@
                 '/music/dashboard',
                 '/video-archiver/dashboard',
                 '/alllib/dashboard',
-                '/vault/dashboard',
                 '/shares/dashboard',
                 '/storage/dashboard',
                 '/miku/dashboard',
@@ -967,8 +864,13 @@
                 }
             }
 
+            // A page served with a nonce policy keeps that policy for the life of the
+            // document: scripts swapped in from another module are refused, and
+            // the module arrives dead. Leaving such a page has to be a real load.
+            const strictDocument = {{ 'true' if csp_nonce() else 'false' }};
+
             function navigate(url, source) {
-                if (navigationRequest || url.origin !== window.location.origin || url.pathname.startsWith('/api/') || !isWhitelistedNavigation(url)) return false;
+                if (strictDocument || navigationRequest || url.origin !== window.location.origin || url.pathname.startsWith('/api/') || !isWhitelistedNavigation(url)) return false;
                 preserveActiveVideo();
                 navigationRequest = {link: source, url: url};
                 // No `push` here: htmx 2's `ajax()` reads only target, source, event,
@@ -994,7 +896,7 @@
             document.addEventListener('click', function (event) {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 const link = event.target.closest('a[href]');
-                if (!link || link.target || link.hasAttribute('download')) return;
+                if (!link || link.target || link.hasAttribute('download') || link.hasAttribute('data-net-full-load')) return;
 
                 if (navigate(new URL(link.href, window.location.href), link)) event.preventDefault();
             });
