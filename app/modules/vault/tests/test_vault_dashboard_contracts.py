@@ -954,6 +954,14 @@ class SealedFileServingContractTests(unittest.TestCase):
         retry = TEMPLATE.split("async function retryVideoDownload(", 1)[1].split("\n}", 1)[0]
         self.assertIn("/video/retry", retry)
 
+    def test_package_file_urls_keep_the_query_after_the_path(self):
+        # `packageUrl(base) + "/media"` puts the suffix behind `?package_id=…`:
+        # `/api/vault/items/1?package_id=p/media` is in no package, so offline the
+        # player got a 404 while pictures, built whole, still loaded.
+        for name, kind in (("mediaUrl", "media"), ("thumbnailUrl", "thumbnail")):
+            body = TEMPLATE.split(f"function {name}(item)", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"packageUrl(`/api/vault/items/${{pathSegment(item.id)}}/{kind}`)", body, name)
+
     def test_a_locked_card_says_so_instead_of_showing_a_broken_frame(self):
         media_view = TEMPLATE.split("function openMediaView(item)", 1)[1].split("\n}", 1)[0]
         self.assertIn("locked", media_view)

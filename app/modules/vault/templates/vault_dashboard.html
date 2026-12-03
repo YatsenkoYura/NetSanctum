@@ -2379,13 +2379,13 @@ function mediaUrl(item) {
   // cannot send the unlock header, so the authorization travels in the query
   // and dies with its expiry. Everything else builds the plain address.
   if (item && item.media_url) return item.media_url;
-  const base = packageUrl(`/api/vault/items/${pathSegment(item.id)}`);
-  return `${base}/media`;
+  // The whole path goes through packageUrl: appending `/media` after it would
+  // land behind `?package_id=…`, a URL no package carries.
+  return packageUrl(`/api/vault/items/${pathSegment(item.id)}/media`);
 }
 
 function thumbnailUrl(item) {
-  const base = packageUrl(`/api/vault/items/${pathSegment(item.id)}`);
-  return `${base}/thumbnail`;
+  return packageUrl(`/api/vault/items/${pathSegment(item.id)}/thumbnail`);
 }
 
 function formatDuration(seconds) {
