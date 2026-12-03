@@ -69,7 +69,11 @@ def is_extension_origin(request: Request) -> bool:
     """
     if not _is_extension_capability_route(request.url.path):
         return False
-    if not request.headers.get("authorization", "").startswith("Bearer "):
+    # The upload routes also serve the dashboard with its cookie, so for those the
+    # extension has to prove it is the bearer-only kind of caller.
+    if EXTENSION_UPLOAD_PATH.match(request.url.path) and not request.headers.get(
+        "authorization", ""
+    ).startswith("Bearer "):
         return False
     origin = request.headers.get("origin", "")
     parsed = urlparse(origin)
