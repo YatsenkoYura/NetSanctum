@@ -467,6 +467,59 @@ class SweepArmingTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_duplicate_loops_collapse_to_one(self):
+        """Many loops running at once (one per past restart) end as one loop."""
+        from unittest.mock import patch
+
+        from app.modules.planner import tasks as planner_tasks
+
+        store = {}
+
+        def fake_set(key, value, ex=None, nx=False):
+            if nx and key in store:
+                return None
+            store[key] = value
+            return True
+
+        rearmed = []
+        with (
+            patch.object(planner_tasks, "sync_redis_client", lambda: SimpleNamespace(set=fake_set)),
+            patch.object(planner_tasks, "_pass", return_value=0) as sweep_pass,
+            patch.object(
+                planner_tasks.sweep_reminders,
+                "apply_async",
+                side_effect=lambda **kwargs: rearmed.append(kwargs),
+            ),
+        ):
+            for _ in range(5):  # five loops whose countdowns fire in the same window
+                planner_tasks.sweep_reminders.run()
+
+        self.assertEqual(1, sweep_pass.call_count)
+        self.assertEqual([{"countdown": 60}], rearmed)
+        self.assertLess(planner_tasks.SWEEP_PASS_WINDOW_SECONDS, planner_tasks.SELF_RESCHEDULE_SECONDS)
+
+    def test_unreachable_redis_keeps_the_loop_alive(self):
+        from unittest.mock import patch
+
+        from app.modules.planner import tasks as planner_tasks
+
+        def broken_client():
+            raise ConnectionError("redis is down")
+
+        rearmed = []
+        with (
+            patch.object(planner_tasks, "sync_redis_client", broken_client),
+            patch.object(planner_tasks, "_pass", return_value=0),
+            patch.object(
+                planner_tasks.sweep_reminders,
+                "apply_async",
+                side_effect=lambda **kwargs: rearmed.append(kwargs),
+            ),
+        ):
+            planner_tasks.sweep_reminders.run()
+
+        self.assertEqual([{"countdown": 60}], rearmed)
+
     def test_worker_ready_kicks_ensure(self):
         from unittest.mock import Mock, patch
 

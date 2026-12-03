@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 SELF_RESCHEDULE_SECONDS = 60
 SWEEP_ARMED_KEY = "planner:sweep:armed"
 SWEEP_ARMED_TTL_SECONDS = 150
+# One pass per window, whoever runs it. Shorter than the period, so the one
+# live loop always finds the window open again; any second loop lands inside
+# someone else's window within a minute and ends there.
+SWEEP_PASS_KEY = "planner:sweep:pass"
+SWEEP_PASS_WINDOW_SECONDS = 45
 
 
 async def ensure_sweep_armed() -> None:
@@ -64,9 +69,32 @@ def _pass() -> int:
     return pushed
 
 
+def _claim_pass() -> bool:
+    """Whether this run is the loop's pass for the current window.
+
+    The armed gate alone cannot keep the loop single. While the worker is down
+    for longer than its TTL, the gate expires and `worker_ready` arms a fresh
+    loop — and the old loop's countdown message, unacked under `acks_late`, is
+    delivered again too. Every restart added a loop that then re-armed itself
+    forever: the sweep ran ~120 times a minute and the worker, holding all those
+    countdown messages, could no longer shut down. A run that finds the window
+    taken is a duplicate and stops instead of re-arming.
+
+    Redis being unreachable claims the pass: losing the loop is worse than a
+    duplicate, and the next healthy pass collapses it again.
+    """
+    try:
+        return bool(sync_redis_client().set(SWEEP_PASS_KEY, "1", ex=SWEEP_PASS_WINDOW_SECONDS, nx=True))
+    except Exception:
+        return True
+
+
 @celery_app.task(name="planner.sweep_reminders", ignore_result=True, max_retries=0)
 def sweep_reminders() -> None:
     """Push due reminders, roll repeating events, then arm the next pass."""
+    if not _claim_pass():
+        logger.debug("planner sweep: duplicate loop ended")
+        return
     try:
         pushed = _pass()
     except Exception:
