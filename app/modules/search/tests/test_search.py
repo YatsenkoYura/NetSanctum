@@ -16,7 +16,7 @@ from app.contracts.search_documents_v1 import (
 )
 from app.contracts.search_query_v1 import GlobalSearchRequest
 from app.core.database import Base
-from app.core.module_types import IntegrationContext
+from app.core.module_types import IntegrationContext, IntegrationUnavailableError
 from app.core.modules import ModuleRegistry
 from app.core.security import get_current_user
 from app.modules.alllib.models import LibChapter, LibMedia
@@ -306,15 +306,17 @@ class SearchContractTests(unittest.TestCase):
             {item.title for item in result.items},
         )
 
-    def test_registry_scopes_index_publishers_away_from_miku(self):
+    def test_registry_scopes_index_publishers_to_search(self):
+        # search.global.v1 was consumed by MIKU, which is frozen on archive/miku:
+        # it is no longer an active consumer, and the index publishers stay
+        # visible to the search module alone.
         registry = ModuleRegistry.discover()
-        miku_ids = {item["id"] for item in registry.integration_catalog(consumer_id="miku")}
         search_ids = {item["id"] for item in registry.integration_catalog(consumer_id="search")}
 
-        self.assertIn("search.global.v1", miku_ids)
-        self.assertNotIn("music.search.documents.v1", miku_ids)
         self.assertIn("music.search.documents.v1", search_ids)
         self.assertNotIn("search.global.v1", search_ids)
+        with self.assertRaises(IntegrationUnavailableError):
+            registry.integration_catalog(consumer_id="miku")
 
     def test_snapshot_refresh_upserts_and_removes_deleted_documents(self):
         engine = create_engine("sqlite://")
@@ -427,19 +429,17 @@ class SearchContractTests(unittest.TestCase):
                 consumer_id="miku",
             )
 
+            # The handler, not registry.invoke_integration: its only consumer
+            # (MIKU) is frozen, but indexing real module providers still works.
             result = asyncio.run(
-                registry.invoke_integration(
-                    "search.global.v1",
-                    {"query": "Zero Escape finale", "limit": 10},
-                    context,
-                )
+                global_search(GlobalSearchRequest(query="Zero Escape finale", limit=10), context)
             )
 
             self.assertEqual(
                 {"alllib", "vault", "video_archiver"},
-                {item["source_module_id"] for item in result["items"]},
+                {item.source_module_id for item in result.items},
             )
-            self.assertEqual("video_archiver", result["items"][0]["source_module_id"])
+            self.assertEqual("video_archiver", result.items[0].source_module_id)
 
         engine.dispose()
 

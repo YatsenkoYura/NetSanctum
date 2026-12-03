@@ -14,9 +14,6 @@
 #   ./start.sh --logs           # Tail container logs
 #   ./start.sh --restart        # Rebuild and recreate the application containers
 #   ./start.sh --no-browser-runtime # Start without Chromium runtime/proxy
-#   ./start.sh --no-agent       # Start without the assistant runtime
-#   ./start.sh --miku-local     # Start the optional local llama.cpp model
-#   ./start.sh --voice          # Start with server-side voice recognition
 #   ./start.sh --chown-abort    # Hand ./storage back to you, access restored
 # ──────────────────────────────────────────────────────────────────────────────
 
@@ -155,17 +152,6 @@ if grep -q '^MASTER_API_KEY=dev-api-key-change-me$' "$ENV_FILE"; then
     sed -i "s/^MASTER_API_KEY=.*/MASTER_API_KEY=$API_SECRET/" "$ENV_FILE"
 fi
 
-for AGENT_SECRET_NAME in AGENT_RUNTIME_TOKEN AGENT_INTERNAL_KEY; do
-    if ! grep -q "^${AGENT_SECRET_NAME}=" "$ENV_FILE" || grep -q "^${AGENT_SECRET_NAME}=dev-${AGENT_SECRET_NAME,,}-change-me$" "$ENV_FILE"; then
-        AGENT_SECRET="$(gen_secret)"
-        if grep -q "^${AGENT_SECRET_NAME}=" "$ENV_FILE"; then
-            sed -i "s/^${AGENT_SECRET_NAME}=.*/${AGENT_SECRET_NAME}=$AGENT_SECRET/" "$ENV_FILE"
-        else
-            printf '\n%s=%s\n' "$AGENT_SECRET_NAME" "$AGENT_SECRET" >> "$ENV_FILE"
-        fi
-    fi
-done
-
 if ! grep -q '^REDIS_PASSWORD=' "$ENV_FILE" || grep -q '^REDIS_PASSWORD=change_me_redis_password$' "$ENV_FILE"; then
     REDIS_SECRET="$(gen_secret)"
     if grep -q '^REDIS_PASSWORD=' "$ENV_FILE"; then
@@ -248,19 +234,6 @@ pause_return() {
 # so they survive the next run. Empty keeps the historical defaults; CLI flags
 # below still override everything for a single run.
 FEATURE_VAL="$(env_get FEATURE_BROWSER_RUNTIME)"; BROWSER_RUNTIME="${FEATURE_VAL:-1}"
-FEATURE_VAL="$(env_get FEATURE_AGENT_RUNTIME)";     AGENT_RUNTIME="${FEATURE_VAL:-1}"
-FEATURE_VAL="$(env_get FEATURE_VOICE)";             VOICE="${FEATURE_VAL:-0}"
-FEATURE_VAL="$(env_get FEATURE_MIKU_LOCAL)";        MIKU_LOCAL="$FEATURE_VAL"
-if [ -z "$MIKU_LOCAL" ] && grep -q '^MIKU_LLM_URL=http://miku-llm:' "$ENV_FILE"; then
-    MIKU_LOCAL=1
-fi
-FEATURE_VAL="$(env_get FEATURE_MIKU_MODULE)";        MIKU_MODULE="$FEATURE_VAL"
-if [ -z "$MIKU_MODULE" ]; then
-    case ",$(env_get NETSANCTUM_MODULES)," in
-        *,miku,*) MIKU_MODULE=1 ;;
-        *) MIKU_MODULE=0 ;;
-    esac
-fi
 
 usage() {
     cat <<'USAGE'
@@ -273,10 +246,6 @@ Usage:
   ./start.sh --restart        Rebuild and recreate containers
   ./start.sh --chown-abort    Hand ./storage back to your user
   ./start.sh --no-browser-runtime | --browser-runtime
-  ./start.sh --no-agent
-  ./start.sh --miku-local | --no-miku-local
-  ./start.sh --miku-module | --no-miku-module
-  ./start.sh --voice | --no-voice
 USAGE
 }
 
@@ -319,35 +288,6 @@ while [[ $# -gt 0 ]]; do
             BROWSER_RUNTIME=1
             shift
             ;;
-        --miku-local)
-            AGENT_RUNTIME=1
-            MIKU_LOCAL=1
-            shift
-            ;;
-        --no-miku-local)
-            MIKU_LOCAL=0
-            shift
-            ;;
-        --miku-module)
-            MIKU_MODULE=1
-            shift
-            ;;
-        --no-miku-module)
-            MIKU_MODULE=0
-            shift
-            ;;
-        --voice)
-            VOICE=1
-            shift
-            ;;
-        --no-voice)
-            VOICE=0
-            shift
-            ;;
-        --no-agent)
-            AGENT_RUNTIME=0
-            shift
-            ;;
         -h|--help)
             usage
             exit 0
@@ -370,31 +310,19 @@ done
 # one copy of each docker compose invocation.
 
 compose_files_args() {
-    # The GPU overlay is opt-in: only mount /dev/dri when the host actually has
-    # one, so the same stack boots on a headless server without it.
     COMPOSE_FILES=(-f docker-compose.yml)
-    if [ "$MIKU_LOCAL" = "1" ] && [ -e /dev/dri ]; then
-        COMPOSE_FILES+=(-f docker-compose.gpu.yml)
-        export MIKU_LLM_THREADS="${MIKU_LLM_THREADS:-$(nproc 2>/dev/null || echo 4)}"
-        export MIKU_LLM_CPUS="${MIKU_LLM_CPUS:-$(nproc 2>/dev/null || echo 4)}"
-        echo " GPU: detected /dev/dri, model will be served with acceleration"
-    elif [ "$MIKU_LOCAL" = "1" ]; then
-        export MIKU_LLM_THREADS="${MIKU_LLM_THREADS:-$(nproc 2>/dev/null || echo 4)}"
-        export MIKU_LLM_CPUS="${MIKU_LLM_CPUS:-$(nproc 2>/dev/null || echo 4)}"
-        echo " GPU: none found, model will be served on CPU"
-    fi
 }
 
 do_down() {
     echo "Stopping NetSanctum containers..."
-    docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile browser --profile agent --profile miku-local --profile voice down --remove-orphans 2>/dev/null \
-        || docker compose --profile browser --profile agent --profile miku-local --profile voice down --remove-orphans
+    # --remove-orphans also takes down containers of services this compose file
+    # no longer has (the retired MIKU stack: agent-runtime, miku-llm, ...).
+    docker compose --profile browser down --remove-orphans
     echo "NetSanctum stopped."
 }
 
 do_logs() {
-    docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile browser --profile agent --profile miku-local --profile voice logs -f --tail=100 2>/dev/null \
-        || docker compose --profile browser --profile agent --profile miku-local --profile voice logs -f --tail=100
+    docker compose --profile browser logs -f --tail=100
 }
 
 do_chown_abort() {
@@ -428,32 +356,6 @@ do_chown_abort() {
     echo "Done. $(ls -ld "$ABS_DIR" | awk '{print $1, $3":"$4}')"
 }
 
-# Said here rather than left to mkdir, which reports "Permission denied"
-# without saying which directory, which user, or what to do about it - and the
-# voice profile cannot start without these weights, so the message is the whole
-# diagnosis.
-voice_model_dir_unusable() {
-    echo "Error: $VOICE_MODEL_DIR is not usable by the user running this script."
-    echo "  user:   $(id -un) (uid $(id -u))"
-    echo "  path:   $VOICE_MODEL_DIR"
-    if [ -L "./storage" ]; then
-        # The shape that reports the parent rather than the child: storage is a
-        # symlink, so the refusal is about wherever it points, and it is
-        # invisible in the path above.
-        echo "  note:   ./storage is a symlink to $(readlink -f ./storage 2>/dev/null || echo an unresolvable target)"
-    fi
-    if [ -e "$VOICE_MODEL_DIR" ]; then
-        echo "  owner:  $(stat -c '%U:%G (mode %a)' "$VOICE_MODEL_DIR" 2>/dev/null || echo unknown)"
-    fi
-    echo "  The voice models are about a gigabyte and have to land somewhere writable."
-    echo "  Either hand the directory to that user:"
-    echo "    sudo chown -R \"\$(id -u):\$(id -g)\" \"$VOICE_MODEL_DIR\""
-    echo "  or point the models at a path you already own, in .env. Write it out in"
-    echo "  full: compose reads this file literally and does not expand ~ :"
-    echo "    MIKU_VOICE_MODEL_DIR=$HOME/netsanctum-voice-models"
-    return 1
-}
-
 do_up() {
     # If a port was specified on the CLI, update HOST_PORT in .env
     if [ -n "$PORT_ARG" ]; then
@@ -475,24 +377,6 @@ do_up() {
     else
         echo " Browser runtime: disabled"
     fi
-    if [ "$AGENT_RUNTIME" = "1" ]; then
-        echo " Agent runtime: enabled (isolated cascade executor)"
-    else
-        echo " Agent runtime: disabled"
-    fi
-    if [ "$MIKU_MODULE" = "1" ]; then
-        echo " MIKU module: enabled (assistant app module)"
-    else
-        echo " MIKU module: disabled (not installed/enabled)"
-    fi
-    if [ "$MIKU_LOCAL" = "1" ]; then
-        echo " Local model: enabled (llama.cpp)"
-    fi
-    if [ "$VOICE" = "1" ]; then
-        echo " Voice runtime: enabled (server-side recognition and synthesis)"
-    else
-        echo " Voice runtime: disabled (browser speech, no server cost)"
-    fi
     echo "========================================================"
 
     if [ "$ACTION" = "restart" ]; then
@@ -508,56 +392,26 @@ do_up() {
         fi
     fi
 
-    VOICE_MODEL_DIR="${MIKU_VOICE_MODEL_DIR:-./storage/voice-models}"
-    if [ "$VOICE" = "1" ]; then
-        if [ ! -d "$VOICE_MODEL_DIR" ] && ! mkdir -p "$VOICE_MODEL_DIR" 2>/dev/null; then
-            voice_model_dir_unusable || return 1
-        elif [ -d "$VOICE_MODEL_DIR" ] && [ ! -w "$VOICE_MODEL_DIR" ]; then
-            # The directory is there but belongs to someone else, which is what
-            # a stack first started with sudo leaves behind. Creating it would
-            # have succeeded, so this case is the one a bare mkdir never
-            # reports.
-            voice_model_dir_unusable || return 1
-        fi
-    fi
-    # Apply MIKU module toggle (NETSANCTUM_MODULES/ENABLED_MODULES) before build.
-    env_set FEATURE_MIKU_MODULE "$MIKU_MODULE"
-    if [ "$MIKU_MODULE" = "0" ]; then
-        REQUESTED="$(env_get NETSANCTUM_MODULES)"; REQUESTED="${REQUESTED:-default}"
-        REQUESTED="$(remove_list_token "$REQUESTED" miku)"; [ -z "$REQUESTED" ] && REQUESTED="default"
-        env_set NETSANCTUM_MODULES "$REQUESTED"
-        ENABLED="$(env_get ENABLED_MODULES)"
-        if [ -n "$ENABLED" ]; then
+    # MIKU was taken out of the codebase (branch archive/miku). An older .env may
+    # still name it; the build and the app skip it anyway, this keeps .env tidy.
+    REQUESTED="$(env_get NETSANCTUM_MODULES)"
+    case ",$REQUESTED," in
+        *,miku,*)
+            REQUESTED="$(remove_list_token "$REQUESTED" miku)"
+            env_set NETSANCTUM_MODULES "${REQUESTED:-default}"
+            echo " MIKU is retired: removed it from NETSANCTUM_MODULES."
+            ;;
+    esac
+    ENABLED="$(env_get ENABLED_MODULES)"
+    case ",$ENABLED," in
+        *,miku,*)
             NEWLIST="$(remove_list_token "$ENABLED" miku)"
-            [ -n "$NEWLIST" ] && env_set ENABLED_MODULES "$NEWLIST"
-        fi
-    else
-        REQUESTED="$(env_get NETSANCTUM_MODULES)"; REQUESTED="${REQUESTED:-default}"
-        REQUESTED="$(add_list_token "$REQUESTED" miku)"; [ -z "$REQUESTED" ] && REQUESTED="default,miku"
-        env_set NETSANCTUM_MODULES "$REQUESTED"
-    fi
-    if [ "$MIKU_MODULE" = "0" ]; then
-        echo " MIKU module: will be excluded/disabled (rebuild required if previously installed)."
-    fi
-
-    if [ "$MIKU_LOCAL" = "1" ]; then
-        MODEL_FILE="$(sed -n 's/^MIKU_MODEL_FILE=//p' "$ENV_FILE" | tail -1)"
-        MODEL_URL="$(sed -n 's/^MIKU_MODEL_URL=//p' "$ENV_FILE" | tail -1)"
-        MODEL_DIR="$(sed -n 's/^MIKU_MODEL_DIR=//p' "$ENV_FILE" | tail -1)"
-        MODEL_DIR="${MODEL_DIR:-./storage/models}"
-        if [ -z "$MODEL_FILE" ] || [ -z "$MODEL_URL" ]; then
-            echo "Error: the local model needs both MIKU_MODEL_FILE and MIKU_MODEL_URL in .env"
-            echo "  Either fill them in, or place the weights at $MODEL_DIR/$MODEL_FILE yourself."
-            return 1
-        fi
-        if [ ! -s "$MODEL_DIR/$MODEL_FILE" ]; then
-            AVAILABLE="$(df -Pk "$MODEL_DIR" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}')"
-            if [ -n "$AVAILABLE" ] && [ "$AVAILABLE" -lt 2 ]; then
-                echo "Error: $MODEL_DIR has less than 2 GB free, which is not enough for the model"
-                return 1
+            if [ -n "$NEWLIST" ]; then
+                env_set ENABLED_MODULES "$NEWLIST"
+                echo " MIKU is retired: removed it from ENABLED_MODULES."
             fi
-        fi
-    fi
+            ;;
+    esac
 
     echo "Building and launching Docker services..."
     compose_files_args
@@ -568,28 +422,8 @@ do_up() {
         docker compose "${COMPOSE_FILES[@]}" --profile browser stop browser-runtime browser-proxy >/dev/null 2>&1 || true
         docker compose "${COMPOSE_FILES[@]}" --profile browser rm -f browser-runtime browser-proxy >/dev/null 2>&1 || true
     fi
-    if [ "$MIKU_LOCAL" = "1" ]; then
-        PROFILE_ARGS+=(--profile miku-local)
-    else
-        docker compose "${COMPOSE_FILES[@]}" --profile miku-local stop miku-llm >/dev/null 2>&1 || true
-        docker compose "${COMPOSE_FILES[@]}" --profile miku-local rm -f miku-llm model-init >/dev/null 2>&1 || true
-    fi
-    if [ "$VOICE" = "1" ]; then
-        PROFILE_ARGS+=(--profile voice)
-    else
-        # Stopped and removed, not just left unused: the point of the browser
-        # mode is that the server stops holding a speech model in memory.
-        docker compose "${COMPOSE_FILES[@]}" --profile voice stop miku-voice miku-stt voice-init >/dev/null 2>&1 || true
-        docker compose "${COMPOSE_FILES[@]}" --profile voice rm -f miku-voice miku-stt voice-init >/dev/null 2>&1 || true
-    fi
-    if [ "$AGENT_RUNTIME" = "1" ]; then
-        PROFILE_ARGS+=(--profile agent)
-    else
-        docker compose "${COMPOSE_FILES[@]}" --profile agent stop agent-runtime >/dev/null 2>&1 || true
-        docker compose "${COMPOSE_FILES[@]}" --profile agent rm -f agent-runtime >/dev/null 2>&1 || true
-    fi
-    AGENT_RUNTIME_ENABLED="$AGENT_RUNTIME" BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" build
-    AGENT_RUNTIME_ENABLED="$AGENT_RUNTIME" BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" up -d --remove-orphans "${RECREATE_ARGS[@]}"
+    BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" build
+    BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" up -d --remove-orphans "${RECREATE_ARGS[@]}"
 
     echo ""
     echo "========================================================"
@@ -653,23 +487,11 @@ validate_value() {
                 *) echo "$1 must be true or false."; return 1 ;;
             esac
             ;;
-        NETSANCTUM_HSTS_INCLUDE_SUBDOMAINS|AGENT_LLM_THINKING|VOICE_EDGE|VOICE_TIMBRE|VOICE_FETCH_TIMBRE)
+        NETSANCTUM_HSTS_INCLUDE_SUBDOMAINS)
             case "$2" in
                 0|1) ;;
                 *) echo "$1 must be 0 or 1."; return 1 ;;
             esac
-            ;;
-        VOICE_MAX_RESIDENT)
-            case "$2" in
-                1|2) ;;
-                *) echo "$1 must be 1 or 2."; return 1 ;;
-            esac
-            ;;
-        MIKU_LLM_CTX|MIKU_LLM_THREADS)
-            if ! [[ "$2" =~ ^[0-9]+$ ]]; then
-                echo "$1 must be a number."
-                return 1
-            fi
             ;;
         STORAGE_BACKEND)
             case "$2" in
@@ -737,34 +559,6 @@ load_section() {
             SECTION_HINTS=("modules baked into the image ('core' or a comma list)"
                 "external module ids with matching pyproject extras"
                 "optional module allowlist; empty enables all installed")
-            ;;
-        assistant)
-            SECTION_KEYS=(MIKU_LLM_URL MIKU_LLM_MODEL MIKU_LLM_API_KEY MIKU_STT_URL MIKU_STT_MODEL MIKU_STT_API_KEY MIKU_TTS_URL MIKU_TTS_MODEL MIKU_TTS_API_KEY AGENT_LLM_THINKING)
-            SECTION_HINTS=("OpenAI-compatible chat endpoint the agent calls"
-                "model name at the chat endpoint"
-                "API key for the chat endpoint"
-                "audio transcription endpoint (empty = browser STT)"
-                "model name at the transcription endpoint"
-                "API key for the transcription endpoint"
-                "speech synthesis endpoint (empty = browser TTS)"
-                "model name at the synthesis endpoint"
-                "API key for the synthesis endpoint"
-                "0/1 — hidden thinking; small local models need 0")
-            ;;
-        local_model)
-            SECTION_KEYS=(MIKU_MODEL_FILE MIKU_MODEL_URL MIKU_LLM_CTX MIKU_LLM_THREADS)
-            SECTION_HINTS=("GGUF file name to serve"
-                "where the stack downloads the weights on first run"
-                "context window size for the local model"
-                "CPU threads (raised to the host core count at start)")
-            ;;
-        voice)
-            SECTION_KEYS=(VOICE_EDGE VOICE_EDGE_VOICE_RU VOICE_EDGE_VOICE_EN VOICE_MAX_RESIDENT VOICE_TIMBRE)
-            SECTION_HINTS=("0/1 — online neural voice; spoken text leaves this machine"
-                "neural voice name for Russian replies"
-                "neural voice name for English replies"
-                "1 or 2 engines kept resident in memory"
-                "0/1 — voice conversion on top of the engine (slow)")
             ;;
         storage)
             SECTION_KEYS=(STORAGE_BACKEND LOCAL_STORAGE_ROOT)
@@ -859,13 +653,6 @@ rotate_master_key() {
     printf '%s\n' "  Restart applies it."
 }
 
-rotate_agent_tokens() {
-    backup_env_once
-    env_set AGENT_RUNTIME_TOKEN "$(gen_secret)"
-    env_set AGENT_INTERNAL_KEY "$(gen_secret)"
-    printf '%s\n' "  AGENT_RUNTIME_TOKEN and AGENT_INTERNAL_KEY regenerated. Restart applies them."
-}
-
 secrets_menu() {
     local CHOICE
     while true; do
@@ -878,8 +665,7 @@ the active key in a volume and rotation would orphan old ciphertext.${C_OFF}"
         printf '%s\n' "  1) Regenerate PostgreSQL password   (DATABASE_URL, DATABASE_URL_SYNC follow)"
         printf '%s\n' "  2) Regenerate Redis password        (broker and vault-state URLs follow)"
         printf '%s\n' "  3) Regenerate MASTER_API_KEY        (printed once)"
-        printf '%s\n' "  4) Regenerate agent tokens          (AGENT_RUNTIME_TOKEN, AGENT_INTERNAL_KEY)"
-        printf '%s\n' "  5) Show MASTER_API_KEY"
+        printf '%s\n' "  4) Show MASTER_API_KEY"
         printf '%s\n' "  b) Back"
         printf '%s' "Select: "
         read -r CHOICE || CHOICE=""
@@ -887,8 +673,7 @@ the active key in a volume and rotation would orphan old ciphertext.${C_OFF}"
             1) echo; rotate_postgres_password; pause_return ;;
             2) echo; rotate_redis_password; pause_return ;;
             3) echo; rotate_master_key; pause_return ;;
-            4) echo; rotate_agent_tokens; pause_return ;;
-            5)
+            4)
                 echo
                 printf '  MASTER_API_KEY=%s\n' "$(env_get MASTER_API_KEY)"
                 pause_return
@@ -955,59 +740,6 @@ installed_optional_modules() {
 remove_list_token() {
     # remove_list_token <list> <token>
     printf '%s\n' "${1//,/$'\n'}" | sed 's/[[:space:]]//g' | grep -vx "$2" | sed '/^$/d' | paste -sd, -
-}
-
-add_list_token() {
-    # add_list_token <list> <token>
-    local LIST="$1" TOKEN="$2"
-    LIST="$(printf '%s\n' "${LIST//,/$'\n'}" | sed 's/[[:space:]]//g' | sed '/^$/d' | paste -sd, -)"
-    if [ -z "$LIST" ]; then
-        printf '%s' "$TOKEN"
-        return
-    fi
-    case ",$LIST," in
-        *",$TOKEN,"*) printf '%s' "$LIST" ;;
-        *) printf '%s,%s' "$LIST" "$TOKEN" ;;
-    esac
-}
-
-apply_miku_module_setting() {
-    # Keeps NETSANCTUM_MODULES/ENABLED_MODULES in sync with FEATURE_MIKU_MODULE so
-    # the assistant app module can be really excluded (build/install) or disabled.
-    local REQUESTED ENABLED NEWLIST
-    backup_env_once
-    env_set FEATURE_MIKU_MODULE "$MIKU_MODULE"
-
-    REQUESTED="$(env_get NETSANCTUM_MODULES)"
-    REQUESTED="${REQUESTED:-default}"
-    if [ "$MIKU_MODULE" = "1" ]; then
-        REQUESTED="$(add_list_token "$REQUESTED" miku)"
-        [ -z "$REQUESTED" ] && REQUESTED="default,miku"
-    else
-        REQUESTED="$(remove_list_token "$REQUESTED" miku)"
-        [ -z "$REQUESTED" ] && REQUESTED="default"
-    fi
-    env_set NETSANCTUM_MODULES "$REQUESTED"
-
-    ENABLED="$(env_get ENABLED_MODULES)"
-    if [ "$MIKU_MODULE" = "1" ]; then
-        if [ -n "$ENABLED" ]; then
-            ENABLED="$(add_list_token "$ENABLED" miku)"
-            env_set ENABLED_MODULES "$ENABLED"
-        fi
-    else
-        # Removing miku from NETSANCTUM_MODULES prevents (re)installing it. If an
-        # explicit allowlist exists, drop miku from it; keep an empty allowlist
-        # empty to avoid forcing modules that may not be installed in this image.
-        if [ -n "$ENABLED" ]; then
-            NEWLIST="$(remove_list_token "$ENABLED" miku)"
-            if [ -n "$NEWLIST" ]; then
-                env_set ENABLED_MODULES "$NEWLIST"
-            else
-                printf '%s\n' "${C_YELLOW}  Cannot disable miku in ENABLED_MODULES alone (would leave it empty).${C_OFF}"
-            fi
-        fi
-    fi
 }
 
 module_enabled() {
@@ -1099,24 +831,18 @@ alone in ${ENV_FILE}. Every change is one line; a .bak snapshot is kept.${C_OFF}
         echo
         printf '%s\n' "  1) Web & access        port, hosts, proxy trust, cookies"
         printf '%s\n' "  2) Modules             enable/disable installed modules"
-        printf '%s\n' "  3) Assistant providers chat/STT/TTS endpoints and keys"
-        printf '%s\n' "  4) Local model         GGUF weights and sizing"
-        printf '%s\n' "  5) Voice               engines and voices"
-        printf '%s\n' "  6) Storage             backend and root"
-        printf '%s\n' "  7) Secrets             regenerate passwords and keys"
-        printf '%s\n' "  8) Storage ownership   PUID/PGID"
+        printf '%s\n' "  3) Storage             backend and root"
+        printf '%s\n' "  4) Secrets             regenerate passwords and keys"
+        printf '%s\n' "  5) Storage ownership   PUID/PGID"
         printf '%s\n' "  b) Back"
         printf '%s' "Select: "
         read -r CHOICE || CHOICE=""
         case "$CHOICE" in
             1) section_menu web "Web & access" ;;
             2) modules_menu ;;
-            3) section_menu assistant "Assistant providers" ;;
-            4) section_menu local_model "Local model" ;;
-            5) section_menu voice "Voice" ;;
-            6) section_menu storage "Storage" ;;
-            7) secrets_menu ;;
-            8) ownership_menu ;;
+            3) section_menu storage "Storage" ;;
+            4) secrets_menu ;;
+            5) ownership_menu ;;
             b|B|q|Q) return 0 ;;
         esac
     done
@@ -1140,25 +866,6 @@ on every later run; CLI flags still override them once. Turning an item off
 stops and removes its containers on the next Start.${C_OFF}"
         echo
         feature_row 1 "$BROWSER_RUNTIME" "Browser runtime" "containers browser-runtime, browser-proxy"
-        feature_row 2 "$AGENT_RUNTIME"   "Agent runtime"   "container agent-runtime (assistant engine)"
-        feature_row 3 "$MIKU_MODULE"     "MIKU module"     "assistant app module (build/install/enable)"
-        feature_row 4 "$MIKU_LOCAL"      "Local model"     "containers miku-llm, model-init (llama.cpp)"
-        feature_row 5 "$VOICE"           "Voice"           "containers miku-voice, miku-stt, voice-init"
-        if [ "$MIKU_LOCAL" = "1" ]; then
-            MODEL_FILE="$(env_get MIKU_MODEL_FILE)"
-            MODEL_URL="$(env_get MIKU_MODEL_URL)"
-            if [ -z "$MODEL_FILE" ] || [ -z "$MODEL_URL" ]; then
-                printf '  %s note: MIKU_MODEL_FILE/MIKU_MODEL_URL are empty — Start will refuse\n' "$C_YELLOW"
-                printf '  until they are set in Settings -> Local model.%s\n' "$C_OFF"
-            fi
-            case "$(env_get MIKU_LLM_URL)" in
-                ""|http://miku-llm:*) ;;
-                *)
-                    printf '  %s note: MIKU_LLM_URL points elsewhere, so the agent will not use\n' "$C_YELLOW"
-                    printf '  the local model until it is cleared or pointed at the service.%s\n' "$C_OFF"
-                    ;;
-            esac
-        fi
         echo
         printf '%s\n' "  b) Back"
         printf '%s' "Select a number to toggle: "
@@ -1168,25 +875,6 @@ stops and removes its containers on the next Start.${C_OFF}"
                 if [ "$BROWSER_RUNTIME" = "1" ]; then BROWSER_RUNTIME=0; else BROWSER_RUNTIME=1; fi
                 backup_env_once
                 env_set FEATURE_BROWSER_RUNTIME "$BROWSER_RUNTIME"
-                ;;
-            2)
-                if [ "$AGENT_RUNTIME" = "1" ]; then AGENT_RUNTIME=0; else AGENT_RUNTIME=1; fi
-                backup_env_once
-                env_set FEATURE_AGENT_RUNTIME "$AGENT_RUNTIME"
-                ;;
-            3)
-                if [ "$MIKU_MODULE" = "1" ]; then MIKU_MODULE=0; else MIKU_MODULE=1; fi
-                apply_miku_module_setting
-                ;;
-            4)
-                if [ "$MIKU_LOCAL" = "1" ]; then MIKU_LOCAL=0; else MIKU_LOCAL=1; fi
-                backup_env_once
-                env_set FEATURE_MIKU_LOCAL "$MIKU_LOCAL"
-                ;;
-            5)
-                if [ "$VOICE" = "1" ]; then VOICE=0; else VOICE=1; fi
-                backup_env_once
-                env_set FEATURE_VOICE "$VOICE"
                 ;;
             b|B|q|Q) return 0 ;;
         esac
@@ -1211,7 +899,6 @@ main_menu() {
         printf '%s\n' "========================================================"
         printf ' %s\n' "${C_BOLD}NetSanctum${C_OFF} — $(stack_status_line)"
         printf ' port %s' "$(env_get HOST_PORT)"
-        [ -e /dev/dri ] && printf '%s' " · GPU: /dev/dri"
         echo
         printf '%s\n' "========================================================"
         if [ -n "$ENV_NOTICES" ]; then
@@ -1222,7 +909,7 @@ main_menu() {
         printf '%s\n' "  2) Restart          rebuild and recreate containers"
         printf '%s\n' "  3) Stop             stop and remove containers"
         printf '%s\n' "  4) Logs             follow container logs (Ctrl-C to return)"
-        printf '%s\n' "  5) Features         toggle browser/AI/voice containers"
+        printf '%s\n' "  5) Features         toggle optional containers"
         printf '%s\n' "  6) Settings         edit .env values and secrets"
         printf '%s\n' "  7) Repair storage   hand ./storage back to your user"
         printf '%s\n' "  8) Open web UI      http://localhost:$(env_get HOST_PORT)"

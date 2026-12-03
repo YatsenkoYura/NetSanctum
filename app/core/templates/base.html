@@ -277,7 +277,6 @@
     </script>
 
     {% set navigation_modules = active_modules() %}
-    {% set miku_enabled = navigation_modules | selectattr('name', 'equalto', 'miku') | list | length %}
 
     <!-- ── Top Navigation Bar (Mobile & Desktop Cleaned) ──────────────────────────── -->
     <nav class="bg-black border-b-2 border-zinc-800 px-3 sm:px-6 py-3">
@@ -498,9 +497,8 @@
         </div>
     </div>
 
-    {% if user and miku_enabled and not request.query_params.get('package_id') %}
-    {% include "miku_assistant.html" %}
-    <script src="/static/miku-assistant.js?v=2" defer></script>
+    {% if user and not request.query_params.get('package_id') %}
+    <script src="/static/notifications.js?v=1" defer></script>
     {% endif %}
 
     <script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>

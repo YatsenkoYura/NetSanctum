@@ -34,7 +34,7 @@ const content = [];
   }
 })("app");
 
-content.push("static/browser-runtime.js", "static/miku-assistant.js", "static/miku-dashboard.js");
+content.push("static/browser-runtime.js", "static/notifications.js");
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {

@@ -19,13 +19,13 @@
 ## Coupled Changes
 
 - After changing a bundled module's manifest, dependency extra, or system packages, run `uv lock` when dependencies changed, then `uv run python scripts/module_build.py catalog` and `uv run python scripts/module_build.py check`. `module-build.json` is generated and committed.
-- Template or Python-generated Tailwind class changes require `npm ci && npm run build:css`; commit the resulting `static/tailwind.css`. Tailwind scans `.html` and `.py` under `app/` except `*/tests/` directories (walked from disk, so removed/added module folders need no exception list), plus `static/browser-runtime.js`, `static/miku-assistant.js`, and `static/miku-dashboard.js`. Semantic theme tokens (`bg-panel` etc.) map to `--ns-*` variables in `static/themes/*.css` — not wired yet.
+- Template or Python-generated Tailwind class changes require `npm ci && npm run build:css`; commit the resulting `static/tailwind.css`. Tailwind scans `.html` and `.py` under `app/` except `*/tests/` directories (walked from disk, so removed/added module folders need no exception list), plus `static/browser-runtime.js` and `static/notifications.js`. Semantic theme tokens (`bg-panel` etc.) map to `--ns-*` variables in `static/themes/*.css` — not wired yet.
 - Database-backed modules own independent Alembic histories under their package. Use `uv run python -m app.core.migrations revision <module> -m "..."`, then `upgrade <module>` and `check <module>`; do not use the root Alembic CLI for new module migrations.
 - A migration manifest's `tables` must exactly match that module's current model tables. Move removed table names to `historical_tables`; table ownership is permanent and cannot be reassigned to another module.
 
 ## Runtime Cautions
 
-- Prefer Docker Compose for the real runtime: web, worker, PostgreSQL, Redis, migration, browser, and MIKU processes have distinct environments and network access.
+- Prefer Docker Compose for the real runtime: web, worker, PostgreSQL, Redis, migration, and browser processes have distinct environments and network access.
 - `./start.sh` is not a read-only verification command: it creates/updates `.env`, generates secrets, may change `HOST_PORT`, and rebuilds/starts Compose services. Run without a tty it refuses; with one and no arguments it opens an interactive menu, so pass an action (`up`, `--down`, `--logs`, ...) when it must run unattended.
 - Configuration loads `.env` at import time unless `NETSANCTUM_LOAD_DOTENV=0`, and `get_settings()` is process-cached. Set environment overrides before importing application modules in tests or scripts.
 
@@ -40,3 +40,7 @@
 - `node_type` is a free-form `String` and deliberately structural: it is not in `SEALED_FIELDS`, because a locked vault still has to lay out its grid. Its vocabulary, the view each type opens, and the capture kinds the extension may push all live in `app/modules/vault/node_types.py`; nothing else may spell a type as a bare string or `Literal`.
 - The view table reaches the template through `app/core/template_globals.py`, not a route's context. The dashboard is rendered by two callers — its own route and the sharing module as a read-only page — so a context value exists on only one of them. A module must never import `app.core.templates` at import time: it imports the registry that discovery is in the middle of importing, and the module then drops out of the registry silently. Publish from a module that imports nothing, as `template_globals.py` does.
 - `app/modules/vault/local_types/` is git-ignored: an owner's own card types live there as one `VIEWS` dict per file, so adding a type costs no committed change. Read through `node_types.local_views`, which treats an absent directory as no local types, and warns rather than fails. Local types are snapshotted at import, so a new file needs a process restart.
+
+## Retired modules
+
+- MIKU (assistant, agent runtime, voice) is frozen on branch `archive/miku`. Do not reintroduce it piecemeal. `RETIRED_MODULE_IDS` in `app/core/modules.py` and `RETIRED_MODULES` in `scripts/module_build.py` let old `.env` / `enabled-modules.json` values naming it start cleanly; its `miku_*` tables stay owned by `miku` in `netsanctum_migration_ownership` and must not be reused.

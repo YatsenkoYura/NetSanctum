@@ -243,7 +243,6 @@ class ModuleMigrationTests(unittest.TestCase):
         self.assertEqual(
             {
                 "alllib",
-                "miku",
                 "music",
                 "planner",
                 "search",

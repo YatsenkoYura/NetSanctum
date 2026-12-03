@@ -18,6 +18,12 @@ Fifteen modules are in git, and all fifteen appear in the committed `module-buil
 catalog. Eleven of them are in `default_modules`; `auth`, `settings`, and `sharing` are `required`;
 `miku` is explicitly opt-in (`default_enabled=False`).
 
+> **MIKU is frozen (2026-12).** The assistant module, the agent runtime (`app/core/agent*`), the
+> voice stack (`app/voice`, `docker/voice`) and their compose services were taken out of `main`.
+> They live on branch `archive/miku` (tag `miku-archive-2026-12-03`). Diagrams below that still
+> show MIKU, `agent-runtime`, `miku-llm` or the voice services describe that archive, not the
+> running stack. Its eight `miku_*` tables are left in existing databases untouched.
+
 ---
 
 ## 0. One page: the whole system
@@ -813,109 +819,21 @@ Rules encoded in `app/core/migrations.py` and `module_types.py`:
 
 ---
 
-## 7. MIKU assistant turn
+## 7. Background reminders
 
-The assistant is a companion and an orchestrator, not a privileged agent. It proposes; NetSanctum
-validates and executes. The runtime sidecar holds no database, Redis, storage, encryption key, or
-owner credential.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant U as Owner chat
-    participant W as web: miku.router
-    participant S as Session state<br/>Redis, TTL
-    participant A as agent-runtime<br/>cascade executor
-    participant L as LLM / STT / TTS
-    participant G as /internal/agent<br/>integration registry
-    participant P as Provider module
-    participant DB as PostgreSQL
-    participant C as Cascade log
-
-    U->>W: POST /api/miku/query
-    W->>S: load session turns + bounded result refs
-    W->>G: GET catalog, consumer=miku
-    G-->>W: per-turn tool catalog<br/>search.global.v1 preferred,<br/>library.viewer.v1 hidden from model
-    W->>A: POST /v1/turn, streamed
-    A->>L: planning call, tool_choice=auto
-
-    alt prose-only chatter
-        L-->>A: final text, no tool call
-        A-->>W: grounded answer, no refs inherited
-    else tool-assisted
-        L-->>A: one native function call
-        A->>G: validate integration, schema,<br/>effect, consumer scope, refs
-        alt READ
-            G->>P: invoke handler
-            P->>DB: query
-            P-->>G: result
-            G-->>A: bounded observation + references
-            A->>L: grounded response call
-            Note over A,L: no second tool call in this phase
-            L-->>A: segments, mood, speak flags
-            alt read plan requested open or play
-                A->>G: validate reference + capability
-                G-->>A: validated deep_link allowlist
-                Note over A,U: auto-open only for a single<br/>acted-on result
-            end
-        else CREATE
-            G->>P: invoke handler
-            P->>C: record undo plan
-            P-->>G: created
-        else UPDATE / DELETE / EXECUTE
-            G-->>A: rejected, not offered
-        end
-    end
-
-    A-->>W: ordered segments
-    W-->>U: render, only speak segments to TTS
-    W->>S: persist refs, TTL 15 min
-```
-
-Companion memory is layered, and only the session layer may hold raw text:
+There is no Celery beat in this stack, so the planner's reminder pass reschedules itself. A
+pass first claims a short window in Redis; a run that finds the window taken is a duplicate
+loop and ends instead of re-arming, so restarts cannot multiply the loop.
 
 ```mermaid
 flowchart LR
-    subgraph Layers["Memory layers"]
-        L1["session<br/>Redis, TTL-limited,<br/>raw recent turns + refs<br/>only layer with raw text"]
-        L2["profile<br/>durable keyed facts,<br/>explicit or system-owned"]
-        L3["episodic<br/>durable compact event summaries"]
-    end
-
-    subgraph Writes["Writers"]
-        W1["model tools:<br/>memory.write, note.write"]
-        W2["background consolidation pass<br/>threads older than 24h,<br/>extractive, no LLM"]
-    end
-
-    subgraph Rights["Owner rights"]
-        R1["DELETE /api/miku/memory<br/>forget one fact or episode"]
-        R2["GET /api/miku/memory<br/>reviewable representation"]
-    end
-
-    W1 --> L1
-    W1 --> L2
-    W1 --> L3
-    W2 --> L3
-    R1 --> L2
-    R1 --> L3
-    R2 --> L2
-    L3 -.->|"never raw transcripts"| X["audit log stores metadata only"]
-    L1 -.-> X
-```
-
-Initiative runs without Celery beat. There is no beat in this stack, so recurring passes
-self-reschedule:
-
-```mermaid
-flowchart LR
-    WR["worker_ready signal"] --> ARM1["arm miku.continue_tasks<br/>planner.sweep_reminders"]
-    ARM1 -->|"countdown, self-rescheduling"| PASS["pass runs synchronously"]
-    PASS --> REDIS["Redis flag with TTL<br/>armed key"]
-    REDIS -->|"re-arms a dead loop"| ARM1
-    PASS --> NOTIFY["miku:notify:{user_id}<br/>worker cannot reach sockets"]
-    NOTIFY --> POLL["side chat polls<br/>GET /api/miku/notifications<br/>reading clears the queue"]
-    PASS --> BRIEF["GET /api/miku/briefing<br/>open tasks + episodes + turns"]
-    BRIEF --> PL["planner.today.v1 section<br/>skipped if planner off or failing"]
+    WR["worker_ready signal<br/>or any planner write"] --> ARM["arm planner.sweep_reminders<br/>SETNX armed key"]
+    ARM -->|"countdown 60 s"| CLAIM{"claim pass window<br/>SETNX, 45 s"}
+    CLAIM -->|"taken: duplicate loop"| STOP["end, do not re-arm"]
+    CLAIM -->|"claimed"| PASS["pass runs synchronously"]
+    PASS -->|"re-arm"| ARM
+    PASS --> NOTIFY["notifications queue in Redis<br/>worker cannot reach sockets"]
+    NOTIFY --> POLL["every page polls<br/>GET /api/notifications<br/>reading clears the queue"]
 ```
 
 ---

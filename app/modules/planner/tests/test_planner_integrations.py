@@ -19,8 +19,6 @@ from app.contracts.undo_v1 import UndoRequest
 from app.contracts.vault_spaces_v1 import VaultSpace, VaultSpacesResult
 from app.core.database import Base
 from app.core.module_types import IntegrationContext
-from app.modules.miku.briefing import build_briefing
-from app.modules.miku.models import MikuCascadeLog, MikuEpisodeMemory, MikuTask
 from app.modules.planner import integrations
 from app.modules.planner.models import PlannerEvent, PlannerTask
 from app.modules.search.models import SearchRefreshOutbox
@@ -80,9 +78,6 @@ class PlannerIntegrationTests(unittest.TestCase):
             tables=[
                 PlannerTask.__table__,
                 PlannerEvent.__table__,
-                MikuTask.__table__,
-                MikuEpisodeMemory.__table__,
-                MikuCascadeLog.__table__,
                 SearchRefreshOutbox.__table__,
             ],
         )
@@ -286,64 +281,6 @@ class PlannerIntegrationTests(unittest.TestCase):
             integrations.resolve_space(PlannerResolveSpaceRequest(name="Марс"), self.context)
         )
         self.assertEqual("invalid", missing.status)
-
-
-class PlannerBriefingTests(unittest.TestCase):
-    """The morning briefing gains a planner agenda section through the registry."""
-
-    def setUp(self):
-        self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                PlannerTask.__table__,
-                PlannerEvent.__table__,
-                MikuTask.__table__,
-                MikuEpisodeMemory.__table__,
-                MikuCascadeLog.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
-        self.session = Session(self.engine, expire_on_commit=False)
-        self.planner_context = IntegrationContext(
-            session=PlannerSession(self.session),
-            user=SimpleNamespace(id=7),
-            registry=FakeRegistry(),
-            consumer_id="planner",
-        )
-
-    def tearDown(self):
-        self.session.close()
-        self.engine.dispose()
-
-    def test_briefing_contains_planner_agenda(self):
-        asyncio.run(
-            integrations.create_task(
-                PlannerCreateTaskRequest(title="Просрочка", due_at="2020-01-01T09:00:00+03:00"),
-                self.planner_context,
-            )
-        )
-
-        async def route(integration_id, payload, context):
-            assert integration_id == "planner.today.v1"
-            result = await integrations.today(PlannerTodayRequest(), self.planner_context)
-            return result.model_dump(mode="json")
-
-        registry = SimpleNamespace(
-            has_integration=lambda iid: iid == "planner.today.v1", invoke_integration=route
-        )
-        briefing = asyncio.run(
-            build_briefing(PlannerSession(self.session), 7, registry=registry, user=SimpleNamespace(id=7))
-        )
-        self.assertTrue(any("Планы: просрочено 1" in line for line in briefing["lines"]))
-        self.assertTrue(any("Просрочка" in line for line in briefing["lines"]))
-
-    def test_briefing_survives_missing_planner(self):
-        registry = SimpleNamespace(has_integration=lambda iid: False)
-        briefing = asyncio.run(
-            build_briefing(PlannerSession(self.session), 7, registry=registry, user=SimpleNamespace(id=7))
-        )
-        self.assertFalse(any("Планы:" in line for line in briefing["lines"]))
 
 
 if __name__ == "__main__":

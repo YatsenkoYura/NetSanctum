@@ -32,11 +32,6 @@
         "ffmpeg"
       ]
     },
-    "miku": {
-      "required": false,
-      "extra": null,
-      "system_packages": []
-    },
     "music": {
       "required": false,
       "extra": "music",

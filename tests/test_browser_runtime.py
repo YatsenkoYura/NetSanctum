@@ -46,7 +46,6 @@ class BrowserRuntimeContractTests(unittest.TestCase):
                 "backend",
                 "media-control",
                 "browser-control",
-                "agent-control",
             },
             set(compose["services"]["web"]["networks"]),
         )

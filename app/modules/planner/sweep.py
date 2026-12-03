@@ -52,7 +52,7 @@ async def sweep_due_reminders(session) -> int:
     )
     for task in tasks:
         try:
-            await push_notification(task.user_id, _task_text(task))
+            await push_notification(task.user_id, _task_text(task), kind="reminder")
             task.notified_at = now
             pushed += 1
         except Exception:
@@ -74,7 +74,7 @@ async def sweep_due_reminders(session) -> int:
     )
     for event in events:
         try:
-            await push_notification(event.user_id, _event_text(event))
+            await push_notification(event.user_id, _event_text(event), kind="reminder")
             event.notified_at = now
             pushed += 1
         except Exception:
@@ -110,7 +110,7 @@ def sweep_due_reminders_sync(session) -> int:
     )
     for task in tasks:
         try:
-            push_notification_sync(task.user_id, _task_text(task))
+            push_notification_sync(task.user_id, _task_text(task), kind="reminder")
             task.notified_at = now
             pushed += 1
         except Exception:
@@ -130,7 +130,7 @@ def sweep_due_reminders_sync(session) -> int:
     )
     for event in events:
         try:
-            push_notification_sync(event.user_id, _event_text(event))
+            push_notification_sync(event.user_id, _event_text(event), kind="reminder")
             event.notified_at = now
             pushed += 1
         except Exception:

@@ -206,34 +206,13 @@ a description of what it has always been doing.
   private roles, messaging, and game-specific GM tools. Each game lives in its own package under
   `app/modules/tabletop_games/games/`.
 - **Storage Manager** displays storage usage and performs module-aware cleanup.
-- **Search** maintains a private cross-module metadata index used by MIKU for ranked local search.
+- **Search** maintains a private cross-module metadata index for ranked local search.
 - **ComputerCraft** runs the NetSanctumOS controller, monitor viewers, and speaker playback.
-- **MIKU** provides a guarded live assistant with text/voice input, module search, media playback,
-  and explicitly confirmed background actions.
 - **Auth and Settings** provide internal platform services used by the other modules.
 - **Sharing** publishes an isolated, read-only module view with optional content selection, password, and expiry.
 
-MIKU uses an optional isolated `miku-runtime` sidecar for intent planning and local speech adapters.
-The sidecar receives no database, Redis, storage, encryption, or owner credentials and cannot invoke
-module APIs. It receives the consumer-scoped integration catalog and returns either a direct companion
-response or one validated native tool call to the MIKU module, which remains responsible for
-authorization, policy, integration invocation, confirmation, and response filtering. Destructive
-commands are not exposed; create actions require a short-lived, user-bound confirmation token. The
-built-in rule planner and browser speech APIs remain available when local providers are absent. Use
-`./start.sh --no-agent` to omit the sidecar.
-
-Read-tool results receive a separate grounded response pass over sanitized observations, so natural
-conversation and module orchestration share one reply contract without granting the model execution
-authority. See [`app/modules/miku/ARCHITECTURE.md`](app/modules/miku/ARCHITECTURE.md).
-
-Optional `MIKU_LLM_URL`, `MIKU_STT_URL`, and `MIKU_TTS_URL` values point to full local
-OpenAI-compatible endpoint URLs (chat completions, audio transcriptions, and audio speech) reachable
-from the internal `miku-control` network. No provider API key is accepted by the runtime. Leave them
-empty for deterministic commands plus browser-native STT/TTS. MIKU keeps only bounded, 15-minute
-result references for the active browser session and does not persist conversation history.
-
-For a local Vulkan-backed LLM, download a GGUF model into `MIKU_MODEL_DIR`, set
-`MIKU_LLM_URL=http://miku-llm:8080/v1/chat/completions`, and run `./start.sh --miku-local`.
+The MIKU assistant (with its agent runtime and server-side voice) is frozen and no longer part of
+`main`. Its code is kept on branch `archive/miku` (tag `miku-archive-2026-12-03`).
 
 Cross-module behavior uses explicit capabilities registered through the module manifest.
 
@@ -372,8 +351,7 @@ Requirements:
 ./start.sh
 ```
 
-The script opens an interactive menu: stack status, feature toggles (browser runtime, agent, local
-model, voice), and a `.env` editor with secret rotation. Use `./start.sh up` to start immediately
+The script opens an interactive menu: stack status, feature toggles (browser runtime), and a `.env` editor with secret rotation. Use `./start.sh up` to start immediately
 without the menu.
 
 Open `http://localhost:8000` by default.

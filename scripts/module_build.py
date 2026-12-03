@@ -78,6 +78,12 @@ def write_catalog(path: Path, catalog: dict) -> None:
     path.write_text(json.dumps(catalog, indent=2, ensure_ascii=True) + "\n")
 
 
+# Modules taken out of the codebase. An existing .env may still name them in
+# NETSANCTUM_MODULES; they are skipped with a note instead of failing the build.
+# Keep in sync with RETIRED_MODULE_IDS in app/core/modules.py.
+RETIRED_MODULES = frozenset({"miku"})
+
+
 def resolve_modules(catalog: dict, selection: str) -> list[str]:
     available = catalog["modules"]
     requested = selection.strip()
@@ -87,6 +93,10 @@ def resolve_modules(catalog: dict, selection: str) -> list[str]:
         selected = set()
     else:
         selected = {item.strip() for item in requested.split(",") if item.strip()}
+        retired = selected & RETIRED_MODULES
+        if retired:
+            print(f"Skipping retired modules: {', '.join(sorted(retired))}", file=sys.stderr)
+            selected -= retired
 
     selected.update(module_id for module_id, data in available.items() if data.get("required"))
     unknown = selected - set(available)

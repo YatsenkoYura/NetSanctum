@@ -40,16 +40,6 @@ class Settings(BaseSettings):
     TRUSTED_HOSTS: str = "localhost,127.0.0.1,testserver"
     ALLOW_REMOTE_METADATA_FETCH: bool = False
 
-    # ── Agent runtime (isolated cascade executor) ─────────
-    AGENT_RUNTIME_ENABLED: bool = False
-    AGENT_RUNTIME_URL: str = "http://agent-runtime:8780"
-    AGENT_RUNTIME_TOKEN: str = ""
-    AGENT_INTERNAL_KEY: str = ""
-    # Identity the runtime calls integrations under. It defaults to the assistant
-    # because that is the only consumer today, but it is just a label: an install
-    # without the miku module works with this value untouched.
-    AGENT_CONSUMER_ID: str = "miku"
-
     # ── Observability ─────────────────────────────────────
     OBSERVABILITY_LOG_KEY: str = "netsanctum:logs"
     OBSERVABILITY_LOG_LIMIT: int = 1000
@@ -200,15 +190,6 @@ def validate_runtime_security(settings: Settings | None = None) -> None:
         errors.append("database credentials still contain a known placeholder")
     if settings.PUBLIC_BASE_URL.startswith("https://") and not settings.SECURE_COOKIES:
         errors.append("SECURE_COOKIES must be enabled for an HTTPS PUBLIC_BASE_URL")
-    if settings.AGENT_RUNTIME_ENABLED:
-        if len(settings.AGENT_RUNTIME_TOKEN) < 32:
-            errors.append(
-                "AGENT_RUNTIME_TOKEN must contain at least 32 characters when the runtime is enabled"
-            )
-        if len(settings.AGENT_INTERNAL_KEY) < 32:
-            errors.append(
-                "AGENT_INTERNAL_KEY must contain at least 32 characters when the runtime is enabled"
-            )
     if settings.VAULT_STATE_REQUIRE_EPHEMERAL:
         state_url = (settings.VAULT_STATE_REDIS_URL or "").strip()
         if not state_url:

@@ -1,7 +1,7 @@
 """Reminder delivery for the planner.
 
-There is no Celery beat in this stack, so the sweep re-arms itself every minute,
-mirroring miku.continue_tasks. Any planner write re-arms a dead loop through
+There is no Celery beat in this stack, so the sweep re-arms itself every minute.
+Any planner write re-arms a dead loop through
 ensure_sweep_armed, so a worker restart heals itself on the next API call.
 
 Everything inside a task is synchronous on purpose. `asyncio.run` would give

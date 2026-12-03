@@ -5,8 +5,9 @@ web side polls for them. Polling is deliberate: no socket registry to keep in
 sync across processes.
 
 This lives in core because it is infrastructure, not a feature: the planner
-sweeps reminders from a Celery worker and the assistant pushes its own notices,
-so neither may depend on the other's module to deliver a message.
+sweeps reminders from a Celery worker, and any module may queue a notice without
+depending on another module to deliver it. Pages collect them from
+`app.core.notifications_router`.
 """
 
 import json

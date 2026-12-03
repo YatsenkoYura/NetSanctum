@@ -30,6 +30,19 @@ from app.core.module_types import (
 logger = logging.getLogger(__name__)
 
 REQUIRED_MODULE_IDS = frozenset({"auth", "settings", "sharing"})
+# Modules taken out of the codebase but possibly still named in an operator's
+# NETSANCTUM_MODULES, ENABLED_MODULES or persisted enabled-modules.json. They are
+# dropped with a warning instead of refusing to start. Their tables stay in the
+# database untouched. Keep in sync with RETIRED_MODULES in scripts/module_build.py.
+#   miku: frozen 2026-12; the code lives on branch archive/miku.
+RETIRED_MODULE_IDS = frozenset({"miku"})
+
+
+def _drop_retired(module_ids: set[str], source: str) -> set[str]:
+    retired = module_ids & RETIRED_MODULE_IDS
+    if retired:
+        logger.warning("Ignoring retired modules in the %s list: %s", source, ", ".join(sorted(retired)))
+    return module_ids - RETIRED_MODULE_IDS
 
 
 class ModuleStatus(StrEnum):
@@ -80,6 +93,10 @@ class ModuleRegistry:
         strict_enabled: bool = False,
         strict_installed: bool = False,
     ) -> "ModuleRegistry":
+        if enabled_modules is not None:
+            enabled_modules = _drop_retired(set(enabled_modules), "enabled")
+        if installed_modules is not None:
+            installed_modules = _drop_retired(set(installed_modules), "installed")
         registry = cls(enabled_modules, installed_modules)
         import app.modules as modules_package
 
