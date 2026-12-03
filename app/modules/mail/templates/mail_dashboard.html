@@ -5,7 +5,7 @@
 <div class="h-[calc(100dvh-5.5rem)] max-h-[calc(100dvh-5.5rem)] overflow-hidden py-3 font-mono text-xs text-zinc-300">
   <div class="flex h-full min-h-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/60">
     <!-- Accounts rail -->
-    <aside class="flex h-full w-20 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-900/40 py-3">
+    <aside class="flex h-full w-14 md:w-20 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-900/40 py-3">
       <div class="mb-2 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Акк.</div>
       <ul id="mail-accounts" class="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overscroll-contain px-2 py-1"></ul>
       <div class="mt-2 shrink-0 border-t border-zinc-800 pt-3">
@@ -14,7 +14,7 @@
     </aside>
 
     <!-- Messages column -->
-    <section id="messages-pane" class="hidden h-full min-h-0 w-[380px] shrink-0 flex-col overflow-hidden border-r border-zinc-800 bg-zinc-900/20">
+    <section id="messages-pane" class="hidden h-full min-h-0 min-w-0 flex-1 md:flex-none md:w-[380px] md:shrink-0 flex-col overflow-hidden border-r border-zinc-800 bg-zinc-900/20">
       <div class="shrink-0 border-b border-zinc-800 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
@@ -24,10 +24,18 @@
           <div class="flex shrink-0 gap-1">
             <button type="button" id="sync-btn" title="Новые сообщения" class="rounded border border-zinc-700 px-2 py-1 text-[11px] hover:bg-zinc-800">⟳</button>
 <button type="button" id="sync-full-btn" title="Полная синхронизация" class="rounded border border-zinc-700 px-2 py-1 text-[11px] hover:bg-zinc-800 text-zinc-400">⟳⟳</button>
+            <a id="account-settings" href="/mail/accounts/new" title="Настройки ящика" class="rounded border border-zinc-700 px-2 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800">⚙</a>
             <button type="button" id="compose-btn" title="Новое письмо" class="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-300 hover:bg-teal-950">✎</button>
           </div>
         </div>
         <input id="mail-search" type="search" placeholder="Поиск по письмам..." class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-[12px] text-zinc-200 placeholder:text-zinc-600 focus:border-teal-600 focus:outline-none">
+        <nav id="mail-folders" class="flex gap-1 overflow-x-auto no-scrollbar" aria-label="Папки">
+          <button type="button" data-folder="inbox" class="shrink-0 rounded border px-2 py-1 text-[11px]">Входящие</button>
+          <button type="button" data-folder="sent" class="shrink-0 rounded border px-2 py-1 text-[11px]">Отправленные</button>
+          <button type="button" data-folder="spam" class="shrink-0 rounded border px-2 py-1 text-[11px]">Спам</button>
+          <button type="button" data-folder="trash" class="shrink-0 rounded border px-2 py-1 text-[11px]">Корзина</button>
+          <button type="button" data-folder="archive" class="shrink-0 rounded border px-2 py-1 text-[11px]">Архив</button>
+        </nav>
       </div>
       <ul id="mail-messages" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></ul>
       <div id="compose-panel" class="hidden max-h-[45%] shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-950/80 p-3 space-y-2">
@@ -46,7 +54,7 @@
     </section>
 
     <!-- Reading pane -->
-    <main class="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-zinc-950/30">
+    <main id="reading-pane" class="hidden md:flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-zinc-950/30">
       <div id="empty-state" class="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-zinc-500">
         <div class="text-4xl">✉</div>
         <p class="font-sans text-sm">Выберите аккаунт слева, чтобы открыть письма.</p>
@@ -54,9 +62,11 @@
       </div>
       <article id="mail-message-view" class="hidden h-full min-h-0 flex-col overflow-hidden">
         <header class="shrink-0 border-b border-zinc-800 p-5">
-          <div class="flex items-start justify-between gap-4">
-            <h2 id="view-subject" class="min-w-0 break-words text-base font-semibold text-zinc-100"></h2>
+          <div class="flex flex-wrap items-start justify-between gap-2 md:flex-nowrap md:gap-4">
+            <button type="button" id="view-back" class="md:hidden shrink-0 rounded border border-zinc-700 px-2 py-1" title="К списку">←</button>
+            <h2 id="view-subject" class="order-last w-full min-w-0 break-words md:order-none md:w-auto md:flex-1 text-base font-semibold text-zinc-100"></h2>
             <div class="flex shrink-0 gap-2">
+              <button type="button" id="view-reply" class="rounded border border-teal-700 px-2 py-1 text-teal-300 hover:bg-teal-950">Ответить</button>
               <button type="button" id="view-star" class="rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800" title="Избранное">☆</button>
               <button type="button" id="view-delete" class="rounded border border-rose-900/60 px-2 py-1 text-rose-400 hover:bg-rose-950/40" title="Удалить">Удалить</button>
             </div>
@@ -67,6 +77,7 @@
             <div class="flex gap-2"><dt class="w-14 shrink-0 text-zinc-500">Дата:</dt><dd id="view-date"></dd></div>
           </dl>
         </header>
+        <ol id="view-thread" class="hidden max-h-40 shrink-0 overflow-y-auto border-b border-zinc-800" aria-label="Переписка"></ol>
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
           <div id="view-body" class="prose prose-invert prose-sm max-w-none font-sans text-[13px] leading-relaxed text-zinc-200"></div>
           <div id="attachments-section" class="hidden border-t border-zinc-800 pt-4">
@@ -117,6 +128,12 @@
   let currentAttachments = [];
   let lightboxIndex = 0;
   let lightboxImages = [];
+  let selectedFolder = 'inbox';
+  let pageSize = 100;
+  let openRequest = 0;
+  let replyTo = null;
+  const readingPane = document.getElementById('reading-pane');
+  const threadEl = document.getElementById('view-thread');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const initial = (a) => (a.name || a.email_address || '?').trim().charAt(0).toUpperCase();
@@ -174,12 +191,32 @@
     else showNoSelection();
   }
 
+  // On a phone only one of the list and the letter is on screen.
+  function setReading(reading) {
+    viewEl.classList.toggle('hidden', !reading);
+    viewEl.classList.toggle('flex', reading);
+    readingPane.classList.toggle('hidden', !reading);
+    readingPane.classList.toggle('flex', reading);
+    messagesPane.classList.toggle('max-md:!hidden', reading);
+  }
+
   function showNoSelection() {
     messagesPane.classList.add('hidden');
     messagesPane.classList.remove('flex');
-    viewEl.classList.add('hidden');
-    viewEl.classList.remove('flex');
+    setReading(false);
+    readingPane.classList.remove('hidden');
+    readingPane.classList.add('flex');
     emptyState.classList.remove('hidden');
+  }
+
+  function showFolder() {
+    document.querySelectorAll('#mail-folders button').forEach(button => {
+      const active = button.dataset.folder === selectedFolder;
+      button.classList.toggle('border-teal-500', active);
+      button.classList.toggle('text-teal-300', active);
+      button.classList.toggle('border-zinc-800', !active);
+      button.classList.toggle('text-zinc-400', !active);
+    });
   }
 
   async function selectAccount(id, opts = {}) {
@@ -190,46 +227,108 @@
     if (!acc) { showNoSelection(); return; }
     document.getElementById('selected-account-name').textContent = acc.name || acc.email_address;
     document.getElementById('selected-account-email').textContent = acc.email_address;
+    document.getElementById('account-settings').href = `/mail/accounts/new?id=${acc.id}`;
     emptyState.classList.add('hidden');
     messagesPane.classList.remove('hidden');
     messagesPane.classList.add('flex');
-    viewEl.classList.add('hidden');
-    viewEl.classList.remove('flex');
+    setReading(false);
+    pageSize = 100;
+    showFolder();
     await loadMessages();
   }
 
   async function loadMessages() {
     if (!selectedAccountId) return;
     const q = searchEl.value.trim();
-    const params = new URLSearchParams({account_id: selectedAccountId, limit: '100'});
+    const account = selectedAccountId;
+    const folder = selectedFolder;
+    const params = new URLSearchParams({account_id: account, folder_name: folder, limit: String(pageSize)});
     if (q) params.set('q', q);
     const messages = await api(`/api/mail/messages?${params.toString()}`);
+    // Another account or folder was picked while this one was loading.
+    if (account !== selectedAccountId || folder !== selectedFolder) return;
     if (!messages.length) {
       messagesEl.innerHTML = '<li class="p-4 text-center text-[11px] text-zinc-500">Писем не найдено.</li>';
       return;
     }
-    messagesEl.innerHTML = messages.map(m => {
-      const sel = String(m.id) === String(selectedMessageId);
-      const from = m.sender_name || m.sender_email || m.recipient_emails || '';
-      const badge = m.has_attachments ? ' 📎' : '';
+    const conversations = new Map();
+    messages.forEach(m => {
+      const key = m.thread_id || `m${m.id}`;
+      if (!conversations.has(key)) conversations.set(key, []);
+      conversations.get(key).push(m);
+    });
+    messagesEl.innerHTML = [...conversations.values()].map(group => {
+      const m = group[0];
+      const sel = group.some(item => String(item.id) === String(selectedMessageId));
+      const unread = group.some(item => !item.is_read);
+      const from = folder === 'sent' ? (m.recipient_emails || '') : (m.sender_name || m.sender_email || '');
+      const badge = group.some(item => item.has_attachments) ? ' 📎' : '';
+      const count = group.length > 1 ? `<span class="shrink-0 rounded border border-zinc-700 px-1 text-[10px] text-zinc-400">${group.length}</span>` : '';
       return `<li class="border-b border-zinc-800/80">
         <button data-id="${m.id}" class="w-full px-3 py-3 text-left transition hover:bg-zinc-800/60 ${sel ? 'bg-zinc-800/80' : ''}">
           <div class="flex items-start justify-between gap-2">
-            <span class="line-clamp-1 ${m.is_read ? 'text-zinc-300' : 'font-semibold text-zinc-100'}">${esc(m.subject || '(без темы)')}${badge}</span>
-            ${m.is_starred ? '<span class="shrink-0 text-amber-400">★</span>' : ''}
+            <span class="line-clamp-1 flex-1 ${unread ? 'font-semibold text-zinc-100' : 'text-zinc-300'}">${esc(m.subject || '(без темы)')}${badge}</span>
+            ${count}
+            ${group.some(item => item.is_starred) ? '<span class="shrink-0 text-amber-400">★</span>' : ''}
           </div>
           <div class="mt-1 line-clamp-1 text-[11px] text-zinc-500">${esc(from)}</div>
           <div class="mt-1 line-clamp-2 text-[11px] text-zinc-600">${esc((m.body_text || '').slice(0, 140))}</div>
         </button>
       </li>`;
-    }).join('');
+    }).join('') + (messages.length === pageSize && pageSize < 500
+      ? '<li class="p-3 text-center"><button type="button" id="mail-more" class="rounded border border-zinc-700 px-3 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800">Показать ещё</button></li>'
+      : '');
     messagesEl.querySelectorAll('button[data-id]').forEach(btn => btn.addEventListener('click', () => openMessage(btn.dataset.id)));
+    document.getElementById('mail-more')?.addEventListener('click', () => {
+      pageSize = Math.min(500, pageSize + 100);
+      loadMessages().catch(err => console.error(err));
+    });
+  }
+
+  async function renderThread(current, request) {
+    threadEl.classList.add('hidden');
+    threadEl.innerHTML = '';
+    if (!current.thread_id) return;
+    const thread = await api(`/api/mail/threads/${encodeURIComponent(current.thread_id)}`);
+    if (request !== openRequest) return;
+    // A letter to oneself is stored twice, as sent and as received.
+    const unique = new Map();
+    thread.messages.forEach(m => {
+      const key = m.message_id || `m${m.id}`;
+      if (!unique.has(key) || m.id === current.id) unique.set(key, m);
+    });
+    if (unique.size < 2) return;
+    threadEl.innerHTML = [...unique.values()].map(m => `<li>
+      <button data-id="${m.id}" class="flex w-full gap-3 px-5 py-1.5 text-left text-[11px] hover:bg-zinc-800/60 ${m.id === current.id ? 'bg-zinc-800/80 text-zinc-100' : 'text-zinc-400'}">
+        <span class="w-20 shrink-0 truncate sm:w-36">${esc(m.sender_name || m.sender_email || '—')}</span>
+        <span class="min-w-0 flex-1 truncate text-zinc-500">${esc((m.body_text || '').slice(0, 120))}</span>
+        <span class="hidden shrink-0 text-zinc-600 sm:inline">${esc(fmtDate(m.sent_at || m.created_at))}</span>
+      </button></li>`).join('');
+    threadEl.classList.remove('hidden');
+    threadEl.querySelectorAll('button[data-id]').forEach(btn => btn.addEventListener('click', () => openMessage(btn.dataset.id)));
+  }
+
+  function startReply(m) {
+    const account = accounts.find(a => String(a.id) === String(selectedAccountId));
+    const mine = account && (m.sender_email || '').toLowerCase() === account.email_address.toLowerCase();
+    const subject = m.subject || '';
+    document.getElementById('compose-to').value = (mine ? m.recipient_emails : m.sender_email) || '';
+    document.getElementById('compose-subject').value = /^re:/i.test(subject) ? subject : `Re: ${subject}`;
+    document.getElementById('compose-body').value = '';
+    // Ids we made up for letters without one mean nothing to anyone else.
+    replyTo = m.message_id && !m.message_id.endsWith('@netsanctum.local>') ? m.message_id : null;
+    setReading(false);
+    composePanel.classList.remove('hidden');
+    document.getElementById('compose-body').focus();
   }
 
   async function openMessage(id) {
     selectedMessageId = String(id);
+    const request = ++openRequest;
     const m = await api(`/api/mail/messages/${id}`);
-    api(`/api/mail/messages/${id}/read`, {method: 'POST'}).catch(() => {});
+    if (request !== openRequest) return;
+    await api(`/api/mail/messages/${id}/read`, {method: 'POST'}).catch(() => {});
+    document.getElementById('view-reply').onclick = () => startReply(m);
     document.getElementById('view-subject').textContent = m.subject || '(без темы)';
     const from = [m.sender_name, m.sender_email].filter(Boolean).join(' ');
     document.getElementById('view-from').textContent = from || '—';
@@ -259,8 +358,7 @@
       if (!confirm('Удалить сообщение?')) return;
       await api(`/api/mail/messages/${id}`, {method: 'DELETE'});
       selectedMessageId = null;
-      viewEl.classList.add('hidden');
-      viewEl.classList.remove('flex');
+      setReading(false);
       await loadMessages();
     };
 
@@ -273,8 +371,8 @@
       renderAttachments([]);
     }
 
-    viewEl.classList.remove('hidden');
-    viewEl.classList.add('flex');
+    setReading(true);
+    renderThread(m, request).catch(() => {});
     loadMessages().catch(() => {});
   }
 
@@ -390,7 +488,27 @@ document.getElementById('sync-full-btn').addEventListener('click', async (e) => 
   }
 });
 
-document.getElementById('compose-btn').addEventListener('click', () => composePanel.classList.toggle('hidden'));
+document.getElementById('mail-folders').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-folder]');
+  if (!button) return;
+  selectedFolder = button.dataset.folder;
+  selectedMessageId = null;
+  pageSize = 100;
+  openRequest++;
+  setReading(false);
+  showFolder();
+  loadMessages().catch(err => console.error(err));
+});
+document.getElementById('view-back').addEventListener('click', () => setReading(false));
+
+document.getElementById('compose-btn').addEventListener('click', () => {
+  // A new letter is not a reply to whatever was answered last.
+  if (composePanel.classList.contains('hidden') && replyTo) {
+    replyTo = null;
+    ['compose-to', 'compose-subject', 'compose-body'].forEach(id => { document.getElementById(id).value = ''; });
+  }
+  composePanel.classList.toggle('hidden');
+});
 document.getElementById('compose-close').addEventListener('click', () => composePanel.classList.add('hidden'));
 document.getElementById('compose-send').addEventListener('click', async () => {
   const status = document.getElementById('compose-status');
@@ -402,7 +520,9 @@ document.getElementById('compose-send').addEventListener('click', async () => {
       to,
       subject: document.getElementById('compose-subject').value,
       body_text: document.getElementById('compose-body').value,
+      in_reply_to: replyTo,
     })});
+    replyTo = null;
     status.textContent = 'Готово';
     document.getElementById('compose-to').value = '';
     document.getElementById('compose-subject').value = '';

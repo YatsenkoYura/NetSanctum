@@ -6,7 +6,7 @@ import re
 import smtplib
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.header import decode_header, make_header
 from email.message import Message
 from email.mime.multipart import MIMEMultipart
@@ -15,7 +15,7 @@ from email.utils import format_datetime, formataddr, getaddresses, make_msgid, p
 from functools import partial
 
 import anyio
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -777,6 +777,19 @@ async def update_account(db: AsyncSession, account: MailAccount, payload: MailAc
 
 
 async def delete_account(db: AsyncSession, account: MailAccount) -> None:
+    """Disconnect a mailbox and drop the copies the server still has.
+
+    Left behind they would be shown nowhere, yet count as already stored if the
+    mailbox is connected again. Sent letters stay: they may exist only here.
+    """
+    sent = select(MailFolder.id).where(MailFolder.user_id == account.user_id, MailFolder.name == "sent")
+    await db.execute(
+        delete(MailMessage).where(
+            MailMessage.user_id == account.user_id,
+            MailMessage.account_id == account.id,
+            or_(MailMessage.folder_id.is_(None), MailMessage.folder_id.not_in(sent)),
+        )
+    )
     await db.delete(account)
     await db.commit()
 
@@ -899,27 +912,30 @@ def _decrypt_account_passwords(account: MailAccount) -> tuple[str, str]:
     return imap_pw, smtp_pw
 
 
-async def _stored_keys(db: AsyncSession, user_id: int, account_id: int) -> set[str]:
-    """Message ids this mailbox already has here, or had and the owner deleted.
+async def _stored_keys(db: AsyncSession, user_id: int, account_id: int) -> tuple[set[str], set[str]]:
+    """Message ids this mailbox already has, as (for INBOX, for other folders).
 
-    Copies in "sent" do not count: a letter to oneself still has to arrive.
+    Deleted ones count as present. Copies in the local "sent" folder do not
+    count for INBOX: a letter to oneself still has to arrive.
     """
-    sent = select(MailFolder.id).where(MailFolder.user_id == user_id, MailFolder.name == "sent")
     stored = await db.execute(
-        select(MailMessage.message_id).where(
+        select(MailMessage.message_id, MailFolder.name)
+        .outerjoin(MailFolder, MailMessage.folder_id == MailFolder.id)
+        .where(
             MailMessage.user_id == user_id,
             MailMessage.message_id.is_not(None),
             or_(MailMessage.account_id == account_id, MailMessage.account_id.is_(None)),
-            or_(MailMessage.folder_id.is_(None), MailMessage.folder_id.not_in(sent)),
         )
     )
+    rows = stored.all()
     deleted = await db.execute(
         select(MailDeletedMessage.message_id).where(
             MailDeletedMessage.user_id == user_id,
             or_(MailDeletedMessage.account_id == account_id, MailDeletedMessage.account_id.is_(None)),
         )
     )
-    return set(stored.scalars().all()) | set(deleted.scalars().all())
+    gone = set(deleted.scalars().all())
+    return {key for key, folder in rows if folder != "sent"} | gone, {key for key, _ in rows} | gone
 
 
 def _column(value: str | None, size: int | None) -> str | None:
@@ -927,7 +943,7 @@ def _column(value: str | None, size: int | None) -> str | None:
     return value.replace("\x00", "")[:size] if value else value
 
 
-async def sync_account_inbox(
+async def sync_account(
     db: AsyncSession,
     user_id: int,
     account: MailAccount,
@@ -935,19 +951,32 @@ async def sync_account_inbox(
     *,
     sync_mode: str = "recent",
 ) -> dict:
-    """Fetch messages from IMAP inbox into local inbox folder.
+    """Bring new letters from INBOX, sent, spam, trash and archive.
 
-    *sync_mode* controls which messages are considered:
+    *sync_mode* controls which letters are considered:
 
-    * ``"recent"`` (default) — unread ones on the server.
-    * ``"all"`` — every one.
+    * ``"recent"`` (default) — unread ones in INBOX, and everything that arrived
+      since the last sync, so a letter read on the phone first is not missed.
+    * ``"all"`` — every letter.
 
-    Either way at most *limit* letters that are not stored yet are downloaded,
-    newest first, so repeating the sync reaches further back.
+    Either way at most *limit* letters that are not stored yet are downloaded
+    per folder, newest first, so repeating the sync reaches further back.
     """
     await ensure_system_folders(db, user_id)
-    inbox = await get_or_create_folder(db, user_id, "inbox", is_system=True)
-    known = await _stored_keys(db, user_id, account.id)
+    for_inbox, for_others = await _stored_keys(db, user_id, account.id)
+    window = None
+    if account.last_synced_at:
+        window = imap.since(account.last_synced_at - timedelta(days=1))
+
+    def criteria(folder: str) -> str:
+        if sync_mode == "all":
+            return "ALL"
+        if folder != "inbox":
+            return window or "ALL"
+        return f"OR UNSEEN {window}" if window else "UNSEEN"
+
+    def is_known(folder: str, key: str) -> bool:
+        return key in (for_inbox if folder == "inbox" else for_others)
 
     password, _ = _decrypt_account_passwords(account)
     connection = imap.Connection(
@@ -957,76 +986,105 @@ async def sync_account_inbox(
         password=password,
         use_ssl=account.imap_use_ssl,
     )
+    started = _utcnow()
     try:
-        fetched = await anyio.to_thread.run_sync(
-            partial(
-                imap.fetch_inbox,
-                connection,
-                criteria="ALL" if sync_mode == "all" else "UNSEEN",
-                limit=limit,
-                is_known=known.__contains__,
-            )
+        results = await anyio.to_thread.run_sync(
+            partial(imap.fetch_mailbox, connection, criteria=criteria, limit=limit, is_known=is_known)
         )
     except Exception as exc:
         raise RuntimeError(f"IMAP sync failed: {exc}") from exc
 
+    fetched = 0
     created = 0
     skipped = 0
-    for item in fetched:
-        msg = item.message
-        if item.key in known:
-            skipped += 1
-            continue
-        known.add(item.key)
+    for result in results:
+        folder = await get_or_create_folder(db, user_id, result.folder, is_system=True)
+        await _mark_read_elsewhere(db, user_id, account.id, folder.id, result.seen)
+        for item in result.letters:
+            fetched += 1
+            if is_known(result.folder, item.key):
+                skipped += 1
+                continue
+            await _store_fetched(db, user_id, account.id, folder, item)
+            for_others.add(item.key)
+            if result.folder != "sent":
+                for_inbox.add(item.key)
+            created += 1
 
-        subject = _decode_mime_header(msg.get("Subject")) or "(no subject)"
-        sender_name, sender_email, _ = _parse_addresses(_decode_mime_header(msg.get("From")))
-        _, _, to_parsed = _parse_addresses(_decode_mime_header(msg.get("To")))
-        recipient_emails = ", ".join(addr for _, addr in to_parsed) if to_parsed else None
-        recipient_names = ", ".join(name for name, _ in to_parsed if name) if to_parsed else None
-        extracted = _extract_body(msg)
-        references = _references(msg.get("References"), msg.get("In-Reply-To"))
-        replied_to = _references(msg.get("In-Reply-To"))
-
-        stored = MailMessage(
-            user_id=user_id,
-            folder_id=inbox.id,
-            account_id=account.id,
-            thread_id=await find_thread_id(db, user_id, item.key, references),
-            message_id=item.key,
-            in_reply_to=replied_to[0] if replied_to else None,
-            subject=_column(subject, 512),
-            sender_name=_column(sender_name, 256),
-            sender_email=_column(sender_email, 256),
-            recipient_names=_column(recipient_names, 1024),
-            recipient_emails=_column(recipient_emails, 2048),
-            body_html=_column(sanitize_html(extracted.body_html), None),
-            body_text=_column(extracted.body_text, None),
-            has_attachments=len(extracted.attachments) > 0,
-            is_read=item.seen,
-            sent_at=_parse_date(msg.get("Date")),
-            received_at=_utcnow(),
-            created_at=_utcnow(),
-            updated_at=_utcnow(),
-        )
-        db.add(stored)
-        await db.flush()
-
-        # Store inline images and attachments
-        for attachment in (*extracted.inline_images, *extracted.attachments):
-            attachment["filename"] = _column(attachment["filename"], 512)
-        if extracted.inline_images:
-            await store_attachments(db, user_id, stored.id, extracted.inline_images, is_inline=True)
-        if extracted.attachments:
-            await store_attachments(db, user_id, stored.id, extracted.attachments, is_inline=False)
-
-        await extract_contacts_from_message(db, user_id, stored)
-        created += 1
-
-    account.last_synced_at = _utcnow()
+    # The time the server was asked, not the time storing finished.
+    account.last_synced_at = started
     account.updated_at = _utcnow()
     await db.commit()
-    return {"fetched": len(fetched), "created": created, "skipped": skipped}
+    return {"fetched": fetched, "created": created, "skipped": skipped}
+
+
+async def _mark_read_elsewhere(
+    db: AsyncSession, user_id: int, account_id: int, folder_id: int, keys: set[str]
+) -> None:
+    """A letter read in another client is read here too. Never the other way."""
+    if not keys:
+        return
+    await db.execute(
+        update(MailMessage)
+        .where(
+            MailMessage.user_id == user_id,
+            MailMessage.account_id == account_id,
+            MailMessage.folder_id == folder_id,
+            MailMessage.is_read.is_(False),
+            MailMessage.message_id.in_(keys),
+        )
+        .values(is_read=True, updated_at=_utcnow())
+    )
+    await db.commit()
+
+
+async def _store_fetched(
+    db: AsyncSession, user_id: int, account_id: int, folder: MailFolder, item: imap.Fetched
+) -> None:
+    msg = item.message
+    subject = _decode_mime_header(msg.get("Subject")) or "(no subject)"
+    sender_name, sender_email, _ = _parse_addresses(_decode_mime_header(msg.get("From")))
+    _, _, to_parsed = _parse_addresses(_decode_mime_header(msg.get("To")))
+    recipient_emails = ", ".join(addr for _, addr in to_parsed) if to_parsed else None
+    recipient_names = ", ".join(name for name, _ in to_parsed if name) if to_parsed else None
+    extracted = _extract_body(msg)
+    references = _references(msg.get("References"), msg.get("In-Reply-To"))
+    replied_to = _references(msg.get("In-Reply-To"))
+
+    stored = MailMessage(
+        user_id=user_id,
+        folder_id=folder.id,
+        account_id=account_id,
+        thread_id=await find_thread_id(db, user_id, item.key, references),
+        message_id=item.key,
+        in_reply_to=replied_to[0] if replied_to else None,
+        subject=_column(subject, 512),
+        sender_name=_column(sender_name, 256),
+        sender_email=_column(sender_email, 256),
+        recipient_names=_column(recipient_names, 1024),
+        recipient_emails=_column(recipient_emails, 2048),
+        body_html=_column(sanitize_html(extracted.body_html), None),
+        body_text=_column(extracted.body_text, None),
+        has_attachments=len(extracted.attachments) > 0,
+        is_read=item.seen or folder.name == "sent",
+        sent_at=_parse_date(msg.get("Date")),
+        received_at=_utcnow(),
+        created_at=_utcnow(),
+        updated_at=_utcnow(),
+    )
+    db.add(stored)
+    await db.flush()
+
+    # Store inline images and attachments
+    for attachment in (*extracted.inline_images, *extracted.attachments):
+        attachment["filename"] = _column(attachment["filename"], 512)
+    if extracted.inline_images:
+        await store_attachments(db, user_id, stored.id, extracted.inline_images, is_inline=True)
+    if extracted.attachments:
+        await store_attachments(db, user_id, stored.id, extracted.attachments, is_inline=False)
+
+    await extract_contacts_from_message(db, user_id, stored)
+    await db.commit()
 
 
 # --- Statistics ---

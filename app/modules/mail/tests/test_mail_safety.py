@@ -3,14 +3,14 @@
 import asyncio
 import unittest
 from email.message import EmailMessage
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
 from app.core.database import Base
-from app.modules.mail import imap, router, services
+from app.modules.mail import imap, router, services, tasks
 from app.modules.mail.models import (
     MailAccount,
     MailAttachment,
@@ -73,8 +73,12 @@ class SanitizerTests(unittest.TestCase):
 class FakeMailbox:
     """The few IMAP calls the sync makes, remembering what was asked."""
 
-    def __init__(self, letters):
-        self.letters = letters  # [(raw bytes, seen)], oldest first
+    def __init__(self, letters, **special):
+        # [(raw bytes, seen)], oldest first; extra folders are named after their mark.
+        self.folders = {"INBOX": letters, **special}
+        self.special = {name: name for name in special}
+        self.letters = letters
+        self.criteria: list[str] = []
         self.fetched: list[str] = []
         self.readonly = None
 
@@ -85,12 +89,20 @@ class FakeMailbox:
     def login(self, user, password):
         return "OK", []
 
+    def list(self):
+        return "OK", [b'(\\HasNoChildren) "." "INBOX"'] + [
+            f'(\\HasNoChildren \\{mark}) "." "{name}"'.encode() for name, mark in self.special.items()
+        ]
+
     def select(self, mailbox, readonly=False):
-        self.readonly = readonly
+        self.readonly = readonly if self.readonly in (None, True) else self.readonly
+        self.letters = self.folders[mailbox.strip('"')]
         return "OK", [b"1"]
 
     def search(self, charset, criteria):
-        numbers = [str(n) for n, (_, seen) in enumerate(self.letters, 1) if criteria == "ALL" or not seen]
+        self.criteria.append(criteria)
+        everything = criteria == "ALL" or criteria.startswith("SINCE")
+        numbers = [str(n) for n, (_, seen) in enumerate(self.letters, 1) if everything or not seen]
         return "OK", [" ".join(numbers).encode()]
 
     def fetch(self, numbers, what):
@@ -159,7 +171,7 @@ class SyncTests(unittest.TestCase):
             patch("imaplib.IMAP4_SSL", mailbox),
             patch.object(services, "_decrypt_account_passwords", return_value=("p", "p")),
         ):
-            return asyncio.run(services.sync_account_inbox(self.db, 1, self.account, **options))
+            return asyncio.run(services.sync_account(self.db, 1, self.account, **options))
 
     def messages(self):
         return asyncio.run(services.list_messages(self.db, 1, account=self.account))
@@ -188,6 +200,42 @@ class SyncTests(unittest.TestCase):
 
         self.assertEqual(0, self.sync(mailbox)["created"])
         self.assertEqual(1, len(self.messages()))
+
+    def test_special_folders_arrive_in_their_local_places(self):
+        self.sync(
+            FakeMailbox(
+                [(letter("<in@x>"), False)],
+                Sent=[(letter("<out@x>"), True)],
+                Junk=[(letter("<junk@x>"), False)],
+            )
+        )
+
+        folders = {m.id: m for m in self.messages()}
+        names = {f.id: f.name for f in self.session.query(MailFolder)}
+        self.assertEqual(
+            {"<in@x>": "inbox", "<out@x>": "sent", "<junk@x>": "spam"},
+            {m.message_id: names[m.folder_id] for m in folders.values()},
+        )
+        self.assertTrue(next(m for m in folders.values() if m.message_id == "<out@x>").is_read)
+
+    def test_a_letter_in_two_folders_is_stored_once(self):
+        same = (letter("<1@x>"), True)
+
+        self.assertEqual(1, self.sync(FakeMailbox([same], Archive=[same]), sync_mode="all")["created"])
+
+    def test_a_later_sync_asks_for_what_arrived_since(self):
+        self.sync(FakeMailbox([(letter("<1@x>"), False)]))
+        mailbox = FakeMailbox([(letter("<1@x>"), False)])
+        self.sync(mailbox)
+
+        self.assertRegex(mailbox.criteria[0], r"^OR UNSEEN SINCE \d\d-[A-Z][a-z]{2}-\d{4}$")
+
+    def test_a_letter_read_elsewhere_becomes_read_here(self):
+        self.sync(FakeMailbox([(letter("<1@x>"), False)]))
+        self.sync(FakeMailbox([(letter("<1@x>"), True)]), sync_mode="all")
+        self.session.expire_all()
+
+        self.assertEqual([True], [m.is_read for m in self.messages()])
 
     def test_read_state_comes_from_the_server(self):
         self.sync(FakeMailbox([(letter("<1@x>"), True), (letter("<2@x>"), False)]), sync_mode="all")
@@ -228,6 +276,20 @@ class SyncTests(unittest.TestCase):
 
         self.assertEqual("Hello you", self.messages()[0].body_text)
 
+    def test_a_reconnected_mailbox_gets_its_letters_again(self):
+        mailbox = [(letter("<1@x>"), False)]
+        self.sync(FakeMailbox(list(mailbox)))
+        sent = asyncio.run(services.get_or_create_folder(self.db, 1, "sent", is_system=True))
+        self.session.add(
+            MailMessage(user_id=1, account_id=self.account.id, folder_id=sent.id, subject="mine")
+        )
+        self.session.commit()
+
+        asyncio.run(services.delete_account(self.db, self.account))
+        self.session.expire_all()
+
+        self.assertEqual(["mine"], [m.subject for m in self.session.query(MailMessage)])
+
     def test_deleting_a_folder_keeps_its_letters(self):
         folder = MailFolder(user_id=1, name="keep", is_system=False)
         self.session.add(folder)
@@ -255,6 +317,50 @@ class SyncTests(unittest.TestCase):
 
         self.assertEqual(502, raised.exception.status_code)
         self.assertEqual(0, self.session.query(MailMessage).count())
+
+
+class FolderListingTests(unittest.TestCase):
+    def test_marks_win_over_names(self):
+        listing = [
+            b'(\\HasNoChildren) "/" "INBOX"',
+            b'(\\HasNoChildren \\Sent) "/" "[Gmail]/&BB4-"',
+            b'(\\HasNoChildren) "/" "Sent"',
+            b"(\\HasNoChildren) NIL Spam",
+        ]
+
+        self.assertEqual({"sent": '"[Gmail]/&BB4-"', "spam": "Spam"}, imap.special_folders(listing))
+
+
+class BackgroundSyncTests(unittest.TestCase):
+    def run_pass(self, *, window_free=True, results=()):
+        redis = MagicMock()
+        redis.set.side_effect = lambda key, *a, **kw: window_free if key == tasks.PASS_KEY else True
+        with (
+            patch.object(tasks, "sync_redis_client", return_value=redis),
+            patch.object(tasks, "SyncSessionLocal") as session,
+            patch.object(tasks, "_sync", MagicMock(return_value=None)),
+            patch.object(tasks, "run_async", side_effect=list(results)) as run,
+            patch.object(tasks.sync_all_accounts, "apply_async") as again,
+        ):
+            scalars = session.return_value.__enter__.return_value.execute.return_value.scalars
+            scalars.return_value = range(1, len(results) + 1)
+            tasks.sync_all_accounts()
+        return redis, run, again
+
+    def test_one_dead_server_does_not_stop_the_others_or_the_loop(self):
+        redis, run, again = self.run_pass(results=[OSError("down"), {"created": 2}])
+
+        self.assertEqual(2, run.call_count)
+        self.assertEqual(
+            [tasks.lock_key(1), tasks.lock_key(2)], [call.args[0] for call in redis.delete.call_args_list]
+        )
+        again.assert_called_once_with(countdown=tasks.PERIOD_SECONDS)
+
+    def test_a_second_loop_ends_instead_of_rearming(self):
+        _, run, again = self.run_pass(window_free=False, results=[{"created": 1}])
+
+        run.assert_not_called()
+        again.assert_not_called()
 
 
 class AttachmentTests(unittest.TestCase):

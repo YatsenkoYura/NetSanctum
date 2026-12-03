@@ -5,7 +5,7 @@
 <div class="mx-auto max-w-3xl space-y-5 py-6 font-mono text-xs text-zinc-300">
   <header class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
     <div>
-      <h1 class="text-base font-bold uppercase tracking-wider text-zinc-100">Подключение аккаунта</h1>
+      <h1 id="page-title" class="text-base font-bold uppercase tracking-wider text-zinc-100">Подключение аккаунта</h1>
       <p class="mt-1 font-sans text-[11px] text-zinc-500">Укажите IMAP/SMTP данные почтового ящика. После сохранения вы вернётесь в почту.</p>
     </div>
     <a href="/mail" class="rounded border border-zinc-700 px-3 py-1.5 text-[11px] text-zinc-300 hover:bg-zinc-800">← Назад к почте</a>
@@ -45,10 +45,13 @@
       </div>
     </div>
 
+    <label class="flex items-center gap-2 border-t border-zinc-800 pt-4 text-[11px] text-zinc-400"><input id="acc-active" type="checkbox" checked> Проверять новые письма в фоне (раз в 5 минут)</label>
+
     <div class="flex flex-wrap items-center gap-3 border-t border-zinc-800 pt-4">
       <button type="submit" id="submit-btn" class="rounded bg-teal-500 px-4 py-2 font-semibold text-black hover:bg-teal-400">Подключить аккаунт</button>
       <a href="/mail" class="rounded border border-zinc-700 px-4 py-2 text-zinc-300 hover:bg-zinc-800">Отмена</a>
-      <span id="status" class="text-[11px] text-zinc-500"></span>
+      <button type="button" id="delete-btn" class="hidden ml-auto rounded border border-rose-900/60 px-4 py-2 text-rose-400 hover:bg-rose-950/40">Отключить ящик</button>
+      <span id="status" class="w-full break-words text-[11px] text-zinc-500"></span>
     </div>
   </form>
 </div>
@@ -68,47 +71,102 @@
     return data;
   }
 
+  const byId = id => document.getElementById(id);
+  const deleteBtn = byId('delete-btn');
+  // Field name in the API, element id, and how to read it.
+  const fields = [
+    ['name', 'acc-name', 'text'], ['email_address', 'acc-email', 'text'],
+    ['imap_host', 'acc-imap-host', 'text'], ['imap_port', 'acc-imap-port', 'number'],
+    ['imap_username', 'acc-imap-user', 'text'], ['imap_password', 'acc-imap-pass', 'password'],
+    ['imap_use_ssl', 'acc-imap-ssl', 'check'],
+    ['smtp_host', 'acc-smtp-host', 'text'], ['smtp_port', 'acc-smtp-port', 'number'],
+    ['smtp_username', 'acc-smtp-user', 'text'], ['smtp_password', 'acc-smtp-pass', 'password'],
+    ['smtp_use_tls', 'acc-smtp-tls', 'check'], ['is_active', 'acc-active', 'check'],
+  ];
+  let accountId = Number(new URLSearchParams(window.location.search).get('id')) || null;
+
+  function say(text, tone = 'text-zinc-500') {
+    status.textContent = text;
+    status.className = `w-full break-words text-[11px] ${tone}`;
+  }
+
+  // The stored password is never sent back, so an empty box means "keep it".
+  function editing() {
+    byId('page-title').textContent = 'Настройки ящика';
+    submitBtn.textContent = 'Сохранить';
+    deleteBtn.classList.remove('hidden');
+    ['acc-imap-pass', 'acc-smtp-pass'].forEach(id => {
+      byId(id).required = false;
+      byId(id).value = '';
+      byId(id).placeholder = 'без изменений';
+    });
+  }
+
+  async function loadAccount() {
+    const account = (await api('/api/mail/accounts')).find(item => item.id === accountId);
+    if (!account) { accountId = null; return; }
+    editing();
+    fields.forEach(([name, id, kind]) => {
+      if (kind === 'check') byId(id).checked = account[name];
+      else if (kind !== 'password') byId(id).value = account[name] ?? '';
+    });
+  }
+
+  function payload() {
+    const body = {};
+    fields.forEach(([name, id, kind]) => {
+      const element = byId(id);
+      if (kind === 'check') body[name] = element.checked;
+      else if (kind === 'number') body[name] = parseInt(element.value, 10);
+      else if (kind !== 'password' || element.value) body[name] = element.value;
+    });
+    return body;
+  }
+
   // Prefill SMTP/IMAP usernames with email for convenience
-  const emailEl = document.getElementById('acc-email');
+  const emailEl = byId('acc-email');
   emailEl.addEventListener('blur', () => {
     const v = emailEl.value.trim();
     if (!v) return;
-    ['acc-imap-user','acc-smtp-user'].forEach(id => { const el = document.getElementById(id); if (!el.value) el.value = v; });
+    ['acc-imap-user','acc-smtp-user'].forEach(id => { const el = byId(id); if (!el.value) el.value = v; });
+  });
+
+  deleteBtn.addEventListener('click', async () => {
+    if (!confirm('Отключить ящик? Письма на сервере останутся. Здесь удалятся их копии, кроме отправленных отсюда.')) return;
+    try {
+      await api(`/api/mail/accounts/${accountId}`, {method: 'DELETE'});
+      window.location.href = '/mail';
+    } catch (err) {
+      say(err.message, 'text-rose-400');
+    }
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     submitBtn.disabled = true;
-    status.textContent = 'Сохранение...';
-    status.className = 'text-[11px] text-zinc-500';
+    say('Сохранение...');
     try {
-      await api('/api/mail/accounts', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: document.getElementById('acc-name').value || null,
-          email_address: document.getElementById('acc-email').value,
-          imap_host: document.getElementById('acc-imap-host').value,
-          imap_port: parseInt(document.getElementById('acc-imap-port').value || '993', 10),
-          imap_username: document.getElementById('acc-imap-user').value,
-          imap_password: document.getElementById('acc-imap-pass').value,
-          imap_use_ssl: document.getElementById('acc-imap-ssl').checked,
-          smtp_host: document.getElementById('acc-smtp-host').value,
-          smtp_port: parseInt(document.getElementById('acc-smtp-port').value || '587', 10),
-          smtp_username: document.getElementById('acc-smtp-user').value,
-          smtp_password: document.getElementById('acc-smtp-pass').value,
-          smtp_use_tls: document.getElementById('acc-smtp-tls').checked,
-          is_active: true,
-        })
-      });
-      status.textContent = 'Аккаунт подключен. Перенаправление...';
-      status.className = 'text-[11px] text-teal-400';
+      const saved = accountId
+        ? await api(`/api/mail/accounts/${accountId}`, {method: 'PATCH', body: JSON.stringify(payload())})
+        : await api('/api/mail/accounts', {method: 'POST', body: JSON.stringify({...payload(), name: byId('acc-name').value || null})});
+      accountId = saved.id;
+      editing();
+      // A wrong password should be said here, not discovered later.
+      say('Сохранено. Проверяю подключение и забираю письма…');
+      const res = await fetch(`/api/mail/accounts/${accountId}/sync`, {method: 'POST'});
+      if (!res.ok && res.status !== 409) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(`Сохранено, но подключиться не удалось: ${data.detail || res.statusText}`);
+      }
+      say('Готово. Возвращаюсь в почту…', 'text-teal-400');
       setTimeout(() => { window.location.href = '/mail'; }, 500);
     } catch (err) {
-      status.textContent = err.message || 'Ошибка подключения';
-      status.className = 'text-[11px] text-rose-400';
-      submitBtn.disabled = false;
+      say(typeof err.message === 'string' ? err.message : 'Проверьте поля формы', 'text-rose-400');
     }
+    submitBtn.disabled = false;
   });
+
+  if (accountId) loadAccount().catch(err => say(err.message, 'text-rose-400'));
 })();
 </script>
 {% endblock %}

@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import get_current_user, redis_client
 from app.core.templates import templates
-from app.modules.mail import services
+from app.modules.mail import services, tasks
 from app.modules.mail.schemas import (
     AttachmentResponse,
     ContactCreate,
@@ -55,6 +55,7 @@ async def mail_dashboard(
     db: AsyncSession = Depends(get_db),
 ):
     await services.ensure_system_folders(db, user.id)
+    await tasks.ensure_sync_armed()
     lang = request.cookies.get("lang", "ru")
     return templates.TemplateResponse(
         request,
@@ -374,17 +375,22 @@ async def api_delete_account(
 async def api_sync_account(
     account_id: int,
     limit: int = Query(30, ge=1, le=100),
-    sync_mode: str = Query("recent", regex="^(recent|all)$"),
+    sync_mode: str = Query("recent", pattern="^(recent|all)$"),
     user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     account = await services.get_account(db, user.id, account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="Account not found")
+    lock = tasks.lock_key(account.id)
+    if not await redis_client.set(lock, "1", ex=tasks.LOCK_TTL_SECONDS, nx=True):
+        raise HTTPException(status_code=409, detail="Этот ящик уже синхронизируется")
     try:
-        result = await services.sync_account_inbox(db, user.id, account, limit=limit, sync_mode=sync_mode)
+        result = await services.sync_account(db, user.id, account, limit=limit, sync_mode=sync_mode)
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    finally:
+        await redis_client.delete(lock)
     return {"status": "ok", **result}
 
 

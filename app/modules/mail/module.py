@@ -22,5 +22,6 @@ MODULE = ModuleSpec(
         ),
     ),
     templates="templates",
+    tasks="app.modules.mail.tasks",
     bundled=False,
 )
