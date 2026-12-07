@@ -50,7 +50,7 @@
         <!-- Used space (with bar) -->
         <div class="bg-zinc-950 border-2 border-zinc-800 p-6 flex flex-col justify-between min-h-[140px]">
             <div>
-                <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider block mb-1">
+                <span class="text-ui-10 font-mono text-zinc-500 uppercase tracking-wider block mb-1">
                     {{ _('storage', 'used_space') }}
                 </span>
                 <span class="text-3xl font-black text-white font-mono leading-none">
@@ -64,13 +64,13 @@
                     <div class="h-full {% if stats.used_percent < 50 %}bg-teal-400{% elif stats.used_percent < 80 %}bg-amber-400{% else %}bg-rose-500{% endif %}"
                          style="width: {{ stats.used_percent }}%"></div>
                 </div>
-                <div class="flex justify-between text-[9px] font-mono text-zinc-500">
+                <div class="flex justify-between text-ui-9 font-mono text-zinc-500">
                     <span>{{ stats.used_percent }}% USED</span>
                     <span>{{ stats.total_human }} TOTAL</span>
                 </div>
             </div>
             {% else %}
-            <div class="mt-4 text-[9px] font-mono text-zinc-500">
+            <div class="mt-4 text-ui-9 font-mono text-zinc-500">
                 S3 CLOUD CAPACITIES ARE UNLIMITED
             </div>
             {% endif %}
@@ -79,14 +79,14 @@
         <!-- Free space -->
         <div class="bg-zinc-950 border-2 border-zinc-800 p-6 flex flex-col justify-between min-h-[140px]">
             <div>
-                <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider block mb-1">
+                <span class="text-ui-10 font-mono text-zinc-500 uppercase tracking-wider block mb-1">
                     {{ _('storage', 'free_space') }}
                 </span>
                 <span class="text-3xl font-black text-white font-mono leading-none">
                     {{ stats.free_human }}
                 </span>
             </div>
-            <div class="mt-4 text-[9px] font-mono text-zinc-500 uppercase">
+            <div class="mt-4 text-ui-9 font-mono text-zinc-500 uppercase">
                 {% if stats.is_s3 %}
                     AVAILABLE IMMEDIATELY
                 {% else %}
@@ -98,14 +98,14 @@
         <!-- Total Storage capacity -->
         <div class="bg-zinc-950 border-2 border-zinc-800 p-6 flex flex-col justify-between min-h-[140px]">
             <div>
-                <span class="text-[10px] font-mono text-zinc-500 uppercase tracking-wider block mb-1">
+                <span class="text-ui-10 font-mono text-zinc-500 uppercase tracking-wider block mb-1">
                     {{ _('storage', 'total_space') }}
                 </span>
                 <span class="text-3xl font-black text-white font-mono leading-none">
                     {{ stats.total_human }}
                 </span>
             </div>
-            <div class="mt-4 text-[9px] font-mono text-zinc-500 uppercase">
+            <div class="mt-4 text-ui-9 font-mono text-zinc-500 uppercase">
                 HARD DRIVE PARTITION SIZE
             </div>
         </div>
@@ -130,7 +130,7 @@
                     <div class="text-2xl font-black text-white font-mono mt-1">
                         {{ mod.size_human }}
                     </div>
-                    <div class="text-[10px] font-mono text-zinc-500 mt-1">
+                    <div class="text-ui-10 font-mono text-zinc-500 mt-1">
                         {{ _('storage', 'file_count', count=mod.file_count) }}
                     </div>
                 </div>
@@ -141,12 +141,12 @@
                             hx-confirm="{{ _('storage', 'clear_module_confirm', name=mod.name) }}"
                             hx-target="#storage-stats"
                             hx-swap="outerHTML"
-                            class="w-full text-center py-1.5 text-[10px] font-mono uppercase tracking-wider font-bold border border-rose-900 bg-rose-950/20 text-rose-400 hover:bg-rose-950/60 hover:border-rose-600 transition-colors rounded-none">
+                            class="w-full text-center py-1.5 text-ui-10 font-mono uppercase tracking-wider font-bold border border-rose-900 bg-rose-950/20 text-rose-400 hover:bg-rose-950/60 hover:border-rose-600 transition-colors rounded-none">
                         {{ _('storage', 'clean_module_btn') }}
                     </button>
                     {% else %}
                     <button disabled
-                            class="w-full text-center py-1.5 text-[10px] font-mono uppercase tracking-wider font-bold border border-zinc-800 bg-zinc-900/40 text-zinc-600 cursor-not-allowed rounded-none">
+                            class="w-full text-center py-1.5 text-ui-10 font-mono uppercase tracking-wider font-bold border border-zinc-800 bg-zinc-900/40 text-zinc-600 cursor-not-allowed rounded-none">
                         EMPTY
                     </button>
                     {% endif %}
@@ -162,7 +162,7 @@
             <span class="text-xs font-mono font-black uppercase tracking-wider text-zinc-200">
                 {{ _('storage', 'large_files') }}
             </span>
-            <span class="text-[10px] font-mono text-zinc-500">
+            <span class="text-ui-10 font-mono text-zinc-500">
                 TOP 50 LARGEST ITEMS
             </span>
         </div>
@@ -170,7 +170,7 @@
         <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left text-xs font-mono">
                 <thead>
-                    <tr class="border-b border-zinc-800 bg-zinc-900/40 text-zinc-400 uppercase text-[10px]">
+                    <tr class="border-b border-zinc-800 bg-zinc-900/40 text-zinc-400 uppercase text-ui-10">
                         <th class="px-6 py-3 font-bold">Module</th>
                         <th class="px-6 py-3 font-bold">File Name / Path</th>
                         <th class="px-6 py-3 font-bold text-right">Size</th>
@@ -183,7 +183,7 @@
                         <tr class="hover:bg-zinc-900/20 transition-colors text-zinc-300">
                             <!-- Module Badge -->
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="px-2 py-0.5 border text-[9px] uppercase font-bold rounded-none
+                                <span class="px-2 py-0.5 border text-ui-9 uppercase font-bold rounded-none
                                     {% if file.module == 'ranobelib' %}border-teal-900 text-teal-400 bg-teal-950/20
                                     {% elif file.module == 'music' %}border-purple-900 text-purple-400 bg-purple-950/20
                                     {% elif file.module == 'video_archiver' %}border-amber-900 text-amber-400 bg-amber-950/20
@@ -194,7 +194,7 @@
                             <!-- File path info -->
                             <td class="px-6 py-4 max-w-lg truncate">
                                 <div class="font-bold text-zinc-100 truncate" title="{{ file.name }}">{{ file.name }}</div>
-                                <div class="text-[10px] text-zinc-500 truncate mt-0.5" title="{{ file.path }}">{{ file.path }}</div>
+                                <div class="text-ui-10 text-zinc-500 truncate mt-0.5" title="{{ file.path }}">{{ file.path }}</div>
                             </td>
                             <!-- Human readable Size -->
                             <td class="px-6 py-4 text-right whitespace-nowrap font-bold text-zinc-100">
@@ -206,7 +206,7 @@
                                         hx-confirm="{{ _('storage', 'delete_file_confirm') }}"
                                         hx-target="#storage-stats"
                                         hx-swap="outerHTML"
-                                        class="px-2.5 py-1 text-[10px] font-bold text-rose-500 border border-transparent hover:border-rose-900 hover:bg-rose-950/20 transition-all rounded-none uppercase">
+                                        class="px-2.5 py-1 text-ui-10 font-bold text-rose-500 border border-transparent hover:border-rose-900 hover:bg-rose-950/20 transition-all rounded-none uppercase">
                                     [Delete]
                                 </button>
                             </td>{% endif %}

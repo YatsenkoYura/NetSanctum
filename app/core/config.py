@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     ENABLED_MODULES: str = ""
     ENABLED_MODULES_FILE: str = "/app/storage/config/enabled-modules.json"
+    UI_THEME_FILE: str = "/app/storage/config/ui-theme.json"
     INSTALLED_MODULES: str = ""
     INSTALLED_MODULES_FILE: str = "/opt/netsanctum/installed-modules"
     REQUIRE_INSTALLED_MODULES_MARKER: bool = False

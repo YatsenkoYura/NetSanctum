@@ -13,20 +13,20 @@
 .vault-toolbar { position:sticky; top:0; z-index:30; }
 .vault-toolbar-primary, .vault-toolbar-actions { display:flex; align-items:center; gap:.75rem; min-width:0; }
 .vault-search { width:11rem; }
-.vault-status { position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; min-height:12rem; background:#000; color:#71717a; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+.vault-status { position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; min-height:12rem; background:rgb(var(--ns-black)); color:rgb(var(--ns-zinc-500)); font-size:11px; font-weight:700; text-transform:var(--ns-uppercase); letter-spacing:calc(.08em * var(--ns-tracking-scale)); }
 .vault-status.hidden { display:none; }
-.vault-toast { position:fixed; right:1rem; bottom:1rem; z-index:100; max-width:min(24rem, calc(100vw - 2rem)); border:1px solid #3f3f46; background:#09090b; padding:.65rem .8rem; color:#e4e4e7; font-size:11px; box-shadow:0 12px 35px rgba(0,0,0,.7); }
+.vault-toast { position:fixed; right:1rem; bottom:1rem; z-index:100; max-width:min(24rem, calc(100vw - 2rem)); border:1px solid rgb(var(--ns-zinc-700)); background:rgb(var(--ns-zinc-950)); padding:.65rem .8rem; color:rgb(var(--ns-zinc-200)); font-size:11px; box-shadow:0 12px 35px rgb(var(--ns-black) / .7); }
 .vault-toast.error { border-color:#ef4444; color:#fca5a5; }
 .sidebar-backdrop { display:none; }
 
-.ws-item { display:flex; align-items:center; justify-content:space-between; padding:7px 10px; font-size:11px; font-weight:700; text-transform:uppercase; color:#71717a; cursor:pointer; border-left:2px solid transparent; transition:all .12s; }
-.ws-item:hover { color:#e4e4e7; background:rgba(255,255,255,.03); }
-.ws-item.active { color:#2dd4bf; border-left-color:#2dd4bf; background:rgba(45,212,191,.06); }
+.ws-item { display:flex; align-items:center; justify-content:space-between; padding:7px 10px; font-size:11px; font-weight:700; text-transform:var(--ns-uppercase); color:rgb(var(--ns-zinc-500)); cursor:pointer; border-left:2px solid transparent; transition:all .12s; }
+.ws-item:hover { color:rgb(var(--ns-zinc-200)); background:rgb(var(--ns-white) / .03); }
+.ws-item.active { color:rgb(var(--ns-teal-400)); border-left-color:rgb(var(--ns-teal-400)); background:rgb(var(--ns-teal-400) / .06); }
 .ws-item[draggable="true"] { cursor:grab; }
 /* Depth is indentation, not nesting: a drop target that is a flat row keeps the
    drag maths simple and lets a branch be folded without rebuilding the list. */
-.ws-item .ws-twisty { width:14px; flex:none; color:#52525b; font-size:9px; line-height:1; background:none; border:0; padding:0; cursor:pointer; }
-.ws-item .ws-twisty:hover { color:#2dd4bf; }
+.ws-item .ws-twisty { width:14px; flex:none; color:rgb(var(--ns-zinc-600)); font-size:9px; line-height:1; background:none; border:0; padding:0; cursor:pointer; }
+.ws-item .ws-twisty:hover { color:rgb(var(--ns-teal-400)); }
 .ws-item .ws-twisty-spacer { width:14px; flex:none; }
 .ws-item[data-depth="1"] { padding-left:22px; }
 .ws-item[data-depth="2"] { padding-left:34px; }
@@ -34,12 +34,12 @@
 .ws-item[data-depth="4"] { padding-left:58px; }
 
 /* Spaces nested under the open one. */
-.space-tile { position:relative; display:flex; flex-direction:column; gap:2px; align-items:flex-start; text-align:left; padding:10px 12px; border:1px solid #27272a; background:#09090b; cursor:pointer; transition:border-color .15s; }
-.space-tile:hover { border-color:#2dd4bf; }
-.space-tile-name { font-size:12px; font-weight:700; color:#e4e4e7; }
-.space-tile-meta { font-size:10px; color:#52525b; }
-.space-tile-dissolve { position:absolute; top:4px; right:6px; font-size:11px; line-height:1; color:#52525b; padding:2px 4px; }
-.space-tile-dissolve:hover { color:#e4e4e7; }
+.space-tile { position:relative; display:flex; flex-direction:column; gap:2px; align-items:flex-start; text-align:left; padding:10px 12px; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); cursor:pointer; transition:border-color .15s; }
+.space-tile:hover { border-color:rgb(var(--ns-teal-400)); }
+.space-tile-name { font-size:12px; font-weight:700; color:rgb(var(--ns-zinc-200)); }
+.space-tile-meta { font-size:10px; color:rgb(var(--ns-zinc-600)); }
+.space-tile-dissolve { position:absolute; top:4px; right:6px; font-size:11px; line-height:1; color:rgb(var(--ns-zinc-600)); padding:2px 4px; }
+.space-tile-dissolve:hover { color:rgb(var(--ns-zinc-200)); }
 #vault-child-spaces { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px; margin-bottom:12px; }
 .ws-item[draggable="true"]:active { cursor:grabbing; }
 
@@ -55,34 +55,34 @@
 @media (min-width: 1024px) { #tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { #tiles-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-.tile-card { border:1px solid #27272a; background:#09090b; transition:border-color .15s, transform .15s; position:relative; display:flex; flex-direction:column; overflow:hidden; height:fit-content; }
-.tile-card:hover { border-color:#3f3f46; transform:translateY(-1px); }
-.tile-card.pinned { border-color:#2dd4bf; }
+.tile-card { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); transition:border-color .15s, transform .15s; position:relative; display:flex; flex-direction:column; overflow:hidden; height:fit-content; }
+.tile-card:hover { border-color:rgb(var(--ns-zinc-700)); transform:translateY(-1px); }
+.tile-card.pinned { border-color:rgb(var(--ns-teal-400)); }
 /* Dragging the tile body to reorder it: the card lifts out of the flow visually
    and the drop line says where it will land. The grip keeps the stack gesture. */
 .tile-card.vault-dragging { opacity:.35; }
-.vault-drop-line { position:absolute; left:0; top:0; bottom:0; width:2px; background:#2dd4bf; box-shadow:0 0 6px rgba(45,212,191,.7); z-index:6; pointer-events:none; }
-.tile-card.vault-drop-before { border-color:#2dd4bf; }
+.vault-drop-line { position:absolute; left:0; top:0; bottom:0; width:2px; background:rgb(var(--ns-teal-400)); box-shadow:0 0 6px rgb(var(--ns-teal-400) / .7); z-index:6; pointer-events:none; }
+.tile-card.vault-drop-before { border-color:rgb(var(--ns-teal-400)); }
 /* The handle at the bottom of a card is the only part that drags or selects;
    the rest of the card opens it. */
 .tile-card { -webkit-touch-callout:none; }
-.tile-grip-row { display:flex; justify-content:center; padding:0; border-top:1px solid #18181b; }
+.tile-grip-row { display:flex; justify-content:center; padding:0; border-top:1px solid rgb(var(--ns-zinc-900)); }
 .tile-grip { display:flex; align-items:center; justify-content:center; gap:3px; min-width:72px; height:22px; padding:0 18px;
   cursor:grab; touch-action:manipulation; user-select:none; -webkit-user-select:none; border-radius:0; }
 .tile-grip:active { cursor:grabbing; }
-.tile-grip i { display:block; width:4px; height:4px; border-radius:50%; background:#3f3f46; }
-.tile-grip:hover i, .tile-grip:focus-visible i { background:#2dd4bf; }
-.tile-grip:focus-visible { outline:1px solid #2dd4bf; outline-offset:-1px; }
-.tile-card.vault-selected .tile-grip i { background:#2dd4bf; }
+.tile-grip i { display:block; width:4px; height:4px; border-radius:50%; background:rgb(var(--ns-zinc-700)); }
+.tile-grip:hover i, .tile-grip:focus-visible i { background:rgb(var(--ns-teal-400)); }
+.tile-grip:focus-visible { outline:1px solid rgb(var(--ns-teal-400)); outline-offset:-1px; }
+.tile-card.vault-selected .tile-grip i { background:rgb(var(--ns-teal-400)); }
 @media (pointer: coarse) { .tile-grip { height:34px; min-width:96px; } .tile-grip i { width:5px; height:5px; } }
 
 /* Selection mode */
-.tile-card.vault-selected { border-color:#2dd4bf; background:rgba(45,212,191,.06); }
+.tile-card.vault-selected { border-color:rgb(var(--ns-teal-400)); background:rgb(var(--ns-teal-400) / .06); }
 .tile-card.vault-selected::after {
   content:'\2713';
   position:absolute; top:6px; right:6px; z-index:10;
   width:22px; height:22px; display:flex; align-items:center; justify-content:center;
-  background:#2dd4bf; color:#09090b; font-size:13px; font-weight:900;
+  background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-zinc-950)); font-size:13px; font-weight:900;
   border-radius:50%; line-height:1;
 }
 /* Hide reorder cursor in selection mode */
@@ -90,84 +90,84 @@ body.vault-selection-mode .tile-card { cursor:pointer; user-select:none; -webkit
 body.vault-selection-mode .tile-card * { cursor:pointer; }
 
 /* A stack: cards dropped onto a cover hang under it as one line each. */
-.tile-stackbar { border-top:1px solid #27272a; background:#0c0c0e; }
-.tile-stacktoggle { display:flex; align-items:center; gap:6px; width:100%; padding:6px 12px; font-size:10px; font-weight:800; color:#a1a1aa; text-transform:uppercase; background:none; border:0; cursor:pointer; text-align:left; }
-.tile-stacktoggle:hover { color:#2dd4bf; }
-.stack-child { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 18px; border-top:1px solid #1c1c1f; font-size:11px; color:#d4d4d8; }
+.tile-stackbar { border-top:1px solid rgb(var(--ns-zinc-800)); background:color-mix(in srgb, rgb(var(--ns-zinc-950)) 75%, rgb(var(--ns-zinc-900))); }
+.tile-stacktoggle { display:flex; align-items:center; gap:6px; width:100%; padding:6px 12px; font-size:10px; font-weight:800; color:rgb(var(--ns-zinc-400)); text-transform:var(--ns-uppercase); background:none; border:0; cursor:pointer; text-align:left; }
+.tile-stacktoggle:hover { color:rgb(var(--ns-teal-400)); }
+.stack-child { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 18px; border-top:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); font-size:11px; color:rgb(var(--ns-zinc-300)); }
 .stack-child .stack-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
-.stack-child .stack-title:hover { color:#2dd4bf; }
-.stack-child button { flex-shrink:0; font-size:10px; font-weight:700; color:#71717a; background:none; border:0; cursor:pointer; text-transform:uppercase; }
-.stack-child button:hover { color:#fff; }
+.stack-child .stack-title:hover { color:rgb(var(--ns-teal-400)); }
+.stack-child button { flex-shrink:0; font-size:10px; font-weight:700; color:rgb(var(--ns-zinc-500)); background:none; border:0; cursor:pointer; text-transform:var(--ns-uppercase); }
+.stack-child button:hover { color:rgb(var(--ns-white)); }
 .stack-child button.stack-out:hover { color:#f87171; }
 /* The middle of a card is "put it in this stack"; its edges are "put it next to this one". */
-.tile-card.vault-stack-target { outline:2px dashed #2dd4bf; outline-offset:-2px; background:rgba(45,212,191,.07); }
-.tile-card.vault-stack-target::before { content:'\25A4  В СТОПКУ'; position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:12; padding:3px 10px; background:#2dd4bf; color:#09090b; font:800 10px ui-monospace,monospace; letter-spacing:.08em; pointer-events:none; }
+.tile-card.vault-stack-target { outline:2px dashed rgb(var(--ns-teal-400)); outline-offset:-2px; background:rgb(var(--ns-teal-400) / .07); }
+.tile-card.vault-stack-target::before { content:'\25A4  В СТОПКУ'; position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:12; padding:3px 10px; background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-zinc-950)); font:800 10px ui-monospace,monospace; letter-spacing:calc(.08em * var(--ns-tracking-scale)); pointer-events:none; }
 
 /* Picture viewer: a picture or a stack's gallery opens full screen and zooms; the
    card's own text sits beside it. */
-#vault-lightbox { position:fixed; inset:0; z-index:200; display:flex; background:#000; }
+#vault-lightbox { position:fixed; inset:0; z-index:200; display:flex; background:rgb(var(--ns-black)); }
 #vault-lightbox .vlb-stage { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
 #vault-lightbox .vlb-stage img.vlb-img { position:absolute; left:0; top:0; max-width:none; transform-origin:0 0; cursor:grab; -webkit-user-drag:none; }
 #vault-lightbox .vlb-stage.panning img.vlb-img { cursor:grabbing; }
 #vault-lightbox .vlb-media { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:56px 56px 24px; }
 #vault-lightbox .vlb-media .vp { width:100%; max-width:1100px; }
 #vault-lightbox .vlb-media .vp-media { max-height:calc(100vh - 140px); }
-#vault-lightbox .vlb-state { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#71717a; font:700 11px ui-monospace,monospace; text-transform:uppercase; }
+#vault-lightbox .vlb-state { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:rgb(var(--ns-zinc-500)); font:700 11px ui-monospace,monospace; text-transform:var(--ns-uppercase); }
 #vault-lightbox .vlb-bar { position:absolute; top:0; right:0; display:flex; gap:6px; padding:10px; z-index:3; }
-#vault-lightbox .vlb-bar button, #vault-lightbox .vlb-nav { min-width:40px; height:40px; background:rgba(24,24,27,.9); border:1px solid #3f3f46; color:#e4e4e7; font:700 14px ui-monospace,monospace; cursor:pointer; }
-#vault-lightbox .vlb-bar button:hover, #vault-lightbox .vlb-nav:hover { color:#2dd4bf; border-color:#2dd4bf; }
+#vault-lightbox .vlb-bar button, #vault-lightbox .vlb-nav { min-width:40px; height:40px; background:rgb(var(--ns-zinc-900) / .9); border:1px solid rgb(var(--ns-zinc-700)); color:rgb(var(--ns-zinc-200)); font:700 14px ui-monospace,monospace; cursor:pointer; }
+#vault-lightbox .vlb-bar button:hover, #vault-lightbox .vlb-nav:hover { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); }
 #vault-lightbox .vlb-nav { position:absolute; top:50%; transform:translateY(-50%); z-index:3; height:64px; }
 #vault-lightbox .vlb-prev { left:10px; } #vault-lightbox .vlb-next { right:10px; }
-#vault-lightbox .vlb-count { position:absolute; left:12px; top:14px; z-index:3; padding:4px 8px; background:rgba(24,24,27,.9); border:1px solid #3f3f46; color:#a1a1aa; font:700 11px ui-monospace,monospace; }
-#vault-lightbox .vlb-side { width:320px; flex-shrink:0; overflow-y:auto; padding:18px 16px; background:#09090b; border-left:1px solid #27272a; color:#d4d4d8; display:flex; flex-direction:column; gap:10px; }
-#vault-lightbox .vlb-title { font-size:14px; font-weight:800; color:#fff; word-break:break-word; }
-#vault-lightbox .vlb-text { font:12px/1.55 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; color:#d4d4d8; }
-#vault-lightbox .vlb-empty { font-size:11px; color:#52525b; }
-#vault-lightbox .vlb-meta { font-size:10px; color:#71717a; }
-#vault-lightbox .vlb-open { align-self:flex-start; padding:6px 10px; background:none; border:1px solid #3f3f46; color:#2dd4bf; font:800 10px ui-monospace,monospace; text-transform:uppercase; cursor:pointer; }
-#vault-lightbox .vlb-open:hover { border-color:#2dd4bf; }
+#vault-lightbox .vlb-count { position:absolute; left:12px; top:14px; z-index:3; padding:4px 8px; background:rgb(var(--ns-zinc-900) / .9); border:1px solid rgb(var(--ns-zinc-700)); color:rgb(var(--ns-zinc-400)); font:700 11px ui-monospace,monospace; }
+#vault-lightbox .vlb-side { width:320px; flex-shrink:0; overflow-y:auto; padding:18px 16px; background:rgb(var(--ns-zinc-950)); border-left:1px solid rgb(var(--ns-zinc-800)); color:rgb(var(--ns-zinc-300)); display:flex; flex-direction:column; gap:10px; }
+#vault-lightbox .vlb-title { font-size:14px; font-weight:800; color:rgb(var(--ns-white)); word-break:break-word; }
+#vault-lightbox .vlb-text { font:12px/1.55 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; color:rgb(var(--ns-zinc-300)); }
+#vault-lightbox .vlb-empty { font-size:11px; color:rgb(var(--ns-zinc-600)); }
+#vault-lightbox .vlb-meta { font-size:10px; color:rgb(var(--ns-zinc-500)); }
+#vault-lightbox .vlb-open { align-self:flex-start; padding:6px 10px; background:none; border:1px solid rgb(var(--ns-zinc-700)); color:rgb(var(--ns-teal-400)); font:800 10px ui-monospace,monospace; text-transform:var(--ns-uppercase); cursor:pointer; }
+#vault-lightbox .vlb-open:hover { border-color:rgb(var(--ns-teal-400)); }
 @media (max-width: 767px) {
   #vault-lightbox { flex-direction:column; }
-  #vault-lightbox .vlb-side { width:auto; max-height:36vh; border-left:0; border-top:1px solid #27272a; }
+  #vault-lightbox .vlb-side { width:auto; max-height:36vh; border-left:0; border-top:1px solid rgb(var(--ns-zinc-800)); }
   #vault-lightbox .vlb-media { padding:56px 8px 8px; }
 }
 #editor-image-container img, #editor-attachments .na-body img, #media-stage img { cursor:zoom-in; }
 
 /* A stack's pictures and clips, one under another. */
-.gal { display:flex; flex-direction:column; gap:2px; background:#050505; padding:2px 0; }
-.gal-item { position:relative; background:#000; cursor:zoom-in; }
+.gal { display:flex; flex-direction:column; gap:2px; background:color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); padding:2px 0; }
+.gal-item { position:relative; background:rgb(var(--ns-black)); cursor:zoom-in; }
 .gal-item.gal-dragging { opacity:.35; }
-.gal-item.gal-drop-before::before, .gal-item.gal-drop-after::after { content:''; position:absolute; left:0; right:0; height:3px; background:#2dd4bf; box-shadow:0 0 6px rgba(45,212,191,.8); z-index:4; }
+.gal-item.gal-drop-before::before, .gal-item.gal-drop-after::after { content:''; position:absolute; left:0; right:0; height:3px; background:rgb(var(--ns-teal-400)); box-shadow:0 0 6px rgb(var(--ns-teal-400) / .8); z-index:4; }
 .gal-item.gal-drop-before::before { top:-2px; } .gal-item.gal-drop-after::after { bottom:-2px; }
-.gal-item .gal-img { display:block; width:100%; height:auto; max-height:420px; object-fit:contain; background:#000; }
-.gal-item .gal-clip { display:flex; align-items:center; justify-content:center; min-height:120px; background:#0a0a0a; color:#71717a; font:700 11px ui-monospace,monospace; position:relative; }
-.gal-item .gal-clip .gal-play { font-size:28px; color:#e4e4e7; opacity:.85; }
-.gal-item .gal-dur { position:absolute; right:6px; bottom:6px; padding:1px 5px; background:rgba(0,0,0,.8); color:#fff; font:700 10px ui-monospace,monospace; }
+.gal-item .gal-img { display:block; width:100%; height:auto; max-height:420px; object-fit:contain; background:rgb(var(--ns-black)); }
+.gal-item .gal-clip { display:flex; align-items:center; justify-content:center; min-height:120px; background:rgb(var(--ns-zinc-950)); color:rgb(var(--ns-zinc-500)); font:700 11px ui-monospace,monospace; position:relative; }
+.gal-item .gal-clip .gal-play { font-size:28px; color:rgb(var(--ns-zinc-200)); opacity:.85; }
+.gal-item .gal-dur { position:absolute; right:6px; bottom:6px; padding:1px 5px; background:rgb(var(--ns-black) / .8); color:rgb(var(--ns-white)); font:700 10px ui-monospace,monospace; }
 .gal-item .gal-ctl { position:absolute; top:4px; right:4px; display:flex; gap:3px; opacity:0; transition:opacity .12s; z-index:3; }
 .gal-item:hover .gal-ctl, .gal-item:focus-within .gal-ctl { opacity:1; }
 @media (pointer: coarse) { .gal-item .gal-ctl { opacity:1; } .gal-item .gal-ctl button { min-width:34px; height:34px; } }
-.gal-item .gal-ctl button { min-width:26px; height:26px; background:rgba(9,9,11,.85); border:1px solid #3f3f46; color:#d4d4d8; font:700 11px ui-monospace,monospace; cursor:pointer; }
-.gal-item .gal-ctl button:hover { color:#2dd4bf; border-color:#2dd4bf; }
+.gal-item .gal-ctl button { min-width:26px; height:26px; background:rgb(var(--ns-zinc-950) / .85); border:1px solid rgb(var(--ns-zinc-700)); color:rgb(var(--ns-zinc-300)); font:700 11px ui-monospace,monospace; cursor:pointer; }
+.gal-item .gal-ctl button:hover { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); }
 .gal-item .gal-ctl button.gal-out:hover { color:#f87171; border-color:#f87171; }
 
 /* Selection toolbar */
 #vault-selection-bar {
   position:fixed; bottom:0; left:0; right:0; z-index:60;
-  background:#18181b; border-top:1px solid #27272a;
+  background:rgb(var(--ns-zinc-900)); border-top:1px solid rgb(var(--ns-zinc-800));
   padding:8px 16px; display:none; align-items:center; justify-content:space-between;
   gap:12px;
 }
 #vault-selection-bar.visible { display:flex; }
-#vault-selection-bar .selection-info { font-size:12px; color:#a1a1aa; white-space:nowrap; }
+#vault-selection-bar .selection-info { font-size:12px; color:rgb(var(--ns-zinc-400)); white-space:nowrap; }
 #vault-selection-bar .selection-actions { display:flex; gap:8px; align-items:center; }
 #vault-selection-bar button {
-  padding:4px 12px; font-size:11px; font-weight:700; text-transform:uppercase;
-  border:1px solid #27272a; background:#09090b; color:#a1a1aa; cursor:pointer;
+  padding:4px 12px; font-size:11px; font-weight:700; text-transform:var(--ns-uppercase);
+  border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); color:rgb(var(--ns-zinc-400)); cursor:pointer;
   border-radius:3px;
 }
-#vault-selection-bar button:hover { color:#fff; border-color:#3f3f46; }
+#vault-selection-bar button:hover { color:rgb(var(--ns-white)); border-color:rgb(var(--ns-zinc-700)); }
 #vault-selection-bar button.danger { color:#f87171; border-color:#7f1d1d; }
-#vault-selection-bar button.danger:hover { background:#1c1c1f; }
+#vault-selection-bar button.danger:hover { background:color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
 
 /* Reading strips. Invisible on purpose. On a touch pointer they are the only way
    to page between notes, so they take taps; with a mouse they would just eat
@@ -177,220 +177,220 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
 .vault-edge-left { left:0; }
 .vault-edge-right { right:0; }
 .vault-edges-touch .vault-edge, .vault-edge:focus { pointer-events:auto; opacity:1; }
-.vault-edge:focus-visible { outline:2px solid #2dd4bf; outline-offset:-2px; }
+.vault-edge:focus-visible { outline:2px solid rgb(var(--ns-teal-400)); outline-offset:-2px; }
 
 
-.drag-over-active { border:2px dashed #2dd4bf !important; background:rgba(45,212,191,.05) !important; }
+.drag-over-active { border:2px dashed rgb(var(--ns-teal-400)) !important; background:rgb(var(--ns-teal-400) / .05) !important; }
 
 /* Plus Dropdown Menu */
-.plus-dropdown { display:none; position:absolute; top:36px; left:0; width:170px; background:#09090b; border:1px solid #27272a; box-shadow:0 10px 25px rgba(0,0,0,0.9); z-index:100; }
+.plus-dropdown { display:none; position:absolute; top:36px; left:0; width:170px; background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-800)); box-shadow:0 10px 25px rgb(var(--ns-black) / 0.9); z-index:100; }
 .plus-dropdown.show { display:block; }
-.plus-sep { height:1px; margin:4px 0; background:#18181b; }
+.plus-sep { height:1px; margin:4px 0; background:rgb(var(--ns-zinc-900)); }
 
 /* Uploads: a tray that shows every file on its way in, bottom right. */
-.vu-tray { position:fixed; right:1rem; bottom:1rem; z-index:12000; width:min(340px, calc(100vw - 2rem)); background:#09090b; border:1px solid #27272a; box-shadow:0 18px 40px rgba(0,0,0,.75); font-family:ui-monospace, monospace; }
+.vu-tray { position:fixed; right:1rem; bottom:1rem; z-index:12000; width:min(340px, calc(100vw - 2rem)); background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-800)); box-shadow:0 18px 40px rgb(var(--ns-black) / .75); font-family:var(--ns-font-system-mono); }
 .vu-tray[hidden] { display:none; }
-.vu-tray header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid #18181b; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#2dd4bf; }
-.vu-tray header button { color:#71717a; font-size:14px; line-height:1; }
-.vu-tray header button:hover { color:#fff; }
+.vu-tray header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid rgb(var(--ns-zinc-900)); font-size:10px; letter-spacing:calc(.12em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); color:rgb(var(--ns-teal-400)); }
+.vu-tray header button { color:rgb(var(--ns-zinc-500)); font-size:14px; line-height:1; }
+.vu-tray header button:hover { color:rgb(var(--ns-white)); }
 .vu-list { max-height:260px; overflow-y:auto; }
-.vu-row { padding:8px 12px; border-bottom:1px solid #111113; }
+.vu-row { padding:8px 12px; border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-950)) 50%, rgb(var(--ns-zinc-900))); }
 .vu-row:last-child { border-bottom:0; }
-.vu-name { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:#d4d4d8; }
+.vu-name { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:rgb(var(--ns-zinc-300)); }
 .vu-name span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.vu-name span:last-child { flex:none; color:#71717a; }
-.vu-bar { height:3px; margin-top:6px; background:#18181b; overflow:hidden; }
-.vu-bar i { display:block; height:100%; width:0; background:#2dd4bf; transition:width .15s; }
+.vu-name span:last-child { flex:none; color:rgb(var(--ns-zinc-500)); }
+.vu-bar { height:3px; margin-top:6px; background:rgb(var(--ns-zinc-900)); overflow:hidden; }
+.vu-bar i { display:block; height:100%; width:0; background:rgb(var(--ns-teal-400)); transition:width .15s; }
 .vu-row[data-state="done"] .vu-bar i { background:#22c55e; }
 .vu-row[data-state="error"] .vu-bar i { background:#ef4444; width:100% !important; }
 .vu-row[data-state="error"] .vu-name span:last-child { color:#f87171; }
-.vu-error { margin-top:4px; font-size:10px; line-height:1.4; color:#f87171; font-family:system-ui, sans-serif; }
+.vu-error { margin-top:4px; font-size:10px; line-height:1.4; color:#f87171; font-family:var(--ns-font-system-sans); }
 
-.vault-type-filter.active { border-color:#2dd4bf; color:#2dd4bf; }
+.vault-type-filter.active { border-color:rgb(var(--ns-teal-400)); color:rgb(var(--ns-teal-400)); }
 
 /* Drop hint over the workspace while files are dragged in. */
-#main-workspace-root.drag-over-active { outline:2px dashed rgba(45,212,191,.55); outline-offset:-8px; }
+#main-workspace-root.drag-over-active { outline:2px dashed rgb(var(--ns-teal-400) / .55); outline-offset:-8px; }
 
 /* Audio: tile face and player. */
-.vu-audio-face { width:100%; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.10), transparent 60%), #050506; }
+.vu-audio-face { width:100%; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(circle at 50% 0, rgb(var(--ns-teal-400) / .10), transparent 60%), color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); }
 .vu-wave { display:flex; align-items:center; gap:3px; height:34px; }
-.vu-wave i { display:block; width:3px; border-radius:2px; background:#2dd4bf; opacity:.75; }
-.vu-audio-meta { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#71717a; }
-.vu-player { width:100%; padding:40px 24px 28px; display:flex; flex-direction:column; align-items:center; gap:18px; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.12), transparent 65%), #050506; }
+.vu-wave i { display:block; width:3px; border-radius:2px; background:rgb(var(--ns-teal-400)); opacity:.75; }
+.vu-audio-meta { font-size:10px; letter-spacing:calc(.14em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); color:rgb(var(--ns-zinc-500)); }
+.vu-player { width:100%; padding:40px 24px 28px; display:flex; flex-direction:column; align-items:center; gap:18px; background:radial-gradient(circle at 50% 0, rgb(var(--ns-teal-400) / .12), transparent 65%), color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); }
 .vu-player audio { width:100%; max-width:560px; }
 .vu-player .vu-wave { height:56px; gap:4px; }
 .vu-player .vu-wave i { width:4px; }
 
 /* The NetSanctum player, as the archive draws it: black stage, a thin teal
    progress line, mono controls on a dark bar. One component for video and sound. */
-.vp { position:relative; width:100%; background:#000; color:#d4d4d8; font-family:ui-monospace, monospace; user-select:none; }
+.vp { position:relative; width:100%; background:rgb(var(--ns-black)); color:rgb(var(--ns-zinc-300)); font-family:var(--ns-font-system-mono); user-select:none; }
 .vp-video { display:flex; align-items:center; justify-content:center; min-height:240px; }
-.vp-video video { display:block; width:100%; max-height:70vh; object-fit:contain; background:#000; }
-.vp-audio { padding:34px 0 0; background:radial-gradient(circle at 50% 0, rgba(45,212,191,.12), transparent 65%), #050506; }
+.vp-video video { display:block; width:100%; max-height:70vh; object-fit:contain; background:rgb(var(--ns-black)); }
+.vp-audio { padding:34px 0 0; background:radial-gradient(circle at 50% 0, rgb(var(--ns-teal-400) / .12), transparent 65%), color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); }
 .vp-audio .vu-wave { justify-content:center; height:60px; gap:4px; margin-bottom:22px; }
 .vp-audio .vu-wave i { width:4px; transition:background .2s, opacity .2s; }
-.vp-audio .vu-wave i.on { background:#5eead4; opacity:1; }
-.vp-audio .vu-wave i.off { background:#3f3f46; opacity:.9; }
-.vp-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:58px; height:58px; display:flex; align-items:center; justify-content:center; border-radius:50%; border:1px solid #27272a; background:rgba(0,0,0,.6); color:#2dd4bf; opacity:0; transition:opacity .2s; z-index:5; }
-.vp-center:hover { border-color:#2dd4bf; background:rgba(0,0,0,.8); }
+.vp-audio .vu-wave i.on { background:rgb(var(--ns-teal-300)); opacity:1; }
+.vp-audio .vu-wave i.off { background:rgb(var(--ns-zinc-700)); opacity:.9; }
+.vp-center { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:58px; height:58px; display:flex; align-items:center; justify-content:center; border-radius:50%; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-black) / .6); color:rgb(var(--ns-teal-400)); opacity:0; transition:opacity .2s; z-index:5; }
+.vp-center:hover { border-color:rgb(var(--ns-teal-400)); background:rgb(var(--ns-black) / .8); }
 .vp.paused .vp-center { opacity:1; }
-.vp-bar { padding:10px 12px 8px; background:rgba(9,9,11,.96); border-top:1px solid #27272a; transition:opacity .2s; }
+.vp-bar { padding:10px 12px 8px; background:rgb(var(--ns-zinc-950) / .96); border-top:1px solid rgb(var(--ns-zinc-800)); transition:opacity .2s; }
 .vp-video .vp-bar { position:absolute; left:0; right:0; bottom:0; z-index:6; }
 .vp-video.idle:not(.paused) .vp-bar { opacity:0; }
 .vp-video.idle:not(.paused) { cursor:none; }
 .vp-seek { position:relative; height:12px; display:flex; align-items:center; cursor:pointer; }
-.vp-track { position:absolute; left:0; right:0; height:3px; background:#27272a; overflow:hidden; transition:height .12s; }
+.vp-track { position:absolute; left:0; right:0; height:3px; background:rgb(var(--ns-zinc-800)); overflow:hidden; transition:height .12s; }
 .vp-seek:hover .vp-track { height:5px; }
-.vp-buffered { position:absolute; left:0; top:0; bottom:0; width:0; background:#3f3f46; }
-.vp-played { position:absolute; left:0; top:0; bottom:0; width:0; background:#2dd4bf; }
+.vp-buffered { position:absolute; left:0; top:0; bottom:0; width:0; background:rgb(var(--ns-zinc-700)); }
+.vp-played { position:absolute; left:0; top:0; bottom:0; width:0; background:rgb(var(--ns-teal-400)); }
 .vp-seek input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; margin:0; }
 .vp-row { display:flex; align-items:center; gap:4px; margin-top:6px; font-size:10px; }
-.vp-row button { min-width:28px; height:28px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; color:#d4d4d8; border:1px solid transparent; font-size:10px; font-weight:700; letter-spacing:.04em; }
-.vp-row button:hover { color:#2dd4bf; border-color:#27272a; }
+.vp-row button { min-width:28px; height:28px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; color:rgb(var(--ns-zinc-300)); border:1px solid transparent; font-size:10px; font-weight:700; letter-spacing:calc(.04em * var(--ns-tracking-scale)); }
+.vp-row button:hover { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-zinc-800)); }
 .vp-row button svg { width:16px; height:16px; }
-.vp-time { margin:0 8px; color:#71717a; white-space:nowrap; }
+.vp-time { margin:0 8px; color:rgb(var(--ns-zinc-500)); white-space:nowrap; }
 .vp-spacer { flex:1; }
-.vp-vol { width:64px; accent-color:#2dd4bf; }
-.vp-rate { min-width:44px !important; color:#2dd4bf !important; }
+.vp-vol { width:64px; accent-color:rgb(var(--ns-teal-400)); }
+.vp-rate { min-width:44px !important; color:rgb(var(--ns-teal-400)) !important; }
 @media (max-width: 640px) { .vp-vol, .vp-hide-sm { display:none !important; } }
 
 /* A note's media, stacked under its text. */
 .na-list { display:flex; flex-direction:column; gap:14px; padding-top:4px; }
-.na-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:#71717a; }
+.na-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; font-family:var(--ns-font-system-mono); font-size:10px; letter-spacing:calc(.1em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); color:rgb(var(--ns-zinc-500)); }
 .na-head span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.na-head button { flex:none; color:#52525b; font-size:14px; line-height:1; letter-spacing:0; }
+.na-head button { flex:none; color:rgb(var(--ns-zinc-600)); font-size:14px; line-height:1; letter-spacing:0; }
 .na-head button:hover { color:#f87171; }
-.na-item { border:1px solid #27272a; background:#050506; }
-.na-item .na-body { display:flex; justify-content:center; background:#000; }
+.na-item { border:1px solid rgb(var(--ns-zinc-800)); background:color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); }
+.na-item .na-body { display:flex; justify-content:center; background:rgb(var(--ns-black)); }
 .na-item .na-body img { display:block; max-width:100%; max-height:80vh; object-fit:contain; }
 .na-item .vp-video video { max-height:70vh; }
-.na-state { padding:18px; text-align:center; font-family:ui-monospace, monospace; font-size:11px; color:#71717a; }
-.na-badge { display:inline-flex; align-items:center; gap:6px; font-family:ui-monospace, monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#2dd4bf; }
+.na-state { padding:18px; text-align:center; font-family:var(--ns-font-system-mono); font-size:11px; color:rgb(var(--ns-zinc-500)); }
+.na-badge { display:inline-flex; align-items:center; gap:6px; font-family:var(--ns-font-system-mono); font-size:10px; letter-spacing:calc(.08em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); color:rgb(var(--ns-teal-400)); }
 
 /* Voice recorder. */
-.vu-rec-backdrop { position:fixed; inset:0; z-index:12500; display:grid; place-items:center; padding:1rem; background:rgba(0,0,0,.78); backdrop-filter:blur(6px); }
+.vu-rec-backdrop { position:fixed; inset:0; z-index:12500; display:grid; place-items:center; padding:1rem; background:rgb(var(--ns-black) / .78); backdrop-filter:blur(6px); }
 .vu-rec-backdrop[hidden] { display:none; }
-.vu-rec { width:min(380px, 100%); background:#09090b; border:1px solid #27272a; border-top:2px solid #2dd4bf; padding:22px 22px 18px; text-align:center; }
-.vu-rec h3 { margin:0 0 4px; color:#fff; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-.vu-rec p { margin:0 0 18px; color:#71717a; font-size:11px; font-family:system-ui, sans-serif; }
-.vu-rec-time { font-family:ui-monospace, monospace; font-size:34px; color:#e4e4e7; letter-spacing:.06em; }
+.vu-rec { width:min(380px, 100%); background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-800)); border-top:2px solid rgb(var(--ns-teal-400)); padding:22px 22px 18px; text-align:center; }
+.vu-rec h3 { margin:0 0 4px; color:rgb(var(--ns-white)); font-size:13px; font-weight:700; letter-spacing:calc(.06em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); }
+.vu-rec p { margin:0 0 18px; color:rgb(var(--ns-zinc-500)); font-size:11px; font-family:var(--ns-font-system-sans); }
+.vu-rec-time { font-family:var(--ns-font-system-mono); font-size:34px; color:rgb(var(--ns-zinc-200)); letter-spacing:calc(.06em * var(--ns-tracking-scale)); }
 .vu-rec-dot { display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:#ef4444; vertical-align:middle; animation:vu-pulse 1.1s infinite; }
 .vu-rec-dot[hidden] { display:none; }
 @keyframes vu-pulse { 50% { opacity:.25; } }
-.vu-level { height:4px; margin:16px 0 18px; background:#18181b; overflow:hidden; }
-.vu-level i { display:block; height:100%; width:0; background:#2dd4bf; transition:width .08s; }
+.vu-level { height:4px; margin:16px 0 18px; background:rgb(var(--ns-zinc-900)); overflow:hidden; }
+.vu-level i { display:block; height:100%; width:0; background:rgb(var(--ns-teal-400)); transition:width .08s; }
 .vu-rec audio { width:100%; margin-bottom:14px; }
 .vu-rec-actions { display:flex; justify-content:center; gap:10px; }
-.vu-btn { padding:9px 16px; border:1px solid #3f3f46; color:#a1a1aa; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
-.vu-btn:hover:not(:disabled) { color:#fff; border-color:#52525b; }
-.vu-btn.primary { border-color:#2dd4bf; background:#2dd4bf; color:#042f2e; }
-.vu-btn.primary:hover:not(:disabled) { background:#5eead4; color:#042f2e; }
+.vu-btn { padding:9px 16px; border:1px solid rgb(var(--ns-zinc-700)); color:rgb(var(--ns-zinc-400)); font-size:10px; font-weight:700; letter-spacing:calc(.12em * var(--ns-tracking-scale)); text-transform:var(--ns-uppercase); }
+.vu-btn:hover:not(:disabled) { color:rgb(var(--ns-white)); border-color:rgb(var(--ns-zinc-600)); }
+.vu-btn.primary { border-color:rgb(var(--ns-teal-400)); background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-teal-950)); }
+.vu-btn.primary:hover:not(:disabled) { background:rgb(var(--ns-teal-300)); color:rgb(var(--ns-teal-950)); }
 .vu-btn.danger { border-color:#7f1d1d; color:#fca5a5; }
 .vu-btn:disabled { opacity:.35; cursor:not-allowed; }
-.plus-option { display:flex; align-items:center; gap:8px; width:100%; padding:8px 12px; font-size:11px; text-align:left; color:#a1a1aa; font-weight:700; transition:all .1s; text-transform:uppercase; }
-.plus-option:hover { background:#18181b; color:#2dd4bf; }
+.plus-option { display:flex; align-items:center; gap:8px; width:100%; padding:8px 12px; font-size:11px; text-align:left; color:rgb(var(--ns-zinc-400)); font-weight:700; transition:all .1s; text-transform:var(--ns-uppercase); }
+.plus-option:hover { background:rgb(var(--ns-zinc-900)); color:rgb(var(--ns-teal-400)); }
 
 /* Compact Sheet Table */
-.sheet-table { border-collapse:collapse; width:100%; font-family:'JetBrains Mono',monospace; table-layout:fixed; }
-.sheet-table th, .sheet-table td { border:1px solid #27272a; padding:0; position:relative; min-width:90px; width:120px; }
-.sheet-header { background:#0d0d0f; font-size:10px; text-transform:uppercase; font-weight:800; color:#a1a1aa; padding:4px 6px !important; }
-.cell-edit { width:100%; height:100%; min-height:28px; background:transparent; border:none; padding:4px 6px; font-size:11px; color:#fff; font-family:inherit; }
-.cell-edit:focus { outline:none; background:#18181b; }
+.sheet-table { border-collapse:collapse; width:100%; font-family:var(--ns-font-mono); table-layout:fixed; }
+.sheet-table th, .sheet-table td { border:1px solid rgb(var(--ns-zinc-800)); padding:0; position:relative; min-width:90px; width:120px; }
+.sheet-header { background:color-mix(in srgb, rgb(var(--ns-zinc-950)) 75%, rgb(var(--ns-zinc-900))); font-size:10px; text-transform:var(--ns-uppercase); font-weight:800; color:rgb(var(--ns-zinc-400)); padding:4px 6px !important; }
+.cell-edit { width:100%; height:100%; min-height:28px; background:transparent; border:none; padding:4px 6px; font-size:11px; color:rgb(var(--ns-white)); font-family:inherit; }
+.cell-edit:focus { outline:none; background:rgb(var(--ns-zinc-900)); }
 .cell-toolbar { display:flex; gap:4px; margin-bottom:8px; align-items:center; }
-.tb-btn { padding:2px 7px; font-size:10px; font-weight:bold; border:1px solid #27272a; background:#09090b; color:#a1a1aa; cursor:pointer; }
-.tb-btn:hover { color:#fff; border-color:#3f3f46; }
-.tb-btn.active { color:#2dd4bf; border-color:#2dd4bf; background:rgba(45,212,191,.1); }
+.tb-btn { padding:2px 7px; font-size:10px; font-weight:bold; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); color:rgb(var(--ns-zinc-400)); cursor:pointer; }
+.tb-btn:hover { color:rgb(var(--ns-white)); border-color:rgb(var(--ns-zinc-700)); }
+.tb-btn.active { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); background:rgb(var(--ns-teal-400) / .1); }
 
-.row-del-btn, .col-del-btn { opacity:0; transition:opacity .1s; color:#71717a; cursor:pointer; }
+.row-del-btn, .col-del-btn { opacity:0; transition:opacity .1s; color:rgb(var(--ns-zinc-500)); cursor:pointer; }
 .sheet-table tr:hover .row-del-btn, .sheet-table th:hover .col-del-btn { opacity:1; }
 .row-del-btn:hover, .col-del-btn:hover { color:#f87171; }
 
-.mini-sheet-container { overflow:auto; border:1px solid #27272a; background:#050505; max-height:220px; }
-.mini-sheet-table { border-collapse:collapse; width:100%; font-size:11px; font-family:'JetBrains Mono',monospace; }
-.mini-sheet-table td, .mini-sheet-table th { border:1px solid #27272a; padding:5px 8px; white-space:nowrap; text-align:left; }
+.mini-sheet-container { overflow:auto; border:1px solid rgb(var(--ns-zinc-800)); background:color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); max-height:220px; }
+.mini-sheet-table { border-collapse:collapse; width:100%; font-size:11px; font-family:var(--ns-font-mono); }
+.mini-sheet-table td, .mini-sheet-table th { border:1px solid rgb(var(--ns-zinc-800)); padding:5px 8px; white-space:nowrap; text-align:left; }
 
 /* Space mini-calendar (shares the NetSanctumCalendar core with /planner) */
-#vault-cal-panel { border:1px solid #27272a; background:#09090b; margin-bottom:12px; }
-.vcal-bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid #1c1c1f; }
-.vcal-title { font-size:10px; font-weight:800; color:#e4e4e7; text-transform:uppercase; letter-spacing:.06em; }
+#vault-cal-panel { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); margin-bottom:12px; }
+.vcal-bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
+.vcal-title { font-size:10px; font-weight:800; color:rgb(var(--ns-zinc-200)); text-transform:var(--ns-uppercase); letter-spacing:calc(.06em * var(--ns-tracking-scale)); }
 .vcal-nav { display:flex; align-items:center; gap:.35rem; }
-.vcal-label { font-size:11px; font-weight:700; color:#e4e4e7; min-width:8rem; text-align:center; }
-.vcal-btn { border:1px solid #27272a; background:#000; color:#a1a1aa; font-size:10px; font-weight:700; padding:3px 8px; cursor:pointer; text-transform:uppercase; }
-.vcal-btn:hover { color:#2dd4bf; border-color:#2dd4bf; }
+.vcal-label { font-size:11px; font-weight:700; color:rgb(var(--ns-zinc-200)); min-width:8rem; text-align:center; }
+.vcal-btn { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-black)); color:rgb(var(--ns-zinc-400)); font-size:10px; font-weight:700; padding:3px 8px; cursor:pointer; text-transform:var(--ns-uppercase); }
+.vcal-btn:hover { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); }
 #vcal-body { padding:8px; }
 #vcal-body.collapsed { display:none; }
 .ncal-dowrow { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; margin-bottom:2px; }
-.ncal-dow { font-size:9px; font-weight:800; color:#71717a; text-transform:uppercase; text-align:center; padding:2px 0; }
+.ncal-dow { font-size:9px; font-weight:800; color:rgb(var(--ns-zinc-500)); text-transform:var(--ns-uppercase); text-align:center; padding:2px 0; }
 .ncal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
-.ncal-cell { min-height:64px; border:1px solid #27272a; background:#000; padding:2px; cursor:cell; display:flex; flex-direction:column; }
-.ncal-cell:hover { border-color:#3f3f46; }
+.ncal-cell { min-height:64px; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-black)); padding:2px; cursor:cell; display:flex; flex-direction:column; }
+.ncal-cell:hover { border-color:rgb(var(--ns-zinc-700)); }
 .ncal-cell.ncal-outside { opacity:.42; }
-.ncal-cell.ncal-weekend { background:#0a0a0c; }
-.ncal-cell.ncal-today { border-color:#2dd4bf; }
-.ncal-cell.ncal-selected { outline:1px solid #2dd4bf; outline-offset:-1px; }
-.ncal-cell.ncal-drop-hint { outline:2px dashed #2dd4bf; outline-offset:-2px; }
+.ncal-cell.ncal-weekend { background:rgb(var(--ns-zinc-950)); }
+.ncal-cell.ncal-today { border-color:rgb(var(--ns-teal-400)); }
+.ncal-cell.ncal-selected { outline:1px solid rgb(var(--ns-teal-400)); outline-offset:-1px; }
+.ncal-cell.ncal-drop-hint { outline:2px dashed rgb(var(--ns-teal-400)); outline-offset:-2px; }
 .ncal-dayrow { display:flex; align-items:center; justify-content:space-between; }
-.ncal-daynum { font-size:10px; font-weight:700; color:#a1a1aa; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; }
-.ncal-today .ncal-daynum { background:#2dd4bf; color:#000; border-radius:9999px; }
-.ncal-add { opacity:0; border:none; background:none; color:#2dd4bf; font-size:13px; font-weight:800; cursor:pointer; line-height:1; padding:0 2px; }
+.ncal-daynum { font-size:10px; font-weight:700; color:rgb(var(--ns-zinc-400)); width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; }
+.ncal-today .ncal-daynum { background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-black)); border-radius:9999px; }
+.ncal-add { opacity:0; border:none; background:none; color:rgb(var(--ns-teal-400)); font-size:13px; font-weight:800; cursor:pointer; line-height:1; padding:0 2px; }
 .ncal-cell:hover .ncal-add { opacity:1; }
 .ncal-pills { display:flex; flex-direction:column; gap:2px; margin-top:2px; }
-.ncal-pill { display:flex; align-items:center; gap:4px; font-size:9px; line-height:1.4; padding:1px 4px; border-left:3px solid var(--pill); background:#121215; color:#e4e4e7; white-space:nowrap; overflow:hidden; cursor:pointer; }
-.ncal-pill:hover { background:#1a1a1e; }
-.ncal-event { border-top:1px solid #1f1f23; border-right:1px solid #1f1f23; border-bottom:1px solid #1f1f23; }
-.ncal-task { border:1px dashed #3f3f46; border-left:3px solid var(--pill); background:transparent; }
+.ncal-pill { display:flex; align-items:center; gap:4px; font-size:9px; line-height:1.4; padding:1px 4px; border-left:3px solid var(--pill); background:color-mix(in srgb, rgb(var(--ns-zinc-950)) 50%, rgb(var(--ns-zinc-900))); color:rgb(var(--ns-zinc-200)); white-space:nowrap; overflow:hidden; cursor:pointer; }
+.ncal-pill:hover { background:color-mix(in srgb, rgb(var(--ns-zinc-900)) 85%, rgb(var(--ns-zinc-800))); }
+.ncal-event { border-top:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); border-right:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); }
+.ncal-task { border:1px dashed rgb(var(--ns-zinc-700)); border-left:3px solid var(--pill); background:transparent; }
 .ncal-task-done { opacity:.55; }
 .ncal-task-done .ncal-title { text-decoration:line-through; }
 .ncal-overdue { border-color:#7f1d1d; background:rgba(127,29,29,.18); }
-.ncal-time { color:#71717a; flex-shrink:0; }
+.ncal-time { color:rgb(var(--ns-zinc-500)); flex-shrink:0; }
 .ncal-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
-.ncal-recur { color:#52525b; flex-shrink:0; }
-.ncal-more { border:none; background:none; color:#2dd4bf; font-size:9px; font-weight:700; cursor:pointer; text-align:left; padding:2px 2px 0; }
+.ncal-recur { color:rgb(var(--ns-zinc-600)); flex-shrink:0; }
+.ncal-more { border:none; background:none; color:rgb(var(--ns-teal-400)); font-size:9px; font-weight:700; cursor:pointer; text-align:left; padding:2px 2px 0; }
 .ncal-more:hover { text-decoration:underline; }
-.ncal-pop { position:fixed; z-index:90; width:min(19rem,calc(100vw - 2rem)); max-height:60vh; overflow-y:auto; background:#09090b; border:1px solid #3f3f46; box-shadow:0 14px 40px rgba(0,0,0,.8); }
+.ncal-pop { position:fixed; z-index:90; width:min(19rem,calc(100vw - 2rem)); max-height:60vh; overflow-y:auto; background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-700)); box-shadow:0 14px 40px rgb(var(--ns-black) / .8); }
 .ncal-pop.hidden { display:none; }
-.ncal-pop-head { display:flex; justify-content:space-between; align-items:center; padding:.5rem .7rem; border-bottom:1px solid #27272a; font-size:11px; font-weight:800; color:#fff; text-transform:uppercase; }
+.ncal-pop-head { display:flex; justify-content:space-between; align-items:center; padding:.5rem .7rem; border-bottom:1px solid rgb(var(--ns-zinc-800)); font-size:11px; font-weight:800; color:rgb(var(--ns-white)); text-transform:var(--ns-uppercase); }
 .ncal-pop-body { padding:.4rem .7rem .7rem; display:flex; flex-direction:column; gap:3px; }
-.ncal-pop-create { display:flex; gap:.4rem; margin-top:.5rem; padding-top:.5rem; border-top:1px solid #1c1c1f; }
+.ncal-pop-create { display:flex; gap:.4rem; margin-top:.5rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
 .ncal-pop-create .vcal-btn { flex:1; }
-.vcal-input { width:100%; background:#000; border:1px solid #27272a; color:#e4e4e7; font-size:12px; padding:6px 8px; color-scheme:dark; }
-.vcal-input:focus { outline:none; border-color:#2dd4bf; }
-.vcal-count { font-size:10px; font-weight:700; color:#71717a; text-transform:none; letter-spacing:0; }
+.vcal-input { width:100%; background:rgb(var(--ns-black)); border:1px solid rgb(var(--ns-zinc-800)); color:rgb(var(--ns-zinc-200)); font-size:12px; padding:6px 8px; color-scheme:dark; }
+.vcal-input:focus { outline:none; border-color:rgb(var(--ns-teal-400)); }
+.vcal-count { font-size:10px; font-weight:700; color:rgb(var(--ns-zinc-500)); text-transform:none; letter-spacing:0; }
 
 /* Locked-workspace gate: a sealed space shows this instead of any tiles until
    the passphrase is supplied. Plain CSS (not Tailwind) so no css rebuild. */
 #view-locked-container { max-width:24rem; margin:0 auto; padding:4rem 1rem; text-align:center; }
-.vault-gate-box { border:1px solid #27272a; background:#09090b; padding:1.5rem; display:flex; flex-direction:column; gap:.8rem; }
+.vault-gate-box { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); padding:1.5rem; display:flex; flex-direction:column; gap:.8rem; }
 .vault-gate-icon { font-size:1.6rem; line-height:1; }
-.vault-gate-title { font-size:12px; font-weight:800; color:#fff; text-transform:uppercase; letter-spacing:.06em; }
-.vault-gate-sub { font-size:11px; color:#71717a; }
+.vault-gate-title { font-size:12px; font-weight:800; color:rgb(var(--ns-white)); text-transform:var(--ns-uppercase); letter-spacing:calc(.06em * var(--ns-tracking-scale)); }
+.vault-gate-sub { font-size:11px; color:rgb(var(--ns-zinc-500)); }
 .vault-gate-error { font-size:11px; color:#fca5a5; }
 .vault-gate-error.hidden { display:none; }
-.vault-gate-input { width:100%; background:#000; border:1px solid #27272a; color:#e4e4e7; font-size:13px; padding:8px 10px; color-scheme:dark; }
-.vault-gate-input:focus { outline:none; border-color:#2dd4bf; }
-.vault-gate-btn { width:100%; padding:8px 10px; background:#2dd4bf; color:#000; font-weight:800; font-size:11px; text-transform:uppercase; cursor:pointer; border:none; }
-.vault-gate-btn:hover { background:#5eead4; }
+.vault-gate-input { width:100%; background:rgb(var(--ns-black)); border:1px solid rgb(var(--ns-zinc-800)); color:rgb(var(--ns-zinc-200)); font-size:13px; padding:8px 10px; color-scheme:dark; }
+.vault-gate-input:focus { outline:none; border-color:rgb(var(--ns-teal-400)); }
+.vault-gate-btn { width:100%; padding:8px 10px; background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-black)); font-weight:800; font-size:11px; text-transform:var(--ns-uppercase); cursor:pointer; border:none; }
+.vault-gate-btn:hover { background:rgb(var(--ns-teal-300)); }
 
 /* Workspace "move to…" menu (touch fallback for sidebar drag-and-drop). */
-.ws-move-menu { position:fixed; z-index:100; width:190px; max-height:60vh; overflow-y:auto; background:#09090b; border:1px solid #27272a; box-shadow:0 10px 25px rgba(0,0,0,.9); }
+.ws-move-menu { position:fixed; z-index:100; width:190px; max-height:60vh; overflow-y:auto; background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-800)); box-shadow:0 10px 25px rgb(var(--ns-black) / .9); }
 .ws-move-menu.hidden { display:none; }
-.ws-move-head { padding:6px 12px; font-size:9px; font-weight:800; color:#71717a; text-transform:uppercase; border-bottom:1px solid #1c1c1f; }
-.ws-move-opt { display:block; width:100%; padding:8px 12px; font-size:11px; text-align:left; color:#a1a1aa; font-weight:700; text-transform:uppercase; background:none; border:none; cursor:pointer; }
-.ws-move-opt:hover { background:#18181b; color:#2dd4bf; }
+.ws-move-head { padding:6px 12px; font-size:9px; font-weight:800; color:rgb(var(--ns-zinc-500)); text-transform:var(--ns-uppercase); border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
+.ws-move-opt { display:block; width:100%; padding:8px 12px; font-size:11px; text-align:left; color:rgb(var(--ns-zinc-400)); font-weight:700; text-transform:var(--ns-uppercase); background:none; border:none; cursor:pointer; }
+.ws-move-opt:hover { background:rgb(var(--ns-zinc-900)); color:rgb(var(--ns-teal-400)); }
 
 /* Whiteboard Canvas Viewport */
-.wb-viewport { position:relative; width:100%; height:clamp(420px, 68dvh, 720px); background:#050505; border:1px solid #27272a; overflow:hidden; user-select:none; touch-action:none; }
-.wb-world { position:absolute; top:0; left:0; width:3000px; height:3000px; background-image:radial-gradient(#1f1f23 1px, transparent 1px); background-size:20px 20px; transform-origin:0 0; }
+.wb-viewport { position:relative; width:100%; height:clamp(420px, 68dvh, 720px); background:color-mix(in srgb, rgb(var(--ns-black)) 50%, rgb(var(--ns-zinc-950))); border:1px solid rgb(var(--ns-zinc-800)); overflow:hidden; user-select:none; touch-action:none; }
+.wb-world { position:absolute; top:0; left:0; width:3000px; height:3000px; background-image:radial-gradient(color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))) 1px, transparent 1px); background-size:20px 20px; transform-origin:0 0; }
 .wb-canvas-layer { position:absolute; top:0; left:0; width:3000px; height:3000px; z-index:1; }
-.wb-node { position:absolute; width:190px; background:#09090b; border:1px solid #27272a; padding:8px; cursor:move; box-shadow:0 8px 20px rgba(0,0,0,0.7); z-index:2; }
-.wb-node:hover { border-color:#2dd4bf; }
+.wb-node { position:absolute; width:190px; background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-800)); padding:8px; cursor:move; box-shadow:0 8px 20px rgb(var(--ns-black) / 0.7); z-index:2; }
+.wb-node:hover { border-color:rgb(var(--ns-teal-400)); }
 .wb-node textarea { touch-action:auto; }
 
 @media (max-width: 767px) {
   .vault-shell { min-height:calc(100dvh - 8.5rem); }
-  .vault-sidebar { position:fixed; inset:0 auto 0 0; z-index:70; width:min(86vw, 320px); margin-left:0 !important; transform:translateX(-105%); box-shadow:18px 0 50px rgba(0,0,0,.75); }
+  .vault-sidebar { position:fixed; inset:0 auto 0 0; z-index:70; width:min(86vw, 320px); margin-left:0 !important; transform:translateX(-105%); box-shadow:18px 0 50px rgb(var(--ns-black) / .75); }
   .vault-sidebar.is-open { transform:translateX(0); }
-  .sidebar-backdrop { position:fixed; inset:0; z-index:60; display:block; border:0; background:rgba(0,0,0,.72); opacity:0; pointer-events:none; transition:opacity .2s ease; }
+  .sidebar-backdrop { position:fixed; inset:0; z-index:60; display:block; border:0; background:rgb(var(--ns-black) / .72); opacity:0; pointer-events:none; transition:opacity .2s ease; }
   .sidebar-backdrop.is-open { opacity:1; pointer-events:auto; }
   .vault-toolbar { align-items:stretch !important; flex-direction:column; gap:.5rem !important; padding:.65rem !important; }
   .vault-toolbar-primary { justify-content:space-between; }
@@ -460,7 +460,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
     </div>
 
     <div class="px-3 py-2 flex items-center justify-between border-b border-zinc-800">
-      <span class="text-[10px] text-zinc-500 uppercase font-bold tracking-wider">Воркспейсы</span>
+      <span class="text-ui-10 text-zinc-500 uppercase font-bold tracking-wider">Воркспейсы</span>
       {% if not is_readonly %}<button data-net-action="openWorkspaceModal" data-net-args='[]' class="text-teal-400 hover:text-teal-300 text-xs font-bold" title="Создать воркспейс">+ Воркспейс</button>{% endif %}
     </div>
 
@@ -470,7 +470,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
           <span class="w-1.5 h-1.5 bg-zinc-400 inline-block"></span>
           <span>Все карточки</span>
         </div>
-        <span class="text-[9px] text-zinc-600 font-bold" id="ws-count-all">{{ stats.total_items }}</span>
+        <span class="text-ui-9 text-zinc-600 font-bold" id="ws-count-all">{{ stats.total_items }}</span>
       </div>
 
       <div id="vault-collections" class="contents">
@@ -489,7 +489,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
           <button {% if c.is_locked %}data-net-action="openUnlockModalFromRow" data-net-args='[{{ c.id|int }}, "{{ c.key_fingerprint or '' }}"]'{% else %}data-net-action="lockWorkspaceFromRow" data-net-args='[{{ c.id|int }}]'{% endif %}
                   class="text-red-400 hover:text-red-300 text-xs" title="{{ 'Разблокировать' if c.is_locked else 'Заблокировать' }}">{{ '🔒' if c.is_locked else '🔓' }}</button>
           {% else %}
-          <span class="text-[9px] text-zinc-600 font-bold">{{ c.items_count or 0 }}</span>
+          <span class="text-ui-9 text-zinc-600 font-bold">{{ c.items_count or 0 }}</span>
           <button data-net-action="openMoveMenuFromRow" data-net-args='[{{ c.id|int }}]' class="text-zinc-700 hover:text-white text-xs px-1 leading-none" title="Слить в другой воркспейс…">⋯</button>
           {% endif %}
         </div>
@@ -503,7 +503,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="ws-move-options"></div>
     </div>
 
-    <div class="px-3 pt-2 border-t border-zinc-800 text-[10px] text-zinc-600 flex justify-between">
+    <div class="px-3 pt-2 border-t border-zinc-800 text-ui-10 text-zinc-600 flex justify-between">
       <span>Записей: <b class="text-white" id="stat-total">{{ stats.total_items }}</b></span>
       <span>Ср. балл: <b class="text-teal-400" id="stat-score">{{ stats.avg_score }}</b></span>
     </div>
@@ -525,7 +525,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
 
         {% if not is_readonly %}<div class="relative ml-2" id="vault-create-wrap">
           <button data-net-action="togglePlusDropdown" data-net-args='["$event"]' class="h-7 px-2.5 bg-zinc-900 hover:bg-zinc-800 text-teal-400 hover:text-white font-bold border border-zinc-800 flex items-center gap-1 text-xs transition-colors">
-            <span>+</span> <span class="text-[10px] uppercase hidden sm:inline">Создать</span> ▾
+            <span>+</span> <span class="text-ui-10 uppercase hidden sm:inline">Создать</span> ▾
           </button>
 
           <div id="plus-dropdown" class="plus-dropdown">
@@ -557,11 +557,11 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
            ones below it) and no open space is `vault_all`; neither carries a
            passphrase. #}
         {% if not is_readonly %}<button data-net-action="saveVaultPackage" data-net-args='[]'
-                class="outpost-only text-[11px] text-teal-400 border border-teal-500/40 px-2 py-1 uppercase font-bold hover:bg-teal-950/40">
+                class="outpost-only text-ui-11 text-teal-400 border border-teal-500/40 px-2 py-1 uppercase font-bold hover:bg-teal-950/40">
           Сохранить на устройство
         </button>{% endif %}
         <select id="vault-type-filter" data-net-action="setTypeFilter" data-net-args='["$el.value"]' aria-label="Тип карточек"
-                class="vault-type-filter bg-black border border-zinc-800 focus:border-teal-400 px-1.5 py-1 text-[11px] text-zinc-300 focus:outline-none">
+                class="vault-type-filter bg-black border border-zinc-800 focus:border-teal-400 px-1.5 py-1 text-ui-11 text-zinc-300 focus:outline-none">
           <option value="">Все типы</option>
           <option value="note">Заметки</option>
           <option value="bookmark">Ссылки</option>
@@ -575,10 +575,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
                class="vault-search bg-black border border-zinc-800 focus:border-teal-400 px-2.5 py-1 text-xs text-white focus:outline-none">
 
         {% if not is_shared or share.allow_download %}<div class="relative">
-          <button data-net-action="toggleExportMenu" data-net-args='["$event"]' class="text-[11px] text-zinc-400 hover:text-white border border-zinc-800 px-2 py-1 uppercase font-bold">Экспорт ▾</button>
+          <button data-net-action="toggleExportMenu" data-net-args='["$event"]' class="text-ui-11 text-zinc-400 hover:text-white border border-zinc-800 px-2 py-1 uppercase font-bold">Экспорт ▾</button>
           <div id="export-dropdown" class="hidden absolute right-0 top-7 w-28 bg-zinc-950 border border-zinc-800 shadow-xl z-50">
-            <button data-net-action="exportItems" data-net-args='[]' class="w-full text-left px-3 py-1.5 text-[10px] text-zinc-300 hover:bg-zinc-900 hover:text-teal-400">↓ JSON</button>
-            {% if not is_readonly %}<a href="/api/packages/vault_all/nsp" download class="block w-full text-left px-3 py-1.5 text-[10px] text-teal-400 hover:bg-zinc-900">↓ NSP Пакет</a>{% endif %}
+            <button data-net-action="exportItems" data-net-args='[]' class="w-full text-left px-3 py-1.5 text-ui-10 text-zinc-300 hover:bg-zinc-900 hover:text-teal-400">↓ JSON</button>
+            {% if not is_readonly %}<a href="/api/packages/vault_all/nsp" download class="block w-full text-left px-3 py-1.5 text-ui-10 text-teal-400 hover:bg-zinc-900">↓ NSP Пакет</a>{% endif %}
           </div>
         </div>{% endif %}
       </div>
@@ -621,16 +621,16 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
             <button data-net-action="closeVcalModal" data-net-args='[]' class="text-zinc-500 hover:text-white text-sm">✕</button>
           </div>
           <div class="p-4 space-y-3">
-            <div><label class="text-[10px] text-zinc-500 uppercase font-bold">Заголовок</label>
+            <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Заголовок</label>
               <input type="text" id="vcal-f-title" maxlength="200" placeholder="Название события…" class="vcal-input"></div>
             <div class="grid grid-cols-2 gap-2">
-              <div><label class="text-[10px] text-zinc-500 uppercase font-bold">Дата</label>
+              <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Дата</label>
                 <input type="date" id="vcal-f-date" class="vcal-input"></div>
-              <div><label class="text-[10px] text-zinc-500 uppercase font-bold">Время</label>
+              <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Время</label>
                 <input type="time" id="vcal-f-time" value="09:00" class="vcal-input"></div>
             </div>
-            <label class="text-[11px] text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-allday"> весь день</label>
-            <label class="text-[11px] text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-remind" checked> напомнить в момент начала</label>
+            <label class="text-ui-11 text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-allday"> весь день</label>
+            <label class="text-ui-11 text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-remind" checked> напомнить в момент начала</label>
           </div>
           <div class="flex justify-end gap-2 px-4 py-3 border-t border-zinc-800">
             <button data-net-action="closeVcalModal" data-net-args='[]' class="px-3 py-1 border border-zinc-800 text-zinc-400 hover:text-white text-xs uppercase">Отмена</button>
@@ -645,7 +645,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
         <div id="vault-child-spaces" class="hidden"></div>
         <div id="tiles-grid"></div>
         <div class="flex justify-center pt-4">
-          <button id="vault-load-more" data-net-action="loadMoreVault" data-net-args='[]' class="hidden border border-zinc-800 bg-zinc-950 px-4 py-2 text-[11px] font-bold uppercase text-zinc-400 hover:border-teal-500 hover:text-teal-400">Показать ещё</button>
+          <button id="vault-load-more" data-net-action="loadMoreVault" data-net-args='[]' class="hidden border border-zinc-800 bg-zinc-950 px-4 py-2 text-ui-11 font-bold uppercase text-zinc-400 hover:border-teal-500 hover:text-teal-400">Показать ещё</button>
         </div>
       </div>
 
@@ -668,11 +668,11 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
           <button data-net-action="closeEditorView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
           <div class="flex items-center gap-3">
             {% if not is_readonly %}<button type="button" data-net-action="pickEditorImage" data-net-args='[]'
-                    class="text-[10px] text-zinc-500 hover:text-teal-400 uppercase font-bold"
+                    class="text-ui-10 text-zinc-500 hover:text-teal-400 uppercase font-bold"
                     title="Картинки, видео и звук. Можно и вставить (Ctrl+V) или перетащить в открытую заметку">＋ Медиа</button>
             <button type="button" id="vault-note-voice" data-net-action="openVoiceRecorder" data-net-args='[]'
-                    class="hidden text-[10px] text-zinc-500 hover:text-red-400 uppercase font-bold" title="Записать голосовую в эту заметку">● Голос</button>{% endif %}
-            <span class="text-[10px] text-teal-400 uppercase font-bold" id="auto-save-status">Сохранено</span>
+                    class="hidden text-ui-10 text-zinc-500 hover:text-red-400 uppercase font-bold" title="Записать голосовую в эту заметку">● Голос</button>{% endif %}
+            <span class="text-ui-10 text-teal-400 uppercase font-bold" id="auto-save-status">Сохранено</span>
           </div>
         </div>
         <input type="hidden" id="editor-id">
@@ -695,10 +695,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeMediaView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад</button>
           <div class="flex items-center gap-3">
-            <span class="text-[10px] text-teal-400 uppercase font-bold" id="media-save-status"></span>
+            <span class="text-ui-10 text-teal-400 uppercase font-bold" id="media-save-status"></span>
             {% if not is_readonly %}
             <a id="media-source-link" href="#" target="_blank" rel="noopener noreferrer"
-               class="text-[10px] text-zinc-500 hover:text-white uppercase font-bold">Открыть источник ↗</a>
+               class="text-ui-10 text-zinc-500 hover:text-white uppercase font-bold">Открыть источник ↗</a>
             {% endif %}
           </div>
         </div>
@@ -719,7 +719,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="view-sheet-container" class="hidden max-w-5xl mx-auto space-y-3 py-2">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeSheetView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
-          <span class="text-[10px] text-teal-400 uppercase font-bold" id="sheet-save-status">Сохранено</span>
+          <span class="text-ui-10 text-teal-400 uppercase font-bold" id="sheet-save-status">Сохранено</span>
         </div>
         <input type="hidden" id="sheet-id">
 
@@ -731,18 +731,18 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
           <button data-net-action="formatCell" data-net-args='["italic"]' class="tb-btn italic px-2 py-0.5 border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs rounded">I</button>
           <button data-net-action="formatCell" data-net-args='["strike"]' class="tb-btn line-through px-2 py-0.5 border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs rounded">S</button>
           <span class="text-zinc-700 mx-1">|</span>
-          <label class="text-[10px] text-zinc-500 font-bold uppercase">Шрифт:</label>
-          <select id="cell-font-size" data-net-action="changeCellFontSize" data-net-args='["$el.value"]' class="bg-zinc-950 text-white text-[10px] border border-zinc-800 px-1 py-0.5 rounded">
+          <label class="text-ui-10 text-zinc-500 font-bold uppercase">Шрифт:</label>
+          <select id="cell-font-size" data-net-action="changeCellFontSize" data-net-args='["$el.value"]' class="bg-zinc-950 text-white text-ui-10 border border-zinc-800 px-1 py-0.5 rounded">
             <option value="10px">10px</option>
             <option value="11px" selected>11px</option>
             <option value="13px">13px</option>
             <option value="15px">15px</option>
           </select>
           <span class="text-zinc-700 mx-1">|</span>
-          <button data-net-action="addSheetRow" data-net-args='[]' class="px-2 py-0.5 text-[10px] font-mono font-bold bg-zinc-800 hover:bg-teal-950 hover:text-teal-400 border border-zinc-700 hover:border-teal-500/50 rounded transition-colors" title="Добавить пустую строку">+ Строка</button>
-          <button data-net-action="addSheetColumn" data-net-args='[]' class="px-2 py-0.5 text-[10px] font-mono font-bold bg-zinc-800 hover:bg-teal-950 hover:text-teal-400 border border-zinc-700 hover:border-teal-500/50 rounded transition-colors" title="Добавить новую колонку">+ Колонка</button>
-          <button data-net-action="cleanEmptySheetRows" data-net-args='[]' class="px-2 py-0.5 text-[10px] font-mono font-bold bg-zinc-800 hover:bg-amber-950 hover:text-amber-400 border border-zinc-700 hover:border-amber-500/50 rounded transition-colors" title="Удалить все полностью пустые строки">Очистить пустые строки</button>
-          <button data-net-action="clearSheetTable" data-net-args='[]' class="px-2 py-0.5 text-[10px] font-mono font-bold bg-zinc-800 hover:bg-red-950 hover:text-red-400 border border-zinc-700 hover:border-red-500/50 rounded transition-colors" title="Очистить все данные из таблицы">Очистить таблицу</button>
+          <button data-net-action="addSheetRow" data-net-args='[]' class="px-2 py-0.5 text-ui-10 font-mono font-bold bg-zinc-800 hover:bg-teal-950 hover:text-teal-400 border border-zinc-700 hover:border-teal-500/50 rounded transition-colors" title="Добавить пустую строку">+ Строка</button>
+          <button data-net-action="addSheetColumn" data-net-args='[]' class="px-2 py-0.5 text-ui-10 font-mono font-bold bg-zinc-800 hover:bg-teal-950 hover:text-teal-400 border border-zinc-700 hover:border-teal-500/50 rounded transition-colors" title="Добавить новую колонку">+ Колонка</button>
+          <button data-net-action="cleanEmptySheetRows" data-net-args='[]' class="px-2 py-0.5 text-ui-10 font-mono font-bold bg-zinc-800 hover:bg-amber-950 hover:text-amber-400 border border-zinc-700 hover:border-amber-500/50 rounded transition-colors" title="Удалить все полностью пустые строки">Очистить пустые строки</button>
+          <button data-net-action="clearSheetTable" data-net-args='[]' class="px-2 py-0.5 text-ui-10 font-mono font-bold bg-zinc-800 hover:bg-red-950 hover:text-red-400 border border-zinc-700 hover:border-red-500/50 rounded transition-colors" title="Очистить все данные из таблицы">Очистить таблицу</button>
         </div>{% endif %}
 
         <div class="border border-zinc-800 overflow-x-auto bg-zinc-950">
@@ -764,16 +764,16 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
             </div>
 
             <div class="flex items-center border border-zinc-800 bg-zinc-950 px-1">
-              <button data-net-action="changeBrushSize" data-net-args='[-2]' class="px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-white font-bold">-</button>
+              <button data-net-action="changeBrushSize" data-net-args='[-2]' class="px-1.5 py-0.5 text-ui-10 text-zinc-400 hover:text-white font-bold">-</button>
               <input type="number" id="wb-brush-val" value="4" min="1" max="50" data-net-action="validateBrushSize" data-net-args='[]'
-                     class="w-8 text-center bg-black text-[10px] font-bold text-teal-400 focus:outline-none">
-              <button data-net-action="changeBrushSize" data-net-args='[2]' class="px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-white font-bold">+</button>
+                     class="w-8 text-center bg-black text-ui-10 font-bold text-teal-400 focus:outline-none">
+              <button data-net-action="changeBrushSize" data-net-args='[2]' class="px-1.5 py-0.5 text-ui-10 text-zinc-400 hover:text-white font-bold">+</button>
             </div>
 
             {% if not is_readonly %}<button data-net-action="clearWbCanvas" data-net-args='[]' class="tb-btn text-red-400 uppercase">Очистить все</button>
             <button data-net-action="addWhiteboardNode" data-net-args='[]' class="px-3 py-1 bg-teal-400 text-black font-black text-xs uppercase">+ Карточка</button>{% endif %}
 
-            <div class="flex items-center gap-1 border border-zinc-800 px-2 py-0.5 text-[10px] text-zinc-400">
+            <div class="flex items-center gap-1 border border-zinc-800 px-2 py-0.5 text-ui-10 text-zinc-400">
               <button data-net-action="zoomWb" data-net-args='[-0.1]' class="font-bold hover:text-white">-</button>
               <span id="wb-zoom-label" class="font-mono">100%</span>
               <button data-net-action="zoomWb" data-net-args='[0.1]' class="font-bold hover:text-white">+</button>
@@ -800,7 +800,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
         <div class="vault-gate-box" style="max-width:24rem;margin:0 auto;text-align:center">
           <div class="w-10 h-10 border border-zinc-800 mx-auto flex items-center justify-center"><span class="text-zinc-700 text-xl font-mono">∅</span></div>
           <div class="text-xs font-bold text-zinc-600 uppercase tracking-widest">Пространство пусто</div>
-          <div class="text-[11px] text-zinc-700">{% if is_shared %}В этой публикации нет доступных карточек{% elif is_readonly %}В офлайн-пакете нет доступных карточек{% else %}Перетащите сюда картинки, видео, голосовые или CSV, вставьте из буфера (Ctrl+V) или нажмите «+ Создать → Файлы…»{% endif %}</div>
+          <div class="text-ui-11 text-zinc-700">{% if is_shared %}В этой публикации нет доступных карточек{% elif is_readonly %}В офлайн-пакете нет доступных карточек{% else %}Перетащите сюда картинки, видео, голосовые или CSV, вставьте из буфера (Ctrl+V) или нажмите «+ Создать → Файлы…»{% endif %}</div>
         </div>
       </div>
 
@@ -872,28 +872,28 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <button data-net-action="closeWorkspaceModal" data-net-args='[]' class="text-zinc-500 hover:text-white text-sm">✕</button>
     </div>
     <div class="p-4 space-y-3">
-      <label class="text-[10px] text-zinc-500 uppercase font-bold">Название воркспейса</label>
+      <label class="text-ui-10 text-zinc-500 uppercase font-bold">Название воркспейса</label>
       <input type="text" id="ws-name-input" placeholder="Например: Идеи по работе" data-net-action="submitWorkspaceOnEnter"
              class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-1.5 text-xs text-white focus:outline-none">
 
       <div class="pt-2 border-t border-zinc-800 space-y-3">
-        <label class="flex items-center gap-2 text-[10px] text-zinc-500 uppercase font-bold cursor-pointer">
+        <label class="flex items-center gap-2 text-ui-10 text-zinc-500 uppercase font-bold cursor-pointer">
           <input type="checkbox" id="ws-sealed-input" data-net-action="toggleSealedFields" data-net-args='[]' class="accent-teal-400">
           Зашифровать воркспейс
         </label>
 
         <div id="ws-sealed-fields" class="hidden space-y-3">
           <div>
-            <label class="text-[10px] text-zinc-500 uppercase font-bold">Пароль</label>
+            <label class="text-ui-10 text-zinc-500 uppercase font-bold">Пароль</label>
             <input type="password" id="ws-passphrase-input" autocomplete="new-password" placeholder="Восстановить его будет невозможно"
                    class="w-full bg-black border border-zinc-800 focus:border-red-400 px-3 py-1.5 text-xs text-white focus:outline-none">
           </div>
           <div>
-            <label class="text-[10px] text-zinc-500 uppercase font-bold">Публичное название</label>
+            <label class="text-ui-10 text-zinc-500 uppercase font-bold">Публичное название</label>
             <input type="text" id="ws-public-name-input" placeholder="Видно, пока воркспейс заперт" maxlength="100"
                    class="w-full bg-black border border-zinc-800 focus:border-red-400 px-3 py-1.5 text-xs text-white focus:outline-none">
           </div>
-          <p class="text-[10px] text-red-400/80 leading-relaxed">
+          <p class="text-ui-10 text-red-400/80 leading-relaxed">
             Пароль нигде не сохраняется и не может быть восстановлен — это единственный способ открыть содержимое.
           </p>
         </div>
@@ -913,7 +913,7 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <p class="text-xs text-zinc-200 leading-relaxed">Пароль этого воркспейса. Он не восстанавливается и не подсказывается.</p>
       <input type="password" id="space-passphrase-input" autocomplete="current-password"
              class="w-full bg-black border border-zinc-800 focus:border-red-400 px-3 py-1.5 text-xs text-white focus:outline-none">
-      <p id="space-passphrase-error" class="hidden text-[10px] text-red-400">Неверный пароль</p>
+      <p id="space-passphrase-error" class="hidden text-ui-10 text-red-400">Неверный пароль</p>
     </div>
     <div class="flex justify-end gap-2 px-4 py-3 border-t border-zinc-800">
       <button id="space-passphrase-cancel" class="px-3 py-1 border border-zinc-800 text-zinc-400 hover:text-white text-xs uppercase">Отмена</button>
@@ -943,17 +943,17 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <button data-net-action="closeUnlockModal" data-net-args='[]' class="text-zinc-500 hover:text-white text-sm">✕</button>
     </div>
     <div class="p-4 space-y-3">
-      <p class="text-[10px] text-zinc-500 leading-relaxed">
+      <p class="text-ui-10 text-zinc-500 leading-relaxed">
         Воркспейс <b class="text-white" id="unlock-alias"></b>. Содержимое зашифровано.
       </p>
-      <p class="text-[10px] text-zinc-600 leading-relaxed">
+      <p class="text-ui-10 text-zinc-600 leading-relaxed">
         Ключ: <span class="text-zinc-400 font-mono" id="unlock-fingerprint">…</span>.
         Сверьте с расширением перед вводом пароля.
       </p>
       <input type="password" id="unlock-passphrase-input" autocomplete="current-password" placeholder="Пароль"
              data-net-action="submitUnlockOnEnter"
              class="w-full bg-black border border-zinc-800 focus:border-red-400 px-3 py-1.5 text-xs text-white focus:outline-none">
-      <p id="unlock-error" class="hidden text-[10px] text-red-400">Неверный пароль</p>
+      <p id="unlock-error" class="hidden text-ui-10 text-red-400">Неверный пароль</p>
     </div>
     <div class="flex justify-end gap-2 px-4 py-3 border-t border-zinc-800">
       <button data-net-action="closeUnlockModal" data-net-args='[]' class="px-3 py-1 border border-zinc-800 text-zinc-400 hover:text-white text-xs uppercase">Отмена</button>
@@ -971,17 +971,17 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
     </div>
     <div class="p-4 space-y-3">
       <div class="space-y-1">
-        <label class="text-[10px] text-zinc-500 uppercase font-bold">URL Ссылка</label>
+        <label class="text-ui-10 text-zinc-500 uppercase font-bold">URL Ссылка</label>
         <input type="url" id="link-url-input" placeholder="https://..." data-net-action="submitLinkOnEnter"
                class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-1.5 text-xs text-white focus:outline-none">
       </div>
       <div class="space-y-1">
-        <label class="text-[10px] text-zinc-500 uppercase font-bold">Название (необязательно)</label>
+        <label class="text-ui-10 text-zinc-500 uppercase font-bold">Название (необязательно)</label>
         <input type="text" id="link-title-input" placeholder="Оставьте пустым если не нужно"
                class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-1.5 text-xs text-white focus:outline-none">
       </div>
       <div class="space-y-1">
-        <label class="text-[10px] text-zinc-500 uppercase font-bold">Публичное название</label>
+        <label class="text-ui-10 text-zinc-500 uppercase font-bold">Публичное название</label>
         <input type="text" id="link-public-title-input" placeholder="Видно, пока воркспейс заперт"
                class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-1.5 text-xs text-white focus:outline-none">
       </div>
@@ -2463,18 +2463,18 @@ function siteMetaHtml(item) {
       const chips = value
         .map(item => `<span class="px-2 py-0.5 rounded-full border border-zinc-800 bg-zinc-900 text-zinc-300">${escapeHtml(String(item))}</span>`)
         .join('');
-      if (chips) parts.push(`<div class="flex flex-wrap gap-1 items-baseline"><span class="text-[10px] font-mono uppercase text-zinc-600">${label}</span>${chips}</div>`);
+      if (chips) parts.push(`<div class="flex flex-wrap gap-1 items-baseline"><span class="text-ui-10 font-mono uppercase text-zinc-600">${label}</span>${chips}</div>`);
       continue;
     }
     parts.push(
-      `<div class="flex gap-2 items-baseline"><span class="text-[10px] font-mono uppercase text-zinc-600">${label}</span>` +
+      `<div class="flex gap-2 items-baseline"><span class="text-ui-10 font-mono uppercase text-zinc-600">${label}</span>` +
       `<span class="text-xs text-zinc-300 break-words">${escapeHtml(String(value))}</span></div>`
     );
   }
   if (!parts.length) return '';
   const where = item.site ? ` · ${escapeHtml(String(item.site))}` : '';
   return `<div class="text-left space-y-1">${parts.join('')}</div>` +
-    `<div class="text-[10px] font-mono text-zinc-700 pt-1">правило capture${where}</div>`;
+    `<div class="text-ui-10 font-mono text-zinc-700 pt-1">правило capture${where}</div>`;
 }
 
 
@@ -2820,7 +2820,7 @@ function tileFooterHtml(item, itemId, openAction, framed) {
     ? ''
     : `<button data-net-action="openMoveCardMenuFromTile" data-net-args='[${itemId}]' class="hover:text-teal-400 uppercase" title="Переместить в другое пространство">⇄</button>`;
   return `
-  <div class="flex items-center justify-between text-[10px] text-zinc-600 ${framed ? 'px-3 py-2 mt-2' : 'pt-2 mt-1'} border-t border-zinc-900">
+  <div class="flex items-center justify-between text-ui-10 text-zinc-600 ${framed ? 'px-3 py-2 mt-2' : 'pt-2 mt-1'} border-t border-zinc-900">
     <div class="flex items-center gap-2">
       ${pin}
       <span>${escapeHtml(dateStr)}</span>
@@ -2924,11 +2924,11 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
       // A poster is best-effort; the card must still read as a video without
       // one, and the play glyph must not be drawn twice.
       badge = duration
-        ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-black/80 text-[10px] font-mono text-white">${escapeHtml(duration)}</span>`
+        ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-black/80 text-ui-10 font-mono text-white">${escapeHtml(duration)}</span>`
         : '';
       fallback = '▶';
     } else {
-      badge = `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-black/80 text-[10px] font-mono ${failed ? 'text-red-400' : 'text-zinc-400'}">${escapeHtml(failed ? 'ошибка' : 'загрузка')}</span>`;
+      badge = `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-black/80 text-ui-10 font-mono ${failed ? 'text-red-400' : 'text-zinc-400'}">${escapeHtml(failed ? 'ошибка' : 'загрузка')}</span>`;
       fallback = escapeHtml(statusLabel(item.media_status));
     }
   }
@@ -2939,7 +2939,7 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
          style="min-height: 120px" data-net-action="${openAction}" data-net-args='[${itemId}]'>
       ${displayImg
         ? vaultImgTag(item, displayImg, 'w-full h-auto max-h-[420px] object-contain block mx-auto')
-        : `<div class="text-[10px] text-zinc-600 font-mono px-4 py-10 text-center">${fallback}</div>`}
+        : `<div class="text-ui-10 text-zinc-600 font-mono px-4 py-10 text-center">${fallback}</div>`}
       ${badge}
     </div>
     ${caption ? `<div class="px-3 pt-2 text-xs text-zinc-200 truncate cursor-pointer hover:text-teal-400" data-net-action="${openAction}" data-net-args='[${itemId}]'>${escapeHtml(caption)}</div>` : ''}
@@ -3151,7 +3151,7 @@ function renderSheetCanvas() {
     html += `<th class="sheet-header">
       <div class="flex items-center justify-between px-1">
         <input type="text" value="${escapeAttr(h)}" ${readOnlyMode ? 'readonly' : `data-net-action="updateHeader" data-net-args='[${colIdx},"$el.value"]' data-net-on="change"`} class="cell-edit font-bold text-teal-400">
-        ${readOnlyMode ? '' : `<button data-net-action="deleteColumn" data-net-args='[${colIdx}]' class="col-del-btn text-[10px]" title="Удалить колонку">✕</button>`}
+        ${readOnlyMode ? '' : `<button data-net-action="deleteColumn" data-net-args='[${colIdx}]' class="col-del-btn text-ui-10" title="Удалить колонку">✕</button>`}
       </div>
     </th>`;
   });
@@ -3159,10 +3159,10 @@ function renderSheetCanvas() {
 
   activeSheetData.rows.forEach((row, rowIdx) => {
     html += `<tr>
-      <td class="text-center text-zinc-600 font-bold text-[9px] bg-zinc-950">
+      <td class="text-center text-zinc-600 font-bold text-ui-9 bg-zinc-950">
         <div class="flex items-center justify-between px-1">
           <span>${rowIdx + 1}</span>
-          ${readOnlyMode ? '' : `<button data-net-action="deleteRow" data-net-args='[${rowIdx}]' class="row-del-btn text-[9px]" title="Удалить строку">✕</button>`}
+          ${readOnlyMode ? '' : `<button data-net-action="deleteRow" data-net-args='[${rowIdx}]' class="row-del-btn text-ui-9" title="Удалить строку">✕</button>`}
         </div>
       </td>`;
     row.forEach((cell, colIdx) => {
@@ -3361,8 +3361,8 @@ function renderWhiteboardNodes() {
     return `
     <div class="wb-node" id="wb-node-${idx}" style="left:${x}px; top:${y}px;" data-wb-node="${idx}">
       <div class="flex justify-between items-center pb-1 mb-1 border-b border-zinc-800">
-        <span class="text-[9px] text-zinc-500 font-bold">CARD #${idx + 1}</span>
-        ${readOnlyMode ? '' : `<button data-net-action="deleteWbNode" data-net-args='[${idx}]' class="text-zinc-600 hover:text-red-400 text-[10px]">✕</button>`}
+        <span class="text-ui-9 text-zinc-500 font-bold">CARD #${idx + 1}</span>
+        ${readOnlyMode ? '' : `<button data-net-action="deleteWbNode" data-net-args='[${idx}]' class="text-zinc-600 hover:text-red-400 text-ui-10">✕</button>`}
       </div>
       <textarea ${readOnlyMode ? 'readonly' : `data-net-action="updateWbNodeText" data-net-args='[${idx},"$el.value"]' data-net-on="input"`} class="w-full bg-transparent text-xs text-white resize-none border-none focus:outline-none">${escapeHtml(node.text || '')}</textarea>
     </div>
@@ -5328,7 +5328,7 @@ function vaultSidebarRow(collection, depth, hasChildren) {
     // A locked workspace shows the lock only: even the card count is
     // information the owner chose to keep out of the sidebar.
     const count = document.createElement('span');
-    count.className = 'text-[9px] text-zinc-600 font-bold';
+    count.className = 'text-ui-9 text-zinc-600 font-bold';
     count.textContent = collection.items_count;
     right.append(count);
   }
@@ -6433,7 +6433,7 @@ function refreshVaultCalendar() {
     .catch(function (e) {
       vcalLoading = false;
       document.getElementById('vcal-grid').innerHTML =
-        '<div style="padding:1rem;text-align:center;font-size:11px;color:#71717a">' +
+        '<div style="padding:1rem;text-align:center;font-size:11px;color:rgb(var(--ns-zinc-500))">' +
         escapeHtml((e && e.message) || 'Календарь недоступен') + '</div>';
     });
 }
@@ -6629,7 +6629,7 @@ function openVcalPop(key, anchor) {
   }).join('') + cell.tasks.map(function (t) {
     return NSC.pillHTML('task', t, vcalSpaceColor(t), {});
   }).join('');
-  if (!rows) rows = '<div style="font-size:11px;color:#71717a;padding:4px 0">Нет событий</div>';
+  if (!rows) rows = '<div style="font-size:11px;color:rgb(var(--ns-zinc-500));padding:4px 0">Нет событий</div>';
   // Create entry point lives in the sheet too, so a phone thumb never has to
   // reach the panel header.
   body.innerHTML = rows +

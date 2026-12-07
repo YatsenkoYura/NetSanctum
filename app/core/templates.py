@@ -11,6 +11,7 @@ from starlette.templating import Jinja2Templates
 
 from app.core.modules import module_registry
 from app.core.template_globals import DEFERRED_GLOBALS
+from app.core.ui_theme import theme_context
 
 # ── Base paths ───────────────────────────────────────────
 _CORE_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"  # app/core/templates/
@@ -59,7 +60,9 @@ def create_templates() -> Jinja2Templates:
     all_dirs.extend(module_registry.template_dirs())
 
     # Jinja2Templates accepts a single directory or we build a custom loader
-    templates = Jinja2Templates(directory=[str(d) for d in all_dirs], context_processors=[deferred_globals])
+    templates = Jinja2Templates(
+        directory=[str(d) for d in all_dirs], context_processors=[deferred_globals, theme_context]
+    )
 
     register_globals(templates.env)
 

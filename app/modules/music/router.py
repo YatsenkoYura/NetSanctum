@@ -636,13 +636,13 @@ async def get_playlist_library_ui(
     for song in songs:
         is_added = song.id in in_playlist_ids
         btn = (
-            f'<span class="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-2 py-0.5">{escape(_t("in_list", lang))}</span>'
+            f'<span class="text-ui-10 font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-2 py-0.5">{escape(_t("in_list", lang))}</span>'
             if is_added
             else f"""
         <button hx-post="/music/ui/playlists/{playlist_id}/songs/{song.id}"
                 hx-target="this"
                 hx-swap="outerHTML"
-                class="text-[10px] font-mono text-emerald-400 border border-emerald-500/30 bg-emerald-950/20 px-2 py-0.5 hover:bg-emerald-500 hover:text-black transition-all">
+                class="text-ui-10 font-mono text-emerald-400 border border-emerald-500/30 bg-emerald-950/20 px-2 py-0.5 hover:bg-emerald-500 hover:text-black transition-all">
             {escape(_t("add", lang))}
         </button>
         """
@@ -668,7 +668,7 @@ async def get_playlist_library_ui(
             {cover_html}
             <div class="flex-1 min-w-0">
                 <div class="text-xs font-semibold text-zinc-200 truncate" title="{escaped_title}">{escaped_title}</div>
-                <div class="text-[10px] text-zinc-500 truncate">{escaped_author}</div>
+                <div class="text-ui-10 text-zinc-500 truncate">{escaped_author}</div>
             </div>
             <div class="flex-shrink-0">
                 {btn}
@@ -701,7 +701,7 @@ async def add_song_to_playlist_ui(
     exists_res = await db.execute(exists_stmt)
     if exists_res.scalar_one_or_none():
         return HTMLResponse(
-            f'<span class="text-zinc-500 font-mono text-[10px]">{escape(_t("in_list", lang))}</span>'
+            f'<span class="text-zinc-500 font-mono text-ui-10">{escape(_t("in_list", lang))}</span>'
         )
 
     pos_stmt = select(func.coalesce(func.max(PlaylistSong.position), -1)).where(
@@ -721,7 +721,7 @@ async def add_song_to_playlist_ui(
     await db.commit()
 
     response = HTMLResponse(
-        f'<span class="text-emerald-400 font-bold font-mono text-[10px]">{escape(_t("added", lang))}</span>'
+        f'<span class="text-emerald-400 font-bold font-mono text-ui-10">{escape(_t("added", lang))}</span>'
     )
     response.headers["HX-Trigger"] = "reloadPlaylistDetail"
     return response
@@ -798,10 +798,10 @@ async def active_downloads_ui(request: Request, user=Depends(get_current_user)):
         html += f'''
         <div class="border border-zinc-800 bg-zinc-950 p-2 flex flex-col gap-1">
             <div class="flex justify-between items-center">
-                <span class="text-[10px] font-mono text-emerald-400 truncate max-w-[200px]" title="{title}">{title}</span>
+                <span class="text-ui-10 font-mono text-emerald-400 truncate max-w-[200px]" title="{title}">{title}</span>
                 <button hx-delete="/music/ui/downloads/{task_id}" hx-swap="outerHTML" class="text-red-500 hover:text-red-400 font-bold ml-2">❌</button>
             </div>
-            <div class="flex justify-between items-center text-[9px] font-mono text-zinc-500">
+            <div class="flex justify-between items-center text-ui-9 font-mono text-zinc-500">
                 <span>{status}</span>
                 <span>{progress}</span>
             </div>

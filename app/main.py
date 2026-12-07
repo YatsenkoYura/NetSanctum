@@ -26,6 +26,7 @@ from app.core.observability import configure_observability, process_role
 from app.core.realtime import realtime_hub
 from app.core.security import OwnerUser, get_current_user
 from app.core.templates import templates
+from app.core.ui_theme import THEME_IDS, save_theme
 
 settings = get_settings()
 configure_observability(process_role("web"))
@@ -307,6 +308,19 @@ async def set_language(lang: str = Form("en"), next_url: str = Form("/dashboard"
         max_age=31536000,  # 1 year
     )
     return response
+
+
+@app.post("/set-theme", include_in_schema=False)
+async def set_theme(request: Request, theme: str = Form(...), next_url: str = Form("/dashboard")):
+    """Choose the interface theme for the owner and for every shared page."""
+    if not await _get_user_from_cookie(request):
+        return RedirectResponse(url="/auth/login-page", status_code=303)
+    if theme not in THEME_IDS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown theme")
+    if not next_url.startswith("/") or next_url.startswith("//"):
+        next_url = "/dashboard"
+    save_theme(theme)
+    return RedirectResponse(url=next_url, status_code=303)
 
 
 @app.get("/health", tags=["System"])

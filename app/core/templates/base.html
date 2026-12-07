@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{% if lang %}{{ lang }}{% else %}en{% endif %}" class="antialiased">
+<html lang="{% if lang %}{{ lang }}{% else %}en{% endif %}" data-theme="{{ ui_theme|default('brutal') }}" class="antialiased">
 
 <head>
     <meta charset="UTF-8">
@@ -8,7 +8,7 @@
     <meta name="description" content="NetSanctum — Modular Monolith Control Panel">
 
     <!-- Precompiled Tailwind CSS (local and offline-safe) -->
-    <link rel="stylesheet" href="/static/tailwind.css?v=5b906b1">
+    <link rel="stylesheet" href="/static/tailwind.css?v=themes1">
 
     <!-- Google Fonts (Asynchronous fallback to prevent offline blocking) -->
     <link rel="stylesheet"
@@ -21,33 +21,7 @@
     {% include "media_player_script.html" %}
 
     <style>
-        * {
-            font-family: 'Inter', system-ui, sans-serif;
-        }
-
-        code,
-        pre,
-        .font-mono {
-            font-family: 'JetBrains Mono', 'Fira Code', monospace;
-        }
-
-        /* Premium Minimal Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #000;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #27272a;
-            border: 1px solid #000;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #2dd4bf;
-        }
+        /* Fonts, scrollbars and colour scheme come from the theme, in tailwind.css. */
 
         /* HTMX Loading Indicator */
         .htmx-indicator {
@@ -95,14 +69,14 @@
             z-index: 45;
             width: min(22rem, calc(100vw - 2rem));
             overflow: hidden;
-            border: 2px solid #27272a;
-            background: rgb(9 9 11 / 0.96);
-            box-shadow: 0 20px 40px rgb(0 0 0 / 0.5);
+            border: 2px solid rgb(var(--ns-zinc-800));
+            background: rgb(var(--ns-zinc-950) / 0.96);
+            box-shadow: 0 20px 40px rgb(var(--ns-black) / 0.5);
         }
 
         #persistent-video-host {
             aspect-ratio: 16 / 9;
-            background: #000;
+            background: rgb(var(--ns-black));
         }
 
         #persistent-video-host video {
@@ -144,6 +118,7 @@
       stopPropagation: function () { window.netSanctumEvent.stopPropagation(); },
       setPrintMedia: function () { this.media = 'all'; },
       submitLanguageForm: function () { this.form.requestSubmit(); },
+      submitForm: function () { this.form.requestSubmit(); },
       navigateSelect: function () {
         const value = this.value;
         if (value && !window.netSanctumNavigate?.(value)) window.location.href = value;
@@ -198,17 +173,17 @@
                         </summary>
                         <div class="absolute left-0 top-full mt-1 min-w-44 bg-zinc-950 border border-zinc-800 shadow-xl z-50">
                             <a href="/dashboard"
-                                class="block px-3 py-1.5 text-[11px] font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
+                                class="block px-3 py-1.5 text-ui-11 font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
                                 {% if lang == 'ru' %}Конфигурация{% else %}Configuration{% endif %}
                             </a>
                             <a href="/settings/ui/database"
-                                class="block px-3 py-1.5 text-[11px] font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
+                                class="block px-3 py-1.5 text-ui-11 font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
                                 {% if lang == 'ru' %}База данных{% else %}Database{% endif %}
                             </a>
                             {% if navigation_modules %}
                             {% for mod in navigation_modules if mod.name in ('storage', 'sharing') %}
                             <a href="{{ mod.dashboard_url }}"
-                                class="block px-3 py-1.5 text-[11px] font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
+                                class="block px-3 py-1.5 text-ui-11 font-mono font-bold text-zinc-300 hover:bg-zinc-900 hover:text-teal-400 uppercase">
                                 {% if lang == 'ru' %}{{ mod.title_ru }}{% else %}{{ mod.title_en }}{% endif %}
                             </a>
                             {% endfor %}
@@ -267,6 +242,20 @@
                     </select>
                 </form>
 
+                {% if user and ui_themes %}
+                <form method="post" action="/set-theme">
+                    <input type="hidden" name="next_url" value="{{ request.url.path }}">
+                    <select name="theme" data-net-action="submitForm"
+                        title="{% if lang == 'ru' %}Тема оформления{% else %}Theme{% endif %}"
+                        aria-label="{% if lang == 'ru' %}Тема оформления{% else %}Theme{% endif %}"
+                        class="bg-black border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 font-mono text-xs px-2 py-1.5 rounded-none focus:outline-none focus:border-teal-400 transition-colors cursor-pointer select-none">
+                        {% for theme in ui_themes %}
+                        <option value="{{ theme.id }}" {% if theme.id == ui_theme %}selected{% endif %}>{% if lang == 'ru' %}{{ theme.title_ru }}{% else %}{{ theme.title_en }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                {% endif %}
+
                 {% if user %}
                 <form method="post" action="/auth/logout-page">
                     <button type="submit"
@@ -287,8 +276,8 @@
     <section id="global-video-player" class="hidden" aria-label="Video mini-player">
         <div class="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2">
             <div class="min-w-0">
-                <div id="global-video-kind" class="font-mono text-[8px] font-bold uppercase tracking-widest text-teal-400">Video</div>
-                <div id="global-video-title" class="truncate text-[11px] font-semibold text-zinc-200">Now playing</div>
+                <div id="global-video-kind" class="font-mono text-ui-8 font-bold uppercase tracking-widest text-teal-400">Video</div>
+                <div id="global-video-title" class="truncate text-ui-11 font-semibold text-zinc-200">Now playing</div>
             </div>
             <button type="button" data-net-action="persistentPlayerClose"
                     class="flex h-8 w-8 shrink-0 items-center justify-center border border-zinc-700 text-zinc-400 hover:border-red-500 hover:text-red-400"
@@ -305,7 +294,7 @@
             data-net-action="musicToggleCollapse">
             <div class="flex items-center gap-2">
                 <div class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></div>
-                <span id="gp-header-text" class="text-[9px] font-mono text-zinc-400 uppercase tracking-widest">Now
+                <span id="gp-header-text" class="text-ui-9 font-mono text-zinc-400 uppercase tracking-widest">Now
                     Playing</span>
             </div>
             <div class="flex items-center gap-2">
@@ -322,14 +311,14 @@
                 <img id="gp-cover" src="" class="w-16 h-16 rounded-lg object-cover bg-zinc-900 shadow-md">
                 <div class="flex-1 min-w-0 flex flex-col justify-center">
                     <div id="gp-title" class="text-sm font-semibold text-white truncate leading-tight"></div>
-                    <div id="gp-artist" class="text-[11px] text-zinc-400 truncate mt-1"></div>
+                    <div id="gp-artist" class="text-ui-11 text-zinc-400 truncate mt-1"></div>
                 </div>
             </div>
 
             <!-- Controls -->
             <div class="flex flex-col gap-3">
                 <!-- Progress -->
-                <div class="flex items-center gap-3 text-[9px] font-mono text-zinc-500">
+                <div class="flex items-center gap-3 text-ui-9 font-mono text-zinc-500">
                     <span id="gp-time-current" class="w-8 text-right">0:00</span>
                     <div class="flex-1 h-1.5 bg-zinc-900 rounded-full cursor-pointer relative overflow-hidden group hover:h-2 transition-all"
                         data-net-action="musicSeek">

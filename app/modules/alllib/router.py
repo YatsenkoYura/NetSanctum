@@ -690,7 +690,7 @@ async def get_library_ui(
             badge_cls = "border-green-400 text-green-400"
             type_key = "type_anime"
 
-        type_badge = f'<span class="text-[8px] uppercase tracking-wider font-mono border px-1 py-0.5 rounded-sm {badge_cls}">{_t(type_key, lang)}</span>'
+        type_badge = f'<span class="text-ui-8 uppercase tracking-wider font-mono border px-1 py-0.5 rounded-sm {badge_cls}">{_t(type_key, lang)}</span>'
 
         # Map site_id to format slug
         fmt_slug = m.media_type
@@ -728,16 +728,16 @@ async def get_library_ui(
                     <button hx-get="/alllib/ui/novel/{m.id}{pkg_suffix}" hx-target="#tab-content-library" hx-swap="innerHTML" class="text-left cursor-pointer block w-full">
                         <h3 class="text-xs font-bold text-zinc-100 line-clamp-2 hover:text-teal-400 transition-colors" title="{safe_title}">{safe_title}</h3>
                     </button>
-                    <p class="text-[9px] text-zinc-500 font-mono mt-0.5 truncate">{display_name}</p>
+                    <p class="text-ui-9 text-zinc-500 font-mono mt-0.5 truncate">{display_name}</p>
                 </div>
 
                 <div class="mt-3 sm:mt-4">
                     <div class="flex items-center justify-between border-t border-zinc-900/80 pt-2 mb-2">
-                        <span class="text-[9px] font-mono text-zinc-500">{ch_count} {_t("chapters_count", lang)}</span>
+                        <span class="text-ui-9 font-mono text-zinc-500">{ch_count} {_t("chapters_count", lang)}</span>
                     </div>
 
                     <button hx-get="/alllib/ui/novel/{m.id}{pkg_suffix}" hx-target="#tab-content-library" hx-swap="innerHTML"
-                       class="w-full text-center bg-teal-400 text-black border border-teal-400 font-mono font-bold text-[10px] uppercase py-2 transition-all block hover:bg-black hover:text-teal-400 cursor-pointer">
+                       class="w-full text-center bg-teal-400 text-black border border-teal-400 font-mono font-bold text-ui-10 uppercase py-2 transition-all block hover:bg-black hover:text-teal-400 cursor-pointer">
                         {_t("details", lang)}
                     </button>
                 </div>
@@ -838,7 +838,7 @@ async def get_chapter_ui(
                         <div class="progress-bar h-full bg-teal-400 w-0"></div>
                     </div>
                     <!-- Controls Row -->
-                    <div class="flex justify-between items-center text-[10px] font-mono text-zinc-300">
+                    <div class="flex justify-between items-center text-ui-10 font-mono text-zinc-300">
                         <div class="flex items-center gap-4">
                             <!-- Play button -->
                             <button onclick="toggleCustomPlay('anime-video-player')" class="play-btn font-bold hover:text-teal-400 transition-colors uppercase p-1">
@@ -863,13 +863,13 @@ async def get_chapter_ui(
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 </button>
                                 <!-- Settings Dropdown -->
-                                <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-[10px] shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
+                                <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-ui-10 shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
                                     <div class="mb-2 flex items-center justify-between border-b border-zinc-800 pb-2"><span class="font-bold uppercase text-teal-400">Player settings</span><button type="button" onclick="toggleSettingsMenu('anime-video-player')" class="px-2 py-1 text-zinc-400 hover:text-white">&times;</button></div>
                                     <label class="mb-2 flex min-h-9 items-center justify-between gap-3 border-b border-zinc-900 pb-2 text-zinc-400"><span class="font-bold uppercase tracking-wider">Autoplay next</span><input data-player-autoplay="alllib-anime" type="checkbox" onchange="setAnimeAutoplay(this.checked)" class="h-4 w-4 accent-teal-400"></label>
                                     <!-- Speed Section -->
                                     <div class="px-2 pb-1.5 text-left">
-                                        <span class="text-zinc-500 font-bold block uppercase tracking-wider text-[8px] mb-1">Speed</span>
-                                        <select onchange="changeSpeedCustom(event, 'anime-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-[10px] focus:outline-none">
+                                        <span class="text-zinc-500 font-bold block uppercase tracking-wider text-ui-8 mb-1">Speed</span>
+                                        <select onchange="changeSpeedCustom(event, 'anime-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-ui-10 focus:outline-none">
                                             <option value="0.25">0.25x</option>
                                             <option value="0.5">0.5x</option>
                                             <option value="1" selected>1.0x (Normal)</option>
@@ -1041,17 +1041,17 @@ async def get_active_downloads_ui(
         <div class="border border-zinc-800 bg-zinc-950 p-3 flex flex-col gap-2">
             <div class="flex justify-between items-start">
                 <div class="min-w-0">
-                    <span class="text-[10px] font-mono text-teal-400 truncate block max-w-[400px]" title="{title}">{title}</span>
-                    <span class="text-[9px] font-mono text-zinc-600 block mt-0.5 truncate max-w-[400px]">{url}</span>
+                    <span class="text-ui-10 font-mono text-teal-400 truncate block max-w-[400px]" title="{title}">{title}</span>
+                    <span class="text-ui-9 font-mono text-zinc-600 block mt-0.5 truncate max-w-[400px]">{url}</span>
                 </div>
                 <button hx-delete="/alllib/api/tasks/{task_id}"
                         hx-swap="outerHTML"
-                        class="text-[10px] text-red-500 font-mono hover:text-red-400 font-bold ml-4 cursor-pointer">
+                        class="text-ui-10 text-red-500 font-mono hover:text-red-400 font-bold ml-4 cursor-pointer">
                     ❌
                 </button>
             </div>
             <div>
-                <div class="flex justify-between text-[9px] font-mono text-zinc-500 mb-1">
+                <div class="flex justify-between text-ui-9 font-mono text-zinc-500 mb-1">
                     <span>{status_text}</span>
                     <span>{progress_val}</span>
                 </div>

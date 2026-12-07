@@ -6,19 +6,19 @@
   <header class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
     <div>
       <h1 id="page-title" class="text-base font-bold uppercase tracking-wider text-zinc-100">Подключение аккаунта</h1>
-      <p class="mt-1 font-sans text-[11px] text-zinc-500">Укажите IMAP/SMTP данные почтового ящика. После сохранения вы вернётесь в почту.</p>
+      <p class="mt-1 font-sans text-ui-11 text-zinc-500">Укажите IMAP/SMTP данные почтового ящика. После сохранения вы вернётесь в почту.</p>
     </div>
-    <a href="/mail" class="rounded border border-zinc-700 px-3 py-1.5 text-[11px] text-zinc-300 hover:bg-zinc-800">← Назад к почте</a>
+    <a href="/mail" class="rounded border border-zinc-700 px-3 py-1.5 text-ui-11 text-zinc-300 hover:bg-zinc-800">← Назад к почте</a>
   </header>
 
   <form id="account-form" class="space-y-4 rounded border border-zinc-800 bg-zinc-900/40 p-5">
     <div class="grid gap-4 md:grid-cols-2">
       <label class="block space-y-1 md:col-span-2">
-        <span class="text-[11px] text-zinc-500">Название (необязательно)</span>
+        <span class="text-ui-11 text-zinc-500">Название (необязательно)</span>
         <input id="acc-name" class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="Личная почта / Работа">
       </label>
       <label class="block space-y-1 md:col-span-2">
-        <span class="text-[11px] text-zinc-500">Email аккаунта</span>
+        <span class="text-ui-11 text-zinc-500">Email аккаунта</span>
         <input id="acc-email" type="email" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="you@example.com">
       </label>
     </div>
@@ -26,32 +26,32 @@
     <div class="border-t border-zinc-800 pt-4">
       <h2 class="mb-3 text-sm font-semibold text-zinc-100">IMAP (входящие)</h2>
       <div class="grid gap-4 md:grid-cols-2">
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">IMAP host</span><input id="acc-imap-host" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="imap.example.com"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">IMAP port</span><input id="acc-imap-port" type="number" value="993" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">IMAP username</span><input id="acc-imap-user" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">IMAP password / app password</span><input id="acc-imap-pass" type="password" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="flex items-center gap-2 text-[11px] text-zinc-400 md:col-span-2"><input id="acc-imap-ssl" type="checkbox" checked> Использовать SSL (обычно порт 993)</label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">IMAP host</span><input id="acc-imap-host" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="imap.example.com"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">IMAP port</span><input id="acc-imap-port" type="number" value="993" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">IMAP username</span><input id="acc-imap-user" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">IMAP password / app password</span><input id="acc-imap-pass" type="password" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="flex items-center gap-2 text-ui-11 text-zinc-400 md:col-span-2"><input id="acc-imap-ssl" type="checkbox" checked> Использовать SSL (обычно порт 993)</label>
       </div>
     </div>
 
     <div class="border-t border-zinc-800 pt-4">
       <h2 class="mb-3 text-sm font-semibold text-zinc-100">SMTP (исходящие)</h2>
       <div class="grid gap-4 md:grid-cols-2">
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">SMTP host</span><input id="acc-smtp-host" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="smtp.example.com"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">SMTP port</span><input id="acc-smtp-port" type="number" value="587" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">SMTP username</span><input id="acc-smtp-user" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="block space-y-1"><span class="text-[11px] text-zinc-500">SMTP password / app password</span><input id="acc-smtp-pass" type="password" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
-        <label class="flex items-center gap-2 text-[11px] text-zinc-400 md:col-span-2"><input id="acc-smtp-tls" type="checkbox" checked> Использовать TLS/STARTTLS (порт 465 = SSL)</label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">SMTP host</span><input id="acc-smtp-host" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2" placeholder="smtp.example.com"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">SMTP port</span><input id="acc-smtp-port" type="number" value="587" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">SMTP username</span><input id="acc-smtp-user" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="block space-y-1"><span class="text-ui-11 text-zinc-500">SMTP password / app password</span><input id="acc-smtp-pass" type="password" required class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2"></label>
+        <label class="flex items-center gap-2 text-ui-11 text-zinc-400 md:col-span-2"><input id="acc-smtp-tls" type="checkbox" checked> Использовать TLS/STARTTLS (порт 465 = SSL)</label>
       </div>
     </div>
 
-    <label class="flex items-center gap-2 border-t border-zinc-800 pt-4 text-[11px] text-zinc-400"><input id="acc-active" type="checkbox" checked> Проверять новые письма в фоне (раз в 5 минут)</label>
+    <label class="flex items-center gap-2 border-t border-zinc-800 pt-4 text-ui-11 text-zinc-400"><input id="acc-active" type="checkbox" checked> Проверять новые письма в фоне (раз в 5 минут)</label>
 
     <div class="flex flex-wrap items-center gap-3 border-t border-zinc-800 pt-4">
       <button type="submit" id="submit-btn" class="rounded bg-teal-500 px-4 py-2 font-semibold text-black hover:bg-teal-400">Подключить аккаунт</button>
       <a href="/mail" class="rounded border border-zinc-700 px-4 py-2 text-zinc-300 hover:bg-zinc-800">Отмена</a>
       <button type="button" id="delete-btn" class="hidden ml-auto rounded border border-rose-900/60 px-4 py-2 text-rose-400 hover:bg-rose-950/40">Отключить ящик</button>
-      <span id="status" class="w-full break-words text-[11px] text-zinc-500"></span>
+      <span id="status" class="w-full break-words text-ui-11 text-zinc-500"></span>
     </div>
   </form>
 </div>
@@ -87,7 +87,7 @@
 
   function say(text, tone = 'text-zinc-500') {
     status.textContent = text;
-    status.className = `w-full break-words text-[11px] ${tone}`;
+    status.className = `w-full break-words text-ui-11 ${tone}`;
   }
 
   // The stored password is never sent back, so an empty box means "keep it".

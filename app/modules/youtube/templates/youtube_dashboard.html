@@ -10,7 +10,7 @@
                 <h2 class="font-mono text-sm font-bold uppercase text-white">{{ _('youtube', 'account_mode') }}</h2>
                 <p class="mt-1 max-w-3xl text-xs text-zinc-500">{{ _('youtube', 'login_help') }}</p>
             </div>
-            <button id="youtube-account-disconnect" type="button" class="hidden min-h-10 w-full border border-zinc-700 px-4 py-2 font-mono text-[10px] uppercase text-zinc-400 hover:border-teal-400 hover:text-teal-400 sm:w-auto">{{ _('youtube', 'disconnect') }}</button>
+            <button id="youtube-account-disconnect" type="button" class="hidden min-h-10 w-full border border-zinc-700 px-4 py-2 font-mono text-ui-10 uppercase text-zinc-400 hover:border-teal-400 hover:text-teal-400 sm:w-auto">{{ _('youtube', 'disconnect') }}</button>
         </div>
         <netsanctum-browser id="youtube-account-browser"
                             data-policy-id="youtube.account"
@@ -25,7 +25,7 @@
 
     <section id="youtube-settings-panel" class="hidden border-2 border-zinc-800 bg-zinc-950 p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label class="flex min-h-11 items-center gap-2 border border-zinc-700 px-3 font-mono text-[10px] uppercase text-zinc-400">
+            <label class="flex min-h-11 items-center gap-2 border border-zinc-700 px-3 font-mono text-ui-10 uppercase text-zinc-400">
                 <input id="youtube-shorts-enabled" type="checkbox" class="h-3.5 w-3.5 accent-teal-400">
                 {{ _('youtube', 'shorts') }}
             </label>
@@ -34,8 +34,8 @@
                 <span class="sr-only">{{ _('youtube', 'save_settings') }}</span>
             </button>
         </div>
-        <p class="mt-3 font-mono text-[10px] leading-relaxed text-zinc-600">{{ _('youtube', 'catalog_engine_help') }}</p>
-        <p id="youtube-settings-status" class="mt-2 font-mono text-[10px] text-teal-400"></p>
+        <p class="mt-3 font-mono text-ui-10 leading-relaxed text-zinc-600">{{ _('youtube', 'catalog_engine_help') }}</p>
+        <p id="youtube-settings-status" class="mt-2 font-mono text-ui-10 text-teal-400"></p>
     </section>
 
     <section class="flex flex-col gap-3 lg:flex-row">
@@ -90,7 +90,7 @@
 
     <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
         <h2 id="youtube-result-title" class="truncate font-mono text-xs font-bold uppercase tracking-wider text-zinc-200">{{ _('youtube', 'recommendations') }}</h2>
-        <span id="youtube-result-count" class="shrink-0 font-mono text-[10px] uppercase text-zinc-600"></span>
+        <span id="youtube-result-count" class="shrink-0 font-mono text-ui-10 uppercase text-zinc-600"></span>
     </div>
 
     <section id="youtube-channel-banner" class="relative hidden min-h-40 overflow-hidden border-2 border-zinc-800 bg-zinc-950">
@@ -219,12 +219,12 @@
             media.append(image);
         }
         const badge = document.createElement('span');
-        badge.className = 'absolute left-2 top-2 border border-zinc-800 bg-black/85 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-teal-400';
+        badge.className = 'absolute left-2 top-2 border border-zinc-800 bg-black/85 px-2 py-0.5 font-mono text-ui-9 font-bold uppercase text-teal-400';
         badge.textContent = item.kind;
         media.append(badge);
         if (item.duration) {
             const duration = document.createElement('span');
-            duration.className = 'absolute bottom-2 right-2 border border-zinc-800 bg-black/90 px-2 py-0.5 font-mono text-[9px] text-zinc-200';
+            duration.className = 'absolute bottom-2 right-2 border border-zinc-800 bg-black/90 px-2 py-0.5 font-mono text-ui-9 text-zinc-200';
             duration.textContent = formatDuration(item.duration);
             media.append(duration);
         }
@@ -246,12 +246,12 @@
         heading.textContent = item.title;
         if (item.kind === 'video') heading.addEventListener('click', () => openWatch(item));
         const meta = document.createElement('div');
-        meta.className = 'flex min-h-5 items-center justify-between gap-2 font-mono text-[10px] text-zinc-500';
+        meta.className = 'flex min-h-5 items-center justify-between gap-2 font-mono text-ui-10 text-zinc-500';
         const channel = document.createElement('button');
         channel.type = 'button';
         channel.className = 'flex min-w-0 items-center gap-2 text-left hover:text-teal-400 disabled:pointer-events-none';
         const channelAvatar = document.createElement('span');
-        channelAvatar.className = 'relative flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden border border-zinc-700 bg-black text-[9px] font-bold uppercase text-teal-400';
+        channelAvatar.className = 'relative flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden border border-zinc-700 bg-black text-ui-9 font-bold uppercase text-teal-400';
         const channelTitle = item.channel_title || (item.kind === 'channel' ? 'Channel' : 'YouTube');
         channelAvatar.textContent = channelTitle.charAt(0);
         if (item.channel_avatar_url) {
@@ -275,7 +275,7 @@
         meta.append(channel, views);
 
         const details = document.createElement('div');
-        details.className = 'flex items-center justify-between gap-3 border-t border-zinc-900 pt-2 font-mono text-[8px] uppercase text-zinc-700';
+        details.className = 'flex items-center justify-between gap-3 border-t border-zinc-900 pt-2 font-mono text-ui-8 uppercase text-zinc-700';
         const entityId = document.createElement('span');
         entityId.className = 'truncate';
         entityId.textContent = `ID: ${item.entity_id}`;
@@ -297,7 +297,7 @@
         if (item.kind === 'channel' || (item.kind === 'playlist' && !item.entity_id.startsWith('RD'))) {
             const browse = document.createElement('button');
             browse.type = 'button';
-            browse.className = 'min-h-8 border border-zinc-700 px-3 py-1.5 font-mono text-[10px] uppercase text-zinc-300 hover:border-teal-400 hover:text-white';
+            browse.className = 'min-h-8 border border-zinc-700 px-3 py-1.5 font-mono text-ui-10 uppercase text-zinc-300 hover:border-teal-400 hover:text-white';
             browse.textContent = item.kind === 'channel' ? 'Videos' : 'Open playlist';
             browse.addEventListener('click', () => loadCatalog(item.kind, item.entity_id));
             actions.append(browse);
@@ -306,7 +306,7 @@
         external.href = item.source_url;
         external.target = '_blank';
         external.rel = 'noopener noreferrer';
-        external.className = 'ml-auto py-2 font-mono text-[9px] uppercase text-zinc-600 hover:text-teal-400';
+        external.className = 'ml-auto py-2 font-mono text-ui-9 uppercase text-zinc-600 hover:text-teal-400';
         external.textContent = openYouTubeLabel;
         actions.append(external);
         body.append(heading, meta, details, actions);

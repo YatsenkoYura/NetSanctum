@@ -74,7 +74,7 @@
         title.className = 'truncate text-xs font-semibold text-zinc-100 group-hover:text-teal-400';
         title.textContent = song.title;
         const author = document.createElement('div');
-        author.className = 'mt-1 truncate text-[10px] text-zinc-500';
+        author.className = 'mt-1 truncate text-ui-10 text-zinc-500';
         author.textContent = song.author || song.original_artist || 'Unknown artist';
         button.append(artwork, title, author);
         button.addEventListener('click', () => play(song));
@@ -149,7 +149,7 @@
             title.className = 'truncate text-xs font-semibold text-white';
             title.textContent = playlist.name;
             const count = document.createElement('div');
-            count.className = 'mt-1 font-mono text-[10px] text-zinc-500';
+            count.className = 'mt-1 font-mono text-ui-10 text-zinc-500';
             count.textContent = `${playlist.songs.length} tracks`;
             button.append(artwork, title, count);
             button.addEventListener('click', () => showPlaylist(playlist).catch(error => setStatus(error.message)));

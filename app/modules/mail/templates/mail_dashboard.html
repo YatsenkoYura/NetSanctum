@@ -6,7 +6,7 @@
   <div class="flex h-full min-h-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/60">
     <!-- Accounts rail -->
     <aside class="flex h-full w-14 md:w-20 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-900/40 py-3">
-      <div class="mb-2 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Акк.</div>
+      <div class="mb-2 shrink-0 text-ui-10 font-semibold uppercase tracking-wider text-zinc-500">Акк.</div>
       <ul id="mail-accounts" class="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overscroll-contain px-2 py-1"></ul>
       <div class="mt-2 shrink-0 border-t border-zinc-800 pt-3">
         <a href="/mail/accounts/new" title="Добавить аккаунт" class="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-zinc-600 text-xl leading-none text-zinc-400 hover:border-teal-500 hover:text-teal-400">+</a>
@@ -19,28 +19,28 @@
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div id="selected-account-name" class="truncate text-sm font-semibold text-zinc-100">Аккаунт</div>
-            <div id="selected-account-email" class="truncate text-[11px] text-zinc-500"></div>
+            <div id="selected-account-email" class="truncate text-ui-11 text-zinc-500"></div>
           </div>
           <div class="flex shrink-0 gap-1">
-            <button type="button" id="sync-btn" title="Новые сообщения" class="rounded border border-zinc-700 px-2 py-1 text-[11px] hover:bg-zinc-800">⟳</button>
-<button type="button" id="sync-full-btn" title="Полная синхронизация" class="rounded border border-zinc-700 px-2 py-1 text-[11px] hover:bg-zinc-800 text-zinc-400">⟳⟳</button>
-            <a id="account-settings" href="/mail/accounts/new" title="Настройки ящика" class="rounded border border-zinc-700 px-2 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800">⚙</a>
-            <button type="button" id="compose-btn" title="Новое письмо" class="rounded border border-teal-700 px-2 py-1 text-[11px] text-teal-300 hover:bg-teal-950">✎</button>
+            <button type="button" id="sync-btn" title="Новые сообщения" class="rounded border border-zinc-700 px-2 py-1 text-ui-11 hover:bg-zinc-800">⟳</button>
+<button type="button" id="sync-full-btn" title="Полная синхронизация" class="rounded border border-zinc-700 px-2 py-1 text-ui-11 hover:bg-zinc-800 text-zinc-400">⟳⟳</button>
+            <a id="account-settings" href="/mail/accounts/new" title="Настройки ящика" class="rounded border border-zinc-700 px-2 py-1 text-ui-11 text-zinc-400 hover:bg-zinc-800">⚙</a>
+            <button type="button" id="compose-btn" title="Новое письмо" class="rounded border border-teal-700 px-2 py-1 text-ui-11 text-teal-300 hover:bg-teal-950">✎</button>
           </div>
         </div>
         <input id="mail-search" type="search" placeholder="Поиск по письмам..." class="w-full rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-[12px] text-zinc-200 placeholder:text-zinc-600 focus:border-teal-600 focus:outline-none">
         <nav id="mail-folders" class="flex gap-1 overflow-x-auto no-scrollbar" aria-label="Папки">
-          <button type="button" data-folder="inbox" class="shrink-0 rounded border px-2 py-1 text-[11px]">Входящие</button>
-          <button type="button" data-folder="sent" class="shrink-0 rounded border px-2 py-1 text-[11px]">Отправленные</button>
-          <button type="button" data-folder="spam" class="shrink-0 rounded border px-2 py-1 text-[11px]">Спам</button>
-          <button type="button" data-folder="trash" class="shrink-0 rounded border px-2 py-1 text-[11px]">Корзина</button>
-          <button type="button" data-folder="archive" class="shrink-0 rounded border px-2 py-1 text-[11px]">Архив</button>
+          <button type="button" data-folder="inbox" class="shrink-0 rounded border px-2 py-1 text-ui-11">Входящие</button>
+          <button type="button" data-folder="sent" class="shrink-0 rounded border px-2 py-1 text-ui-11">Отправленные</button>
+          <button type="button" data-folder="spam" class="shrink-0 rounded border px-2 py-1 text-ui-11">Спам</button>
+          <button type="button" data-folder="trash" class="shrink-0 rounded border px-2 py-1 text-ui-11">Корзина</button>
+          <button type="button" data-folder="archive" class="shrink-0 rounded border px-2 py-1 text-ui-11">Архив</button>
         </nav>
       </div>
       <ul id="mail-messages" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></ul>
       <div id="compose-panel" class="hidden max-h-[45%] shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-950/80 p-3 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-zinc-200">Новое письмо</span>
+          <span class="text-ui-11 font-semibold text-zinc-200">Новое письмо</span>
           <button type="button" id="compose-close" class="text-zinc-500 hover:text-zinc-200">✕</button>
         </div>
         <input id="compose-to" class="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5" placeholder="Кому (через запятую)">
@@ -48,7 +48,7 @@
         <textarea id="compose-body" rows="5" class="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5" placeholder="Текст письма"></textarea>
         <div class="flex items-center gap-2">
           <button type="button" id="compose-send" class="rounded bg-teal-500 px-3 py-1 font-semibold text-black hover:bg-teal-400">Отправить</button>
-          <span id="compose-status" class="text-[11px] text-zinc-500"></span>
+          <span id="compose-status" class="text-ui-11 text-zinc-500"></span>
         </div>
       </div>
     </section>
@@ -58,7 +58,7 @@
       <div id="empty-state" class="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-zinc-500">
         <div class="text-4xl">✉</div>
         <p class="font-sans text-sm">Выберите аккаунт слева, чтобы открыть письма.</p>
-        <p class="text-[11px] text-zinc-600">Нет аккаунтов? Нажмите «+» внизу левой панели.</p>
+        <p class="text-ui-11 text-zinc-600">Нет аккаунтов? Нажмите «+» внизу левой панели.</p>
       </div>
       <article id="mail-message-view" class="hidden h-full min-h-0 flex-col overflow-hidden">
         <header class="shrink-0 border-b border-zinc-800 p-5">
@@ -71,7 +71,7 @@
               <button type="button" id="view-delete" class="rounded border border-rose-900/60 px-2 py-1 text-rose-400 hover:bg-rose-950/40" title="Удалить">Удалить</button>
             </div>
           </div>
-          <dl class="mt-3 space-y-1 text-[11px] text-zinc-400">
+          <dl class="mt-3 space-y-1 text-ui-11 text-zinc-400">
             <div class="flex gap-2"><dt class="w-14 shrink-0 text-zinc-500">От:</dt><dd id="view-from" class="break-all text-zinc-300"></dd></div>
             <div class="flex gap-2"><dt class="w-14 shrink-0 text-zinc-500">Кому:</dt><dd id="view-to" class="break-all"></dd></div>
             <div class="flex gap-2"><dt class="w-14 shrink-0 text-zinc-500">Дата:</dt><dd id="view-date"></dd></div>
@@ -81,7 +81,7 @@
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
           <div id="view-body" class="prose prose-invert prose-sm max-w-none font-sans text-[13px] leading-relaxed text-zinc-200"></div>
           <div id="attachments-section" class="hidden border-t border-zinc-800 pt-4">
-            <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Вложения (<span id="attachment-count">0</span>)</div>
+            <div class="mb-2 text-ui-11 font-semibold uppercase tracking-wider text-zinc-500">Вложения (<span id="attachment-count">0</span>)</div>
             <ul id="attachments-list" class="space-y-2"></ul>
           </div>
         </div>
@@ -169,7 +169,7 @@
 
   function renderAccounts() {
     if (!accounts.length) {
-      accountsEl.innerHTML = '<li class="px-1 text-center text-[10px] text-zinc-600">нет</li>';
+      accountsEl.innerHTML = '<li class="px-1 text-center text-ui-10 text-zinc-600">нет</li>';
       return;
     }
     accountsEl.innerHTML = accounts.map(a => {
@@ -248,7 +248,7 @@
     // Another account or folder was picked while this one was loading.
     if (account !== selectedAccountId || folder !== selectedFolder) return;
     if (!messages.length) {
-      messagesEl.innerHTML = '<li class="p-4 text-center text-[11px] text-zinc-500">Писем не найдено.</li>';
+      messagesEl.innerHTML = '<li class="p-4 text-center text-ui-11 text-zinc-500">Писем не найдено.</li>';
       return;
     }
     const conversations = new Map();
@@ -263,7 +263,7 @@
       const unread = group.some(item => !item.is_read);
       const from = folder === 'sent' ? (m.recipient_emails || '') : (m.sender_name || m.sender_email || '');
       const badge = group.some(item => item.has_attachments) ? ' 📎' : '';
-      const count = group.length > 1 ? `<span class="shrink-0 rounded border border-zinc-700 px-1 text-[10px] text-zinc-400">${group.length}</span>` : '';
+      const count = group.length > 1 ? `<span class="shrink-0 rounded border border-zinc-700 px-1 text-ui-10 text-zinc-400">${group.length}</span>` : '';
       return `<li class="border-b border-zinc-800/80">
         <button data-id="${m.id}" class="w-full px-3 py-3 text-left transition hover:bg-zinc-800/60 ${sel ? 'bg-zinc-800/80' : ''}">
           <div class="flex items-start justify-between gap-2">
@@ -271,12 +271,12 @@
             ${count}
             ${group.some(item => item.is_starred) ? '<span class="shrink-0 text-amber-400">★</span>' : ''}
           </div>
-          <div class="mt-1 line-clamp-1 text-[11px] text-zinc-500">${esc(from)}</div>
-          <div class="mt-1 line-clamp-2 text-[11px] text-zinc-600">${esc((m.body_text || '').slice(0, 140))}</div>
+          <div class="mt-1 line-clamp-1 text-ui-11 text-zinc-500">${esc(from)}</div>
+          <div class="mt-1 line-clamp-2 text-ui-11 text-zinc-600">${esc((m.body_text || '').slice(0, 140))}</div>
         </button>
       </li>`;
     }).join('') + (messages.length === pageSize && pageSize < 500
-      ? '<li class="p-3 text-center"><button type="button" id="mail-more" class="rounded border border-zinc-700 px-3 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800">Показать ещё</button></li>'
+      ? '<li class="p-3 text-center"><button type="button" id="mail-more" class="rounded border border-zinc-700 px-3 py-1 text-ui-11 text-zinc-400 hover:bg-zinc-800">Показать ещё</button></li>'
       : '');
     messagesEl.querySelectorAll('button[data-id]').forEach(btn => btn.addEventListener('click', () => openMessage(btn.dataset.id)));
     document.getElementById('mail-more')?.addEventListener('click', () => {
@@ -299,7 +299,7 @@
     });
     if (unique.size < 2) return;
     threadEl.innerHTML = [...unique.values()].map(m => `<li>
-      <button data-id="${m.id}" class="flex w-full gap-3 px-5 py-1.5 text-left text-[11px] hover:bg-zinc-800/60 ${m.id === current.id ? 'bg-zinc-800/80 text-zinc-100' : 'text-zinc-400'}">
+      <button data-id="${m.id}" class="flex w-full gap-3 px-5 py-1.5 text-left text-ui-11 hover:bg-zinc-800/60 ${m.id === current.id ? 'bg-zinc-800/80 text-zinc-100' : 'text-zinc-400'}">
         <span class="w-20 shrink-0 truncate sm:w-36">${esc(m.sender_name || m.sender_email || '—')}</span>
         <span class="min-w-0 flex-1 truncate text-zinc-500">${esc((m.body_text || '').slice(0, 120))}</span>
         <span class="hidden shrink-0 text-zinc-600 sm:inline">${esc(fmtDate(m.sent_at || m.created_at))}</span>
@@ -392,11 +392,11 @@
         <span class="text-lg">${fileIcon(a.content_type)}</span>
         <div class="min-w-0 flex-1">
           <div class="truncate text-[12px] font-medium text-zinc-200">${esc(a.filename)}</div>
-          <div class="text-[11px] text-zinc-500">${fmtSize(a.size)}</div>
+          <div class="text-ui-11 text-zinc-500">${fmtSize(a.size)}</div>
         </div>
         <div class="flex shrink-0 gap-1">
-          ${isImage ? `<button data-idx="${i}" data-img="${previewUrl}" data-name="${esc(a.filename)}" class="rounded border border-zinc-700 px-2 py-1 text-[11px] text-teal-400 hover:bg-teal-950" title="Просмотр">👁</button>` : ''}
-          <a href="${downloadUrl}" download="${esc(a.filename)}" class="rounded border border-zinc-700 px-2 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800" title="Скачать">⬇</a>
+          ${isImage ? `<button data-idx="${i}" data-img="${previewUrl}" data-name="${esc(a.filename)}" class="rounded border border-zinc-700 px-2 py-1 text-ui-11 text-teal-400 hover:bg-teal-950" title="Просмотр">👁</button>` : ''}
+          <a href="${downloadUrl}" download="${esc(a.filename)}" class="rounded border border-zinc-700 px-2 py-1 text-ui-11 text-zinc-400 hover:bg-zinc-800" title="Скачать">⬇</a>
         </div>
       </li>`;
     }).join('');
@@ -535,7 +535,7 @@ document.getElementById('compose-send').addEventListener('click', async () => {
 });
 
 loadAccounts().catch(err => {
-  accountsEl.innerHTML = `<li class="text-rose-400 text-[10px] px-1">${esc(err.message)}</li>`;
+  accountsEl.innerHTML = `<li class="text-rose-400 text-ui-10 px-1">${esc(err.message)}</li>`;
 });
 })();
 </script>

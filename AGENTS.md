@@ -19,7 +19,7 @@
 ## Coupled Changes
 
 - After changing a bundled module's manifest, dependency extra, or system packages, run `uv lock` when dependencies changed, then `uv run python scripts/module_build.py catalog` and `uv run python scripts/module_build.py check`. `module-build.json` is generated and committed.
-- Template or Python-generated Tailwind class changes require `npm ci && npm run build:css`; commit the resulting `static/tailwind.css`. Tailwind scans `.html` and `.py` under `app/` except `*/tests/` directories (walked from disk, so removed/added module folders need no exception list), plus `static/browser-runtime.js`, `static/notifications.js` and `static/search-palette.js`. Semantic theme tokens (`bg-panel` etc.) map to `--ns-*` variables in `static/themes/*.css` — not wired yet.
+- Template or Python-generated Tailwind class changes require `npm ci && npm run build:css`; commit the resulting `static/tailwind.css`. Tailwind scans `.html` and `.py` under `app/` except `*/tests/` directories (walked from disk, so removed/added module folders need no exception list), plus `static/browser-runtime.js`, `static/notifications.js` and `static/search-palette.js`. Themes are wired: see the Themes section.
 - Database-backed modules own independent Alembic histories under their package. Use `uv run python -m app.core.migrations revision <module> -m "..."`, then `upgrade <module>` and `check <module>`; do not use the root Alembic CLI for new module migrations.
 - A migration manifest's `tables` must exactly match that module's current model tables. Move removed table names to `historical_tables`; table ownership is permanent and cannot be reassigned to another module.
 
@@ -28,6 +28,12 @@
 - Prefer Docker Compose for the real runtime: web, worker, PostgreSQL, Redis, migration, and browser processes have distinct environments and network access.
 - `./start.sh` is not a read-only verification command: it creates/updates `.env`, generates secrets, may change `HOST_PORT`, and rebuilds/starts Compose services. Run without a tty it refuses; with one and no arguments it opens an interactive menu, so pass an action (`up`, `--down`, `--logs`, ...) when it must run unattended.
 - Configuration loads `.env` at import time unless `NETSANCTUM_LOAD_DOTENV=0`, and `get_settings()` is process-cached. Set environment overrides before importing application modules in tests or scripts.
+
+## Themes
+
+- `zinc`, `teal`, `black` and `white` in `tailwind.config.js` read `--ns-*` CSS variables, as do `font-mono`, `uppercase`, `tracking-wide*`, `font-black`, `border-2`, `rounded-none` and the label sizes `text-ui-7`…`text-ui-11`. A theme is one `static/themes/<id>.css` block under `[data-theme="<id>"]`, imported by `static/tailwind.input.css` and listed in `THEMES` in `app/core/ui_theme.py`; it must assign every variable `brutal.css` does (`tests/test_ui_theme.py`). `brutal` is the default and also sits on `:root`; its values are Tailwind's own, so it must stay a pixel match for the pre-theme look.
+- Write small labels as `text-ui-<n>`, not `text-[<n>px]`. In a page `<style>`, spell palette colours as `rgb(var(--ns-zinc-800))` and label type as `var(--ns-font-mono)` / `var(--ns-uppercase)` / `calc(.1em * var(--ns-tracking-scale))`. Canvas, SVG presentation attributes, `::cue`, and markup injected into other sites cannot read the variables: keep literal colours there.
+- The choice is the owner's and global (`storage/config/ui-theme.json`, `POST /set-theme`), because shared pages render for guests with no cookie of their own. Every full HTML document must carry `data-theme="{{ ui_theme|default('brutal') }}"` on `<html>`; the value comes from a context processor, so it exists on every `TemplateResponse`.
 
 ## Vault media
 

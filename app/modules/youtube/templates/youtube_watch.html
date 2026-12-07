@@ -11,7 +11,7 @@
             inset: auto 12px 72px 12px !important;
             width: auto !important;
             max-height: min(65dvh, 480px) !important;
-            border: 2px solid rgb(39 39 42) !important;
+            border: 2px solid rgb(var(--ns-zinc-800)) !important;
         }
     }
 </style>
@@ -38,7 +38,7 @@
                 <button id="youtube-center-play" type="button" class="absolute left-1/2 top-1/2 z-20 hidden flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center border border-teal-400 bg-black/80 text-teal-400 transition hover:bg-teal-400 hover:text-black"><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></button>
                 <div id="youtube-controls" class="absolute bottom-0 left-0 right-0 z-20 flex translate-y-0 flex-col gap-2 border-t border-zinc-800 bg-zinc-950/95 p-3 transition sm:translate-y-full sm:group-hover:translate-y-0 sm:group-focus-within:translate-y-0">
                     <input id="youtube-progress" type="range" min="0" max="1000" value="0" class="h-1 w-full accent-teal-400">
-                    <div class="flex items-center gap-3 font-mono text-[10px] text-zinc-300">
+                    <div class="flex items-center gap-3 font-mono text-ui-10 text-zinc-300">
                         <button id="youtube-play-toggle" type="button" class="text-teal-400"><svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></button>
                         <span id="youtube-time">0:00 / 0:00</span>
                         <input id="youtube-volume" type="range" min="0" max="1" step="0.05" value="1" class="ml-auto hidden w-20 accent-teal-400 sm:block">
@@ -50,22 +50,22 @@
                 </div>
                 <section id="youtube-player-settings-panel" class="absolute inset-x-0 bottom-0 z-30 hidden max-h-[72%] grid grid-cols-1 gap-4 overflow-y-auto border-t-2 border-zinc-800 bg-zinc-950 p-4 shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:w-80 sm:max-h-none sm:border-l-2 sm:border-t-0">
                     <div class="flex items-center justify-between border-b border-zinc-800 pb-2 sm:col-span-2">
-                        <span class="font-mono text-[10px] font-bold uppercase text-teal-400">{{ _('youtube', 'player_settings') }}</span>
+                        <span class="font-mono text-ui-10 font-bold uppercase text-teal-400">{{ _('youtube', 'player_settings') }}</span>
                         <button id="youtube-settings-close" type="button" class="text-zinc-500 hover:text-white"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
                     </div>
-                    <label class="font-mono text-[10px] uppercase text-zinc-500">{{ _('youtube', 'playback_speed') }} <span id="youtube-playback-rate-label" class="text-teal-400">1x</span><input id="youtube-playback-rate" type="range" min="0.25" max="2" step="0.25" value="1" class="mt-3 w-full accent-teal-400"></label>
-                    <label class="flex min-h-10 items-center justify-between gap-3 border border-zinc-800 bg-black px-3 font-mono text-[10px] uppercase text-zinc-400"><span>{{ _('youtube', 'autoplay') }}</span><input id="youtube-autoplay" data-player-autoplay="youtube" type="checkbox" class="h-4 w-4 accent-teal-400"></label>
-                    <label class="font-mono text-[10px] uppercase text-zinc-500">{{ _('youtube', 'subtitles') }}<select id="youtube-captions" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="">{{ _('youtube', 'off') }}</option></select></label>
-                    <label class="font-mono text-[10px] uppercase text-zinc-500">{{ _('youtube', 'available_quality') }}<select id="youtube-quality" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="auto">Auto</option></select></label>
-                    <label class="font-mono text-[10px] uppercase text-zinc-500">{{ _('youtube', 'audio_tracks') }}<select id="youtube-audio-track" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="auto">Auto</option></select></label>
-                    <p class="font-mono text-[9px] leading-relaxed text-zinc-600">{{ _('youtube', 'adaptive_stream_note') }}</p>
+                    <label class="font-mono text-ui-10 uppercase text-zinc-500">{{ _('youtube', 'playback_speed') }} <span id="youtube-playback-rate-label" class="text-teal-400">1x</span><input id="youtube-playback-rate" type="range" min="0.25" max="2" step="0.25" value="1" class="mt-3 w-full accent-teal-400"></label>
+                    <label class="flex min-h-10 items-center justify-between gap-3 border border-zinc-800 bg-black px-3 font-mono text-ui-10 uppercase text-zinc-400"><span>{{ _('youtube', 'autoplay') }}</span><input id="youtube-autoplay" data-player-autoplay="youtube" type="checkbox" class="h-4 w-4 accent-teal-400"></label>
+                    <label class="font-mono text-ui-10 uppercase text-zinc-500">{{ _('youtube', 'subtitles') }}<select id="youtube-captions" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="">{{ _('youtube', 'off') }}</option></select></label>
+                    <label class="font-mono text-ui-10 uppercase text-zinc-500">{{ _('youtube', 'available_quality') }}<select id="youtube-quality" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="auto">Auto</option></select></label>
+                    <label class="font-mono text-ui-10 uppercase text-zinc-500">{{ _('youtube', 'audio_tracks') }}<select id="youtube-audio-track" class="mt-2 h-10 w-full border border-zinc-700 bg-black px-2 text-zinc-300"><option value="auto">Auto</option></select></label>
+                    <p class="font-mono text-ui-9 leading-relaxed text-zinc-600">{{ _('youtube', 'adaptive_stream_note') }}</p>
                 </section>
             </div>
 
             <section class="space-y-4 border-2 border-zinc-800 bg-zinc-950 p-4 sm:p-6">
                 <div class="flex flex-col gap-3 border-b border-zinc-800 pb-4 sm:flex-row sm:items-start sm:justify-between">
                     <h1 id="youtube-watch-title" class="text-base font-bold leading-tight text-white sm:text-xl">YouTube</h1>
-                    <div class="flex shrink-0 gap-4 font-mono text-[10px] text-zinc-400">
+                    <div class="flex shrink-0 gap-4 font-mono text-ui-10 text-zinc-400">
                         <span><span id="youtube-watch-views">—</span> {{ _('youtube', 'views') }}</span>
                         <span><span id="youtube-watch-likes">—</span> {{ _('youtube', 'likes') }}</span>
                     </div>
@@ -77,7 +77,7 @@
                     </span>
                     <span>
                         <span id="youtube-watch-channel" class="block font-mono text-xs font-bold text-white group-hover:text-teal-400">YouTube</span>
-                        <span id="youtube-watch-date" class="mt-1 block font-mono text-[9px] text-zinc-600"></span>
+                        <span id="youtube-watch-date" class="mt-1 block font-mono text-ui-9 text-zinc-600"></span>
                     </span>
                 </a>
                 <div id="youtube-watch-tags" class="hidden flex-wrap gap-1"></div>
@@ -87,7 +87,7 @@
             <section class="space-y-3 border-2 border-zinc-800 bg-zinc-950 p-4 sm:p-6">
                 <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
                     <h2 class="font-mono text-xs font-bold uppercase text-white">{{ _('youtube', 'comments') }}</h2>
-                    <button id="youtube-load-comments" type="button" class="h-9 border border-zinc-700 px-3 font-mono text-[9px] uppercase text-zinc-400 transition hover:border-teal-400 hover:text-teal-400">{{ _('youtube', 'load_comments') }}</button>
+                    <button id="youtube-load-comments" type="button" class="h-9 border border-zinc-700 px-3 font-mono text-ui-9 uppercase text-zinc-400 transition hover:border-teal-400 hover:text-teal-400">{{ _('youtube', 'load_comments') }}</button>
                 </div>
                 <div id="youtube-comments" class="space-y-3 font-mono text-xs text-zinc-500">{{ _('youtube', 'comments_not_loaded') }}</div>
             </section>
@@ -96,7 +96,7 @@
         <aside id="youtube-watch-aside" class="border-2 border-zinc-800 bg-zinc-950 lg:sticky lg:top-4 lg:col-span-3">
             <div class="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
                 <h2 class="font-mono text-xs font-bold uppercase text-white">{{ _('youtube', 'up_next') }}</h2>
-                <span id="youtube-queue-count" class="font-mono text-[9px] text-zinc-600"></span>
+                <span id="youtube-queue-count" class="font-mono text-ui-9 text-zinc-600"></span>
             </div>
             <div id="youtube-watch-queue" class="max-h-[70vh] space-y-2 overflow-y-auto p-2">
                 <div class="p-6 text-center font-mono text-xs text-zinc-600">{{ _('youtube', 'loading') }}</div>
@@ -194,10 +194,10 @@
             const body = document.createElement('span');
             body.className = 'min-w-0 py-1';
             const title = document.createElement('span');
-            title.className = 'line-clamp-2 text-[10px] font-bold leading-snug text-white';
+            title.className = 'line-clamp-2 text-ui-10 font-bold leading-snug text-white';
             title.textContent = item.title;
             const channel = document.createElement('span');
-            channel.className = 'mt-2 block truncate font-mono text-[9px] text-zinc-500';
+            channel.className = 'mt-2 block truncate font-mono text-ui-9 text-zinc-500';
             channel.textContent = item.channel_title || 'YouTube';
             body.append(title, channel);
             link.append(image, body);
@@ -370,7 +370,7 @@
                 tags.classList.add('flex');
                 tags.replaceChildren(...payload.tags.slice(0, 20).map(value => {
                     const tag = document.createElement('span');
-                    tag.className = 'border border-zinc-800 bg-black px-2 py-1 font-mono text-[9px] text-zinc-500';
+                    tag.className = 'border border-zinc-800 bg-black px-2 py-1 font-mono text-ui-9 text-zinc-500';
                     tag.textContent = `#${value}`;
                     return tag;
                 }));
@@ -417,7 +417,7 @@
                 const card = document.createElement('article');
                 card.className = 'border border-zinc-800 bg-black p-3';
                 const author = document.createElement('div');
-                author.className = 'text-[10px] font-bold text-teal-400';
+                author.className = 'text-ui-10 font-bold text-teal-400';
                 author.textContent = `${comment.author} · ${number(comment.like_count)}`;
                 const text = document.createElement('p');
                 text.className = 'mt-2 whitespace-pre-wrap leading-relaxed text-zinc-300';

@@ -1,43 +1,18 @@
 <!DOCTYPE html>
-<html lang="{{ lang or 'en' }}" class="antialiased">
+<html lang="{{ lang or 'en' }}" data-theme="{{ ui_theme|default('brutal') }}" class="antialiased">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex,nofollow">
     <title>{% block title %}NetSanctum{% endblock %}</title>
-    <link rel="stylesheet" href="/static/tailwind.css">
+    <link rel="stylesheet" href="/static/tailwind.css?v=themes1">
     <script src="/static/htmx.min.js"></script>
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
         media="print" onload="this.media='all'">
     <style>
-        * {
-            font-family: 'Inter', system-ui, sans-serif;
-        }
-
-        code,
-        pre,
-        .font-mono {
-            font-family: 'JetBrains Mono', 'Fira Code', monospace;
-        }
-
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #000;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #27272a;
-            border: 1px solid #000;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #2dd4bf;
-        }
+        /* Fonts, scrollbars and colour scheme come from the owner's theme, in tailwind.css. */
 
         .no-scrollbar::-webkit-scrollbar {
             display: none;
