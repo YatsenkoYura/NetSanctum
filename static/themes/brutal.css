@@ -1,0 +1,68 @@
+/* Brutal — the original NetSanctum look, and the default theme.
+ *
+ * Every value here is Tailwind's own: with this theme active the compiled
+ * stylesheet renders exactly what the raw zinc/teal classes rendered before
+ * themes existed. It is declared on :root, so a page that sets no data-theme
+ * (an offline package, an old cached page) still gets it.
+ *
+ * A theme is a block of --ns-* assignments under [data-theme="<id>"]; the ids
+ * it may use are listed in app/core/ui_theme.py, and a test checks each one
+ * assigns every variable this file does.
+ */
+:root,
+[data-theme="brutal"] {
+  color-scheme: dark;
+  --ns-color-scheme: dark;
+
+  --ns-black: 0 0 0;
+  --ns-white: 255 255 255;
+  --ns-zinc-50: 250 250 250;
+  --ns-zinc-100: 244 244 245;
+  --ns-zinc-200: 228 228 231;
+  --ns-zinc-300: 212 212 216;
+  --ns-zinc-400: 161 161 170;
+  --ns-zinc-500: 113 113 122;
+  --ns-zinc-600: 82 82 91;
+  --ns-zinc-700: 63 63 70;
+  --ns-zinc-800: 39 39 42;
+  --ns-zinc-900: 24 24 27;
+  --ns-zinc-950: 9 9 11;
+  --ns-teal-50: 240 253 250;
+  --ns-teal-100: 204 251 241;
+  --ns-teal-200: 153 246 228;
+  --ns-teal-300: 94 234 212;
+  --ns-teal-400: 45 212 191;
+  --ns-teal-500: 20 184 166;
+  --ns-teal-600: 13 148 136;
+  --ns-teal-700: 15 118 110;
+  --ns-teal-800: 17 94 89;
+  --ns-teal-900: 19 78 74;
+  --ns-teal-950: 4 47 46;
+
+  --ns-font-sans: "Inter", system-ui, sans-serif;
+  --ns-font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --ns-font-code: "JetBrains Mono", "Fira Code", monospace;
+  /* Module stylesheets that asked for the platform's own faces. */
+  --ns-font-system-sans: system-ui, sans-serif;
+  --ns-font-system-mono: ui-monospace, monospace;
+  --ns-numeric: normal;
+
+  --ns-text-7: 7px;
+  --ns-text-8: 8px;
+  --ns-text-9: 9px;
+  --ns-text-10: 10px;
+  --ns-text-11: 11px;
+
+  --ns-uppercase: uppercase;
+  --ns-weight-black: 900;
+  --ns-tracking-wide: 0.025em;
+  --ns-tracking-wider: 0.05em;
+  --ns-tracking-widest: 0.1em;
+  /* Multiplies the letter-spacing module stylesheets give their labels. */
+  --ns-tracking-scale: 1;
+
+  --ns-border-2: 2px;
+  --ns-radius-none: 0px;
+  /* Corners given to bordered boxes and controls that name no radius. */
+  --ns-radius: 0px;
+}

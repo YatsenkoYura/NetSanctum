@@ -100,7 +100,7 @@
                         <h3 class="text-sm font-black text-white font-mono uppercase tracking-wider">
                             {{ _('alllib', 'tab_find') }}
                         </h3>
-                        <p class="text-[10px] text-zinc-500 font-mono">
+                        <p class="text-ui-10 text-zinc-500 font-mono">
                             {{ _('alllib', 'find_subtitle') }}
                         </p>
                     </div>
@@ -109,7 +109,7 @@
                 <!-- Source Select + External link -->
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="flex items-center gap-2">
-                        <label class="text-[10px] font-mono font-bold text-zinc-400 uppercase">Resource:</label>
+                        <label class="text-ui-10 font-mono font-bold text-zinc-400 uppercase">Resource:</label>
                         <select id="find-source-select" onchange="alllibChangeFindSource()"
                                 class="bg-black border border-zinc-800 focus:border-teal-400 px-3 py-1.5 text-xs font-mono text-white focus:outline-none transition-colors">
                             <option value="https://mangalib.me">MangaLib</option>
@@ -146,7 +146,7 @@
                     <h4 class="text-xs font-mono font-bold text-teal-400 uppercase">Tampermonkey / Violentmonkey Helper Script</h4>
                     <button onclick="alllibToggleHelperScript()" class="text-zinc-500 hover:text-white font-mono text-xs">✕ Close</button>
                 </div>
-                <p class="text-[10px] font-mono text-zinc-450 leading-relaxed">
+                <p class="text-ui-10 font-mono text-zinc-450 leading-relaxed">
                     Because of browser security rules (Same-Origin Policy), NetSanctum cannot read the URL or cookies/tokens from the iframe directly.
                     Install this small userscript in Tampermonkey or Violentmonkey. It automatically detects when you browse any Lib network page inside the iframe, extracts the authorization token, and fills it into NetSanctum in real-time.
                 </p>
@@ -158,19 +158,19 @@
                         </svg>
                         <span>Install Automatically / Установить авто</span>
                     </a>
-                    <span class="text-zinc-600 font-mono text-[9px] uppercase tracking-wider">Get Extension:</span>
+                    <span class="text-zinc-600 font-mono text-ui-9 uppercase tracking-wider">Get Extension:</span>
                     <a href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank"
-                       class="text-[10px] font-mono text-zinc-400 hover:text-teal-400 underline transition-colors">Chrome</a>
+                       class="text-ui-10 font-mono text-zinc-400 hover:text-teal-400 underline transition-colors">Chrome</a>
                     <a href="https://addons.mozilla.org/ru/firefox/addon/tampermonkey/" target="_blank"
-                       class="text-[10px] font-mono text-zinc-400 hover:text-teal-400 underline transition-colors">Firefox</a>
+                       class="text-ui-10 font-mono text-zinc-400 hover:text-teal-400 underline transition-colors">Firefox</a>
                 </div>
-                <div class="bg-amber-950/20 border border-amber-900/40 p-3 text-amber-500 font-mono text-[10px] leading-relaxed">
+                <div class="bg-amber-950/20 border border-amber-900/40 p-3 text-amber-500 font-mono text-ui-10 leading-relaxed">
                     <span class="font-bold">Если авто-установка не сработала / If auto-install fails:</span><br>
                     Из-за политик безопасности браузеров на <code class="text-white px-1 bg-black">localhost</code> расширение может заблокировать фоновую загрузку скрипта.
                     Скопируйте код ниже кнопкой <span class="text-white font-bold">"Copy"</span> и вставьте вручную: откройте панель Tampermonkey -> Создать новый скрипт -> вставьте код -> Файл -> Сохранить.
                 </div>
                 <div class="relative bg-zinc-950 p-3 border border-zinc-900">
-                    <pre id="userscript-code" class="text-[10px] font-mono text-zinc-500 overflow-x-auto select-all max-h-48 leading-normal">
+                    <pre id="userscript-code" class="text-ui-10 font-mono text-zinc-500 overflow-x-auto select-all max-h-48 leading-normal">
 // ==UserScript==
 // @name         NetSanctum Autofill Helper
 // @namespace    http://tampermonkey.net/
@@ -367,14 +367,14 @@
         }
     }
 })();</pre>
-                    <button onclick="alllibCopyHelperScript()" class="absolute top-2 right-2 px-2 py-1 bg-zinc-900 border border-zinc-800 hover:border-teal-400 hover:text-teal-400 text-[9px] font-mono text-zinc-400 transition-colors cursor-pointer">
+                    <button onclick="alllibCopyHelperScript()" class="absolute top-2 right-2 px-2 py-1 bg-zinc-900 border border-zinc-800 hover:border-teal-400 hover:text-teal-400 text-ui-9 font-mono text-zinc-400 transition-colors cursor-pointer">
                         Copy
                     </button>
                 </div>
             </div>
 
             <!-- Auth Warning Notice -->
-            <div class="bg-amber-950/20 border border-amber-900/40 p-3 text-amber-400 font-mono text-[10px] leading-relaxed flex items-start gap-2">
+            <div class="bg-amber-950/20 border border-amber-900/40 p-3 text-amber-400 font-mono text-ui-10 leading-relaxed flex items-start gap-2">
                 <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                 </svg>
@@ -400,7 +400,7 @@
             <!-- Bottom Download Action Panel -->
             <div class="bg-black border border-zinc-900 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                 <div class="flex-1 space-y-1">
-                    <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">URL to download / Ссылка для скачивания</label>
+                    <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">URL to download / Ссылка для скачивания</label>
                     <input type="url" id="find-dl-url"
                            placeholder="Paste title URL from iframe here / Вставьте ссылку на тайтл из фрейма сюда..."
                            class="w-full bg-zinc-950 border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
@@ -432,26 +432,26 @@
 
                 <form onsubmit="alllibSubmitDownloadTask(event)" class="space-y-4">
                     <div class="space-y-1.5">
-                        <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">Lib URL</label>
+                        <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">Lib URL</label>
                         <input type="url" required id="dl-url"
                                placeholder="{{ _('alllib', 'url_placeholder') }}"
                                class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
                     </div>
 
                     <div class="space-y-1.5">
-                        <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">Bearer Token / JWT (Optional)</label>
+                        <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">Bearer Token / JWT (Optional)</label>
                         <input type="password" id="dl-token"
                                placeholder="Optional JWT token specifically for this download..."
                                class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
-                        <p class="text-[9px] text-zinc-500 font-mono">If left blank, the global token from Settings will be used.</p>
+                        <p class="text-ui-9 text-zinc-500 font-mono">If left blank, the global token from Settings will be used.</p>
                     </div>
 
                     <div id="source-options-container" class="hidden border border-zinc-800 bg-black p-4 space-y-2">
-                        <label id="source-options-label" for="dl-source-option" class="block text-[9px] font-mono font-bold text-zinc-500 uppercase"></label>
+                        <label id="source-options-label" for="dl-source-option" class="block text-ui-9 font-mono font-bold text-zinc-500 uppercase"></label>
                         <select id="dl-source-option"
                                 class="w-full bg-zinc-950 border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
                         </select>
-                        <p id="source-options-hint" class="text-[9px] text-zinc-600 font-mono"></p>
+                        <p id="source-options-hint" class="text-ui-9 text-zinc-600 font-mono"></p>
                     </div>
 
                     <div id="anime-options-container" class="hidden border border-zinc-800 bg-black p-4 space-y-4">
@@ -463,24 +463,24 @@
 
                         <div id="anime-options-fields" class="space-y-4">
                             <div class="space-y-1.5">
-                                <label class="block text-[9px] font-mono font-bold text-zinc-500 uppercase">Title</label>
+                                <label class="block text-ui-9 font-mono font-bold text-zinc-500 uppercase">Title</label>
                                 <div id="anime-preview-title" class="text-xs font-sans font-bold text-white"></div>
                             </div>
 
                             <div class="space-y-1.5">
-                                <label class="block text-[9px] font-mono font-bold text-zinc-500 uppercase">Select Seasons</label>
+                                <label class="block text-ui-9 font-mono font-bold text-zinc-500 uppercase">Select Seasons</label>
                                 <div id="anime-seasons-list" class="flex flex-wrap gap-2"></div>
                             </div>
 
                             <div class="space-y-1.5">
-                                <label class="block text-[9px] font-mono font-bold text-zinc-500 uppercase">Episode Range</label>
+                                <label class="block text-ui-9 font-mono font-bold text-zinc-500 uppercase">Episode Range</label>
                                 <input type="text" id="dl-anime-episodes" value="All"
                                        placeholder="e.g. 1-12, 15, 20-25 or All"
                                        class="w-full bg-zinc-950 border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
                             </div>
 
                             <div class="space-y-1.5">
-                                <label class="block text-[9px] font-mono font-bold text-zinc-500 uppercase">Voiceover / Translation Team</label>
+                                <label class="block text-ui-9 font-mono font-bold text-zinc-500 uppercase">Voiceover / Translation Team</label>
                                 <select id="dl-anime-team"
                                         class="w-full bg-zinc-950 border border-zinc-800 focus:border-teal-400 px-3 py-2 text-xs font-mono text-white focus:outline-none">
                                     <option value="any">Any (First Available)</option>
@@ -506,7 +506,7 @@
                         <span>{{ _('alllib', 'tab_active_downloads') }}</span>
                     </h3>
                     <button hx-delete="/alllib/api/tasks/all" hx-swap="none"
-                            class="bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold font-mono px-2 py-1 uppercase hover:bg-red-900 transition-colors cursor-pointer">
+                            class="bg-red-950 text-red-400 border border-red-800 text-ui-10 font-bold font-mono px-2 py-1 uppercase hover:bg-red-900 transition-colors cursor-pointer">
                         {{ _('alllib', 'btn_cancel_all') }}
                     </button>
                 </div>
@@ -530,7 +530,7 @@
                     </svg>
                     FAQ / Справка
                 </h2>
-                <p class="text-[10px] text-zinc-500 font-mono mt-1">
+                <p class="text-ui-10 text-zinc-500 font-mono mt-1">
                     Руководство по использованию модуля скачивания и интеграции с Lib Network
                 </p>
             </div>
@@ -542,7 +542,7 @@
                     <h3 class="text-xs font-mono font-bold text-teal-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
                         1. Как качать тайтлы / How to Download
                     </h3>
-                    <div class="text-[11px] font-mono text-zinc-400 space-y-2 leading-relaxed">
+                    <div class="text-ui-11 font-mono text-zinc-400 space-y-2 leading-relaxed">
                         <p>
                             Чтобы поставить тайтл на закачку, перейдите на вкладку <span class="text-white font-bold">"Скачать"</span> (или <span class="text-white font-bold">"Найти"</span>) и введите ссылку на главную страницу произведения из поддерживаемого источника (MangaLib, MangaDex, RanobeLib, NovelBin, AniLib и др.).
                         </p>
@@ -560,14 +560,14 @@
                     <h3 class="text-xs font-mono font-bold text-teal-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
                         2. Вкладка "Найти" и Помощник / Find Tab & Autofill
                     </h3>
-                    <div class="text-[11px] font-mono text-zinc-400 space-y-2 leading-relaxed">
+                    <div class="text-ui-11 font-mono text-zinc-400 space-y-2 leading-relaxed">
                         <p>
                             Вкладка <span class="text-white font-bold">"Найти"</span> содержит встроенный фрейм с ресурсами. Чтобы автоматизировать перенос ссылок и авторизацию из фрейма, мы создали вспомогательный скрипт.
                         </p>
                         <p>
                             Вы можете <a href="/alllib/helper.user.js" target="_blank" class="text-teal-400 font-bold hover:underline">установить скрипт в один клик</a>, если у вас уже установлена библиотека расширений (<a href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" class="text-white hover:underline">Tampermonkey для Chrome</a> или <a href="https://addons.mozilla.org/ru/firefox/addon/tampermonkey/" target="_blank" class="text-white hover:underline">для Firefox</a>). После установки скрипта, при переходе на любую страницу произведения внутри фрейма, его URL и токен авторизации будут автоматически заполняться на вкладке NetSanctum.
                         </p>
-                        <p class="text-amber-500/80 text-[10px]">
+                        <p class="text-amber-500/80 text-ui-10">
                             <i>Примечание: Если автоматическая установка на localhost блокируется политиками безопасности расширения, скопируйте код скрипта вручную из панели "Autofill Helper" на вкладке "Найти" (кнопка копирования и код доступны там).</i>
                         </p>
                     </div>
@@ -578,7 +578,7 @@
                     <h3 class="text-xs font-mono font-bold text-teal-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
                         3. Форматы файлов и Чтение / File Formats & Sync
                     </h3>
-                    <div class="text-[11px] font-mono text-zinc-400 space-y-2 leading-relaxed">
+                    <div class="text-ui-11 font-mono text-zinc-400 space-y-2 leading-relaxed">
                         <p>
                             Все скачанные материалы хранятся локально в оптимизированных форматах:
                         </p>
@@ -598,7 +598,7 @@
                     <h3 class="text-xs font-mono font-bold text-teal-400 uppercase tracking-wider border-b border-zinc-900 pb-2">
                         4. Авторизация и Ограничения / Auth & Limits
                     </h3>
-                    <div class="text-[11px] font-mono text-zinc-400 space-y-2 leading-relaxed">
+                    <div class="text-ui-11 font-mono text-zinc-400 space-y-2 leading-relaxed">
                         <p>
                             Для скачивания некоторых глав, имеющих возрастные ограничения или ранний платный доступ, необходимо быть авторизованным на целевом сайте.
                         </p>

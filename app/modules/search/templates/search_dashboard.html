@@ -35,7 +35,7 @@
         {% for hit in result['items'] %}
         {% set spec = sources.get(hit.source_module_id) %}
         <li class="border border-zinc-800 bg-zinc-950 px-3 py-2 hover:border-zinc-700">
-            <div class="text-[9px] font-bold uppercase tracking-widest text-teal-400">
+            <div class="text-ui-9 font-bold uppercase tracking-widest text-teal-400">
                 {% if spec %}{{ spec.title_ru if ru else spec.title_en }}{% else %}{{ hit.source_module_id }}{% endif %}
             </div>
             {% if hit.open_path %}

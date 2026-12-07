@@ -1,16 +1,60 @@
+/* Themes first: @import must precede every other rule. Brutal also sits on
+ * :root, so it is the default for any page that names no theme. */
+@import "./themes/brutal.css";
+@import "./themes/calm.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: var(--ns-color-scheme);
+  }
+
+  * {
+    font-family: var(--ns-font-sans);
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--ns-font-code);
+  }
+
+  /* `font-mono` is the interface's label face, which a theme may make
+   * proportional; it keeps figures aligned either way. Declared here rather
+   * than by the utility so `* { font-family }` cannot outrank it. */
+  .font-mono {
+    font-family: var(--ns-font-mono);
+    font-variant-numeric: var(--ns-numeric);
+  }
+
+  .font-code {
+    font-family: var(--ns-font-code);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--ns-black));
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--ns-zinc-800));
+    border: 1px solid rgb(var(--ns-black));
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--ns-teal-400));
   }
 
   select {
     -webkit-appearance: none;
     appearance: none;
-    color-scheme: dark;
     padding-right: 2rem !important;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
@@ -19,7 +63,7 @@
   }
 
   option {
-    color: #d4d4d8;
-    background-color: #09090b;
+    color: rgb(var(--ns-zinc-300));
+    background-color: rgb(var(--ns-zinc-950));
   }
 }

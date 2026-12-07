@@ -1,0 +1,83 @@
+/* Calm — a quiet dark theme.
+ *
+ * Same layout as brutal, different temperament: no pure black, softer
+ * contrast between surfaces, a muted periwinkle accent in place of teal,
+ * proportional type instead of mono caps, and rounded boxes. The small label
+ * sizes grow, because lowercase proportional text at 9px is not readable.
+ *
+ * The `teal` scale is the interface's accent: templates name teal, the theme
+ * decides what colour that is.
+ */
+[data-theme="calm"] {
+  color-scheme: dark;
+  --ns-color-scheme: dark;
+
+  --ns-black: 13 14 17;
+  --ns-white: 238 240 244;
+  --ns-zinc-50: 246 247 249;
+  --ns-zinc-100: 236 238 242;
+  --ns-zinc-200: 220 223 230;
+  --ns-zinc-300: 194 198 208;
+  --ns-zinc-400: 150 156 171;
+  --ns-zinc-500: 107 113 128;
+  --ns-zinc-600: 75 80 92;
+  --ns-zinc-700: 53 57 67;
+  --ns-zinc-800: 38 41 48;
+  --ns-zinc-900: 25 27 32;
+  --ns-zinc-950: 18 19 23;
+  --ns-teal-50: 238 241 255;
+  --ns-teal-100: 224 230 255;
+  --ns-teal-200: 198 208 254;
+  --ns-teal-300: 165 179 252;
+  --ns-teal-400: 139 155 248;
+  --ns-teal-500: 111 127 240;
+  --ns-teal-600: 91 104 223;
+  --ns-teal-700: 75 85 192;
+  --ns-teal-800: 63 71 155;
+  --ns-teal-900: 54 61 122;
+  --ns-teal-950: 32 36 74;
+
+  --ns-font-sans: "Inter", system-ui, sans-serif;
+  --ns-font-mono: "Inter", system-ui, sans-serif;
+  --ns-font-code: "JetBrains Mono", "Fira Code", monospace;
+  --ns-font-system-sans: "Inter", system-ui, sans-serif;
+  --ns-font-system-mono: "Inter", system-ui, sans-serif;
+  --ns-numeric: tabular-nums;
+
+  --ns-text-7: 10px;
+  --ns-text-8: 11px;
+  --ns-text-9: 11.5px;
+  --ns-text-10: 12px;
+  --ns-text-11: 12.5px;
+
+  --ns-uppercase: none;
+  --ns-weight-black: 700;
+  --ns-tracking-wide: 0em;
+  --ns-tracking-wider: 0.01em;
+  --ns-tracking-widest: 0.02em;
+  --ns-tracking-scale: 0;
+
+  --ns-border-2: 1px;
+  --ns-radius-none: 6px;
+  --ns-radius: 8px;
+}
+
+/* Rounded corners for boxes and controls that name no radius of their own.
+ * Zero specificity: any rounded-* class on the element still wins. */
+[data-theme="calm"] :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    .border,
+    .border-2
+  ) {
+  border-radius: var(--ns-radius);
+}
+
+/* Labels written in lowercase relied on capitals to read as labels. Without
+ * them, give each a capital first letter: sentence case, not Title Case.
+ * ::first-letter only reaches block-level boxes; inline labels stay as written. */
+[data-theme="calm"] .uppercase::first-letter {
+  text-transform: uppercase;
+}

@@ -340,14 +340,14 @@ class AllLibShareProvider:
                     </button>
                     <div class="flex-1 flex flex-col justify-between min-w-0">
                         <div class="space-y-1.5">
-                            <span class="text-[8px] uppercase tracking-wider font-mono border border-teal-400 text-teal-400 px-1 py-0.5">{type_name}</span>
+                            <span class="text-ui-8 uppercase tracking-wider font-mono border border-teal-400 text-teal-400 px-1 py-0.5">{type_name}</span>
                             <button hx-get="{detail_url}" hx-target="#tab-content-library" hx-swap="innerHTML" class="text-left cursor-pointer block w-full">
                                 <h3 class="text-xs font-bold text-zinc-100 line-clamp-2 hover:text-teal-400 transition-colors" title="{title}">{title}</h3>
                             </button>
-                            <p class="text-[9px] text-zinc-500 font-mono mt-0.5 truncate">{display_name}</p>
+                            <p class="text-ui-9 text-zinc-500 font-mono mt-0.5 truncate">{display_name}</p>
                         </div>
                         <div class="mt-4 border-t border-zinc-900/80 pt-2">
-                            <span class="text-[9px] font-mono text-zinc-500">{chapter_counts.get(media.id, 0)} {self._translate("chapters_count", lang)}</span>
+                            <span class="text-ui-9 font-mono text-zinc-500">{chapter_counts.get(media.id, 0)} {self._translate("chapters_count", lang)}</span>
                         </div>
                     </div>
                 </div>

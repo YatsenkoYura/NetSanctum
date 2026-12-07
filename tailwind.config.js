@@ -36,10 +36,24 @@ const content = [];
 
 content.push("static/browser-runtime.js", "static/notifications.js", "static/search-palette.js");
 
+// A colour as space-separated RGB channels in a --ns-* variable, so Tailwind's
+// opacity modifiers (bg-zinc-900/55) keep working.
+const channel = (name) => `rgb(var(--ns-${name}) / <alpha-value>)`;
+const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const scale = (name) => Object.fromEntries(STEPS.map((step) => [step, channel(`${name}-${step}`)]));
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content,
   safelist: [
+    // Git-ignored local modules are not scanned yet still lean on these
+    // label sizes from the shared stylesheet. Tracked templates use the
+    // themed text-ui-* scale instead; these are kept until those move too.
+    "text-[7px]",
+    "text-[8px]",
+    "text-[9px]",
+    "text-[10px]",
+    "text-[11px]",
     "hidden",
     "flex",
     "opacity-45",
@@ -85,26 +99,68 @@ module.exports = {
     "hover:text-black",
     "text-rose-400"
   ],
+  // `uppercase` is re-declared below so a theme can switch it off.
+  corePlugins: { textTransform: false },
   theme: {
     extend: {
-      // Future global themes: semantic tokens instead of raw palette names.
-      // Templates use bg-panel/text-muted/border-line/text-accent and a
-      // theme is just a different static/themes/*.css assigning the
-      // --ns-* variables. Values in dark.css match the current zinc/teal
-      // look, so wiring a theme alters no layout. Not wired into base.html
-      // yet — raw zinc/teal classes keep working.
+      // Global themes. Every palette the interface is drawn in reads a CSS
+      // variable, so a theme (static/themes/*.css, selected by data-theme on
+      // <html>) restyles every template without touching its classes. The
+      // brutal theme assigns exactly Tailwind's own values: with it active the
+      // compiled output renders as it did before themes existed. Status colours
+      // (red, emerald, amber, ...) stay fixed on purpose — they carry meaning.
       colors: {
-        panel: "var(--ns-panel)",
-        surface: "var(--ns-surface)",
-        muted: "var(--ns-muted)",
-        accent: "var(--ns-accent)",
-        line: "var(--ns-line)"
+        black: channel("black"),
+        white: channel("white"),
+        zinc: scale("zinc"),
+        teal: scale("teal"),
+        panel: channel("zinc-950"),
+        surface: channel("zinc-900"),
+        muted: channel("zinc-400"),
+        accent: channel("teal-400"),
+        line: channel("zinc-800")
       },
       fontFamily: {
-        mono: ['"JetBrains Mono"', '"Fira Code"', "monospace"],
-        sans: ['"Inter"', "system-ui", "sans-serif"]
+        sans: "var(--ns-font-sans)",
+        // What the interface sets in mono — labels, counters, badges. A theme
+        // may set it in a proportional face.
+        mono: "var(--ns-font-mono)",
+        // What must stay monospaced in every theme: hashes, code, paths.
+        code: "var(--ns-font-code)"
+      },
+      // The small sizes the interface uses for labels and metadata. A theme
+      // that drops mono caps needs them larger to stay readable.
+      fontSize: {
+        "ui-7": "var(--ns-text-7)",
+        "ui-8": "var(--ns-text-8)",
+        "ui-9": "var(--ns-text-9)",
+        "ui-10": "var(--ns-text-10)",
+        "ui-11": "var(--ns-text-11)"
+      },
+      fontWeight: {
+        black: "var(--ns-weight-black)"
+      },
+      letterSpacing: {
+        wide: "var(--ns-tracking-wide)",
+        wider: "var(--ns-tracking-wider)",
+        widest: "var(--ns-tracking-widest)"
+      },
+      borderWidth: {
+        2: "var(--ns-border-2)"
+      },
+      borderRadius: {
+        none: "var(--ns-radius-none)"
       }
     }
   },
-  plugins: []
+  plugins: [
+    ({ addUtilities }) => {
+      addUtilities({
+        ".uppercase": { "text-transform": "var(--ns-uppercase)" },
+        ".lowercase": { "text-transform": "lowercase" },
+        ".capitalize": { "text-transform": "capitalize" },
+        ".normal-case": { "text-transform": "none" }
+      });
+    }
+  ]
 };

@@ -90,7 +90,7 @@ class NetSanctumBrowser extends HTMLElement {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
-        button.className = `border px-4 py-2 font-mono text-[10px] font-bold uppercase ${classes}`;
+        button.className = `border px-4 py-2 font-mono text-ui-10 font-bold uppercase ${classes}`;
         return button;
     }
 

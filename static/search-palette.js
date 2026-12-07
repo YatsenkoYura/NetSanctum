@@ -82,7 +82,7 @@
         input.autocomplete = 'off';
         input.setAttribute('aria-label', TEXT.placeholder);
         input.addEventListener('input', onInput);
-        const esc = make('button', 'hidden border border-zinc-800 px-2 py-1 text-[10px] text-zinc-500 sm:block', 'Esc');
+        const esc = make('button', 'hidden border border-zinc-800 px-2 py-1 text-ui-10 text-zinc-500 sm:block', 'Esc');
         esc.type = 'button';
         esc.addEventListener('click', () => close());
         bar.append(back, input, esc);
@@ -91,7 +91,7 @@
         status.setAttribute('aria-live', 'polite');
         list = make('div', 'min-h-0 flex-1 overflow-y-auto pb-2');
 
-        const foot = make('div', 'flex items-center justify-between gap-3 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500');
+        const foot = make('div', 'flex items-center justify-between gap-3 border-t border-zinc-800 px-4 py-2 text-ui-11 text-zinc-500');
         allLink = make('a', 'ml-auto whitespace-nowrap font-bold text-white hover:text-teal-400', TEXT.all);
         allLink.addEventListener('click', event => { event.preventDefault(); leave(allLink.getAttribute('href')); });
         foot.append(make('span', 'hidden sm:inline', TEXT.hints), allLink);
@@ -258,7 +258,7 @@
         }
         for (const [moduleId, items] of groups) {
             const title = payload.modules[moduleId];
-            list.append(make('div', 'px-4 pb-1 pt-3 text-[9px] font-bold uppercase tracking-widest text-teal-400',
+            list.append(make('div', 'px-4 pb-1 pt-3 text-ui-9 font-bold uppercase tracking-widest text-teal-400',
                 title ? title[ru ? 'ru' : 'en'] : moduleId));
             for (const item of items) {
                 const index = rows.length;
@@ -270,11 +270,11 @@
                 const text = make('div', 'min-w-0 flex-1');
                 text.append(marked('truncate text-sm font-bold text-white', item.title, query));
                 const detail = item.matched_snippet && item.matched_snippet !== item.title ? item.matched_snippet : item.subtitle;
-                if (detail) text.append(marked('truncate text-[11px] text-zinc-500', detail, query));
+                if (detail) text.append(marked('truncate text-ui-11 text-zinc-500', detail, query));
                 main.append(make('span', 'flex h-9 w-9 shrink-0 items-center justify-center bg-zinc-800 text-zinc-300', ICONS[moduleId] || '•'), text);
                 element.append(main);
                 if (song) {
-                    element.append(make('span', 'hidden whitespace-nowrap text-[11px] text-zinc-500 sm:inline', TEXT.play));
+                    element.append(make('span', 'hidden whitespace-nowrap text-ui-11 text-zinc-500 sm:inline', TEXT.play));
                     const goto = make('button', 'shrink-0 px-3 py-2 text-zinc-500 hover:text-teal-400', '↗');
                     goto.type = 'button';
                     goto.title = TEXT.open;

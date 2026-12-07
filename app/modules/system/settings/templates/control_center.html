@@ -4,7 +4,7 @@
         <button type="button"
                 data-control-tab="{{ tab }}"
                 onclick="activateControlTab('{{ tab }}')"
-                class="control-tab whitespace-nowrap border px-4 py-2 font-mono text-[10px] font-black uppercase tracking-[0.16em] transition-colors">
+                class="control-tab whitespace-nowrap border px-4 py-2 font-mono text-ui-10 font-black uppercase tracking-[calc(0.16em*var(--ns-tracking-scale))] transition-colors">
             {{ _('settings', label) }}
         </button>
         {% endfor %}

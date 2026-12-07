@@ -5,7 +5,7 @@
 {% block content %}
 <div class="mx-auto max-w-6xl space-y-6 py-4">
     <div class="border-2 border-zinc-800 bg-zinc-950 p-5">
-        <div class="font-mono text-[10px] uppercase tracking-[0.3em] text-teal-400">Access control</div>
+        <div class="font-mono text-ui-10 uppercase tracking-[calc(0.3em*var(--ns-tracking-scale))] text-teal-400">Access control</div>
         <h1 class="mt-2 text-2xl font-black text-white">Shared modules</h1>
         <p class="mt-2 max-w-2xl text-sm text-zinc-500">Publish read-only content or grant scoped access to an interactive module.</p>
     </div>
@@ -39,7 +39,7 @@
     <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
         <div>
             <h2 class="font-mono text-sm font-black uppercase text-white">Active shares</h2>
-            <p class="mt-1 font-mono text-[10px] text-zinc-600">Only links that can still be opened are shown.</p>
+            <p class="mt-1 font-mono text-ui-10 text-zinc-600">Only links that can still be opened are shown.</p>
         </div>
         <button id="revoke-all-shares" type="button"
                 class="hidden border border-red-500/60 px-3 py-2 font-mono text-xs uppercase text-red-300 hover:border-red-400">
@@ -108,7 +108,7 @@
                 message.textContent = error.message;
                 const retry = document.createElement('button');
                 retry.type = 'button';
-                retry.className = 'border border-red-700 px-3 py-2 font-mono text-[10px] uppercase text-red-300';
+                retry.className = 'border border-red-700 px-3 py-2 font-mono text-ui-10 uppercase text-red-300';
                 retry.textContent = 'Retry';
                 retry.addEventListener('click', () => loadContent().catch(console.error));
                 contentRoot.replaceChildren(message, retry);
@@ -121,7 +121,7 @@
             const section = document.createElement('section');
             section.className = 'space-y-2 sm:col-span-2';
             const heading = document.createElement('h3');
-            heading.className = 'font-mono text-[10px] font-black uppercase tracking-wider text-teal-400';
+            heading.className = 'font-mono text-ui-10 font-black uppercase tracking-wider text-teal-400';
             heading.textContent = localizedTitle(selectionType);
             const grid = document.createElement('div');
             grid.className = 'grid gap-2 sm:grid-cols-2';
@@ -141,7 +141,7 @@
             }));
             if (!matchingItems.length) {
                 const empty = document.createElement('p');
-                empty.className = 'border border-dashed border-zinc-800 p-3 font-mono text-[10px] text-zinc-600';
+                empty.className = 'border border-dashed border-zinc-800 p-3 font-mono text-ui-10 text-zinc-600';
                 empty.textContent = 'No items';
                 grid.append(empty);
             }
@@ -242,7 +242,7 @@
             const row = document.createElement('div');
             row.className = 'flex flex-col gap-3 border border-zinc-800 bg-zinc-950 p-4 sm:flex-row sm:items-center sm:justify-between';
             const info = document.createElement('div');
-            info.innerHTML = `<div class="font-bold text-white"></div><div class="mt-1 font-mono text-[10px] uppercase text-zinc-500"></div>`;
+            info.innerHTML = `<div class="font-bold text-white"></div><div class="mt-1 font-mono text-ui-10 uppercase text-zinc-500"></div>`;
             info.children[0].textContent = share.title;
             const provider = providersById[share.module_id];
             const selectionSummary = Object.entries(share.selector || {})

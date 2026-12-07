@@ -147,7 +147,7 @@
             <div id="sync-bar-success" class="bg-teal-400 h-full transition-all duration-300" style="width: 0%"></div>
             <div id="sync-bar-failed" class="bg-red-500 h-full transition-all duration-300" style="width: 0%"></div>
         </div>
-        <div class="flex justify-between text-[10px] font-mono text-zinc-500 uppercase">
+        <div class="flex justify-between text-ui-10 font-mono text-zinc-500 uppercase">
             <span id="sync-detail">Processed: 0 / 0</span>
             <span id="sync-errors" class="text-red-400/80"></span>
         </div>
@@ -163,8 +163,8 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-[9px] font-mono uppercase font-bold">CHANNEL / КАНАЛ</span>
-                        <span id="channel-banner-video-count" class="text-[10px] font-mono text-zinc-400">0 videos</span>
+                        <span class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-ui-9 font-mono uppercase font-bold">CHANNEL / КАНАЛ</span>
+                        <span id="channel-banner-video-count" class="text-ui-10 font-mono text-zinc-400">0 videos</span>
                     </div>
                     <h3 id="channel-banner-name" class="text-base font-bold text-white font-mono mt-0.5">Channel Name</h3>
                 </div>
@@ -233,7 +233,7 @@
                                     <div class="progress-bar h-full bg-teal-400 w-0"></div>
                                 </div>
                                 <!-- Controls Row -->
-                                <div class="flex justify-between items-center text-[10px] font-mono text-zinc-300">
+                                <div class="flex justify-between items-center text-ui-10 font-mono text-zinc-300">
                                     <div class="flex items-center gap-4">
                                         <!-- Play button -->
                                         <button onclick="toggleCustomPlay('shared-video-player')" class="play-btn font-bold hover:text-teal-400 transition-colors uppercase p-1">
@@ -258,13 +258,13 @@
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                             </button>
                                             <!-- Settings Dropdown — wider panel -->
-                                            <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-[10px] shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
+                                            <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-ui-10 shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
                                                 <div class="mb-2 flex items-center justify-between border-b border-zinc-800 pb-2"><span class="font-bold uppercase text-teal-400">Player settings</span><button type="button" onclick="toggleSettingsMenu('shared-video-player')" class="px-2 py-1 text-zinc-400 hover:text-white">&times;</button></div>
                                                 <label class="mb-2 flex min-h-9 items-center justify-between gap-3 border-b border-zinc-900 pb-2 text-zinc-400"><span class="font-bold uppercase tracking-wider">Autoplay</span><input data-player-autoplay="video-archive" type="checkbox" onchange="setVideoArchiveAutoplay(this.checked)" class="h-4 w-4 accent-teal-400"></label>
                                                 <!-- Speed Section -->
                                                 <div class="px-2 pb-1.5 border-b border-zinc-900 text-left">
-                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-[8px] mb-1">Speed</span>
-                                                    <select onchange="changeSpeedCustom(event, 'shared-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-[10px] focus:outline-none">
+                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-ui-8 mb-1">Speed</span>
+                                                    <select onchange="changeSpeedCustom(event, 'shared-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-ui-10 focus:outline-none">
                                                         <option value="0.25">0.25x</option>
                                                         <option value="0.5">0.5x</option>
                                                         <option value="1" selected>1.0x (Normal)</option>
@@ -276,7 +276,7 @@
                                                 </div>
                                                 <!-- Subtitles Section -->
                                                 <div class="px-2 pt-1.5 border-b border-zinc-900 subtitle-section text-left">
-                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-[8px] mb-1">Subtitles</span>
+                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-ui-8 mb-1">Subtitles</span>
                                                     <div class="subtitles-list flex flex-col gap-1 max-h-24 overflow-y-auto">
                                                         <!-- Populated dynamically -->
                                                     </div>
@@ -284,14 +284,14 @@
                                                 <!-- Subtitle Style Section -->
                                                 <div class="px-2 pt-1.5 text-left space-y-1.5">
                                                     <div class="flex items-center justify-between">
-                                                        <span class="text-zinc-500 font-bold uppercase tracking-wider text-[8px]">Стиль суб.</span>
+                                                        <span class="text-zinc-500 font-bold uppercase tracking-wider text-ui-8">Стиль суб.</span>
                                                         <input type="checkbox" id="subtitle_styling_toggle_player" checked
                                                                onchange="applySubtitleStyle(this.checked)"
                                                                class="w-3 h-3 accent-teal-400 cursor-pointer">
                                                     </div>
                                                     <div class="flex items-center gap-1.5">
                                                         <button type="button" onclick="changeSubtitleFontSize(-2)" class="w-5 h-5 bg-zinc-800 hover:bg-teal-400 hover:text-black text-zinc-300 font-bold text-xs flex items-center justify-center transition-colors">−</button>
-                                                        <span class="flex-1 text-center text-teal-400 font-bold text-[10px]" id="sub-size-label-shared">13px</span>
+                                                        <span class="flex-1 text-center text-teal-400 font-bold text-ui-10" id="sub-size-label-shared">13px</span>
                                                         <button type="button" onclick="changeSubtitleFontSize(2)" class="w-5 h-5 bg-zinc-800 hover:bg-teal-400 hover:text-black text-zinc-300 font-bold text-xs flex items-center justify-center transition-colors">+</button>
                                                     </div>
                                                 </div>
@@ -325,7 +325,7 @@
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4">
                             <h2 id="player-detail-title" class="text-base sm:text-lg font-bold text-white leading-tight">Video Title</h2>
-                            <span id="player-detail-resolution" class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-[9px] font-mono">{{ _('video_archiver', 'resolution') }}</span>
+                            <span id="player-detail-resolution" class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-ui-9 font-mono">{{ _('video_archiver', 'resolution') }}</span>
                         </div>
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-3">
@@ -335,18 +335,18 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <div id="player-detail-channel" onclick="openChannelFromPlayer()" class="text-xs font-bold text-white font-mono cursor-pointer hover:text-teal-400 transition-colors">Channel Name</div>
-                                        <button onclick="openChannelFromPlayer()" class="bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-teal-400 font-mono text-[9px] px-2 py-0.5 uppercase transition-colors flex items-center gap-1 cursor-pointer" title="Открыть видео канала">
+                                        <button onclick="openChannelFromPlayer()" class="bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-teal-400 font-mono text-ui-9 px-2 py-0.5 uppercase transition-colors flex items-center gap-1 cursor-pointer" title="Открыть видео канала">
                                             <span>Канал</span>
                                             <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                         </button>
                                     </div>
-                                    <div class="text-[9px] text-zinc-500 font-mono">Verified Content Source</div>
+                                    <div class="text-ui-9 text-zinc-500 font-mono">Verified Content Source</div>
                                 </div>
                             </div>
-                            <div class="text-right text-[10px] font-mono text-zinc-500 space-y-1">
+                            <div class="text-right text-ui-10 font-mono text-zinc-500 space-y-1">
                                 <div>{{ _('video_archiver', 'duration_label') }}: <span id="player-detail-duration">0:00</span></div>
                                 <div>{{ _('video_archiver', 'archived_label') }}: <span id="player-detail-archived">...</span></div>
-                                <div class="flex items-center justify-end gap-2 text-[10px] text-zinc-400 mt-1">
+                                <div class="flex items-center justify-end gap-2 text-ui-10 text-zinc-400 mt-1">
                                     <span class="flex items-center gap-1" title="Views">
                                         <svg class="w-3 h-3 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         <span id="player-detail-views">-</span>
@@ -362,7 +362,7 @@
 
                     <!-- Tags -->
                     <div id="player-detail-tags-container" class="space-y-1 border-t border-zinc-800 pt-4 hidden">
-                        <h5 class="text-[9px] font-mono font-bold text-zinc-500 uppercase">Tags</h5>
+                        <h5 class="text-ui-9 font-mono font-bold text-zinc-500 uppercase">Tags</h5>
                         <div id="player-detail-tags" class="flex flex-wrap gap-1"></div>
                     </div>
 
@@ -488,7 +488,7 @@
 
                             <div id="comments-config-fields" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="space-y-2">
-                                    <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'comments_type_label') }}</label>
+                                    <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'comments_type_label') }}</label>
                                     <select name="comments_type"
                                             class="w-full bg-zinc-950 border border-zinc-800 text-white text-xs px-3 py-2 focus:outline-none focus:border-teal-400 font-mono cursor-pointer">
                                         <option value="top" selected>{{ _('video_archiver', 'top_comments') }}</option>
@@ -496,7 +496,7 @@
                                     </select>
                                 </div>
                                 <div class="space-y-2">
-                                    <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'max_comments') }}</label>
+                                    <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'max_comments') }}</label>
                                     <input type="number" name="comments_limit" value="20" min="1" max="1000"
                                            class="w-full bg-zinc-950 border border-zinc-800 text-white text-xs px-3 py-2 focus:outline-none focus:border-teal-400 font-mono">
                                 </div>
@@ -504,14 +504,14 @@
                                     <div class="flex items-center gap-2">
                                         <input type="checkbox" name="comments_replies" id="comments_replies" checked
                                                onchange="toggleRepliesInput()" class="w-3.5 h-3.5 accent-teal-400 cursor-pointer">
-                                        <label for="comments_replies" class="text-[10px] font-mono text-zinc-400 cursor-pointer select-none">
+                                        <label for="comments_replies" class="text-ui-10 font-mono text-zinc-400 cursor-pointer select-none">
                                             {{ _('video_archiver', 'download_replies') }}
                                         </label>
                                     </div>
                                     <div id="replies-limit-field" class="flex items-center gap-2">
-                                        <label class="text-[10px] font-mono text-zinc-400">{{ _('video_archiver', 'max_replies_short') }}</label>
+                                        <label class="text-ui-10 font-mono text-zinc-400">{{ _('video_archiver', 'max_replies_short') }}</label>
                                         <input type="number" name="replies_limit" value="5" min="1" max="50"
-                                               class="w-16 bg-zinc-950 border border-zinc-800 text-white text-[10px] px-2 py-1 focus:outline-none focus:border-teal-400 font-mono">
+                                               class="w-16 bg-zinc-950 border border-zinc-800 text-white text-ui-10 px-2 py-1 focus:outline-none focus:border-teal-400 font-mono">
                                     </div>
                                 </div>
                             </div>
@@ -537,9 +537,9 @@
                                     Даты метаданных для обновления
                                 </label>
                                 <div class="flex gap-2">
-                                    <button type="button" onclick="selectAllSyncDates(true)" class="text-[10px] font-mono text-teal-400 hover:underline uppercase font-bold">Выбрать все</button>
+                                    <button type="button" onclick="selectAllSyncDates(true)" class="text-ui-10 font-mono text-teal-400 hover:underline uppercase font-bold">Выбрать все</button>
                                     <span class="text-zinc-700">|</span>
-                                    <button type="button" onclick="selectAllSyncDates(false)" class="text-[10px] font-mono text-zinc-500 hover:underline uppercase font-bold">Сбросить</button>
+                                    <button type="button" onclick="selectAllSyncDates(false)" class="text-ui-10 font-mono text-zinc-500 hover:underline uppercase font-bold">Сбросить</button>
                                 </div>
                             </div>
                             <div id="sync-dates-container" class="space-y-2 max-h-56 overflow-y-auto border border-zinc-800 p-3 bg-black">
@@ -562,14 +562,14 @@
                                 <option value="telegram">Telegram</option>
                                 <option value="rutube">Rutube</option>
                             </select>
-                            <button type="button" id="btn-clear-auth" onclick="clearPlatformAuth()" class="hidden bg-red-900 border border-red-700 hover:bg-red-800 text-white font-bold font-mono text-[10px] px-3 uppercase tracking-wider transition-colors whitespace-nowrap">
+                            <button type="button" id="btn-clear-auth" onclick="clearPlatformAuth()" class="hidden bg-red-900 border border-red-700 hover:bg-red-800 text-white font-bold font-mono text-ui-10 px-3 uppercase tracking-wider transition-colors whitespace-nowrap">
                                 Clear
                             </button>
                         </div>
                         <textarea name="cookies_text" id="cookies-text" rows="3"
                                   placeholder="{{ _('video_archiver', 'cookies_placeholder') }}"
                                   class="w-full bg-black border border-zinc-800 focus:border-teal-400 px-4 py-3 text-xs rounded-none text-zinc-400 focus:outline-none transition-colors font-mono resize-none"></textarea>
-                        <p class="text-[10px] text-zinc-500 font-mono leading-tight pt-1">
+                        <p class="text-ui-10 text-zinc-500 font-mono leading-tight pt-1">
                             💡 <b class="text-zinc-400">Совет по YouTube:</b> Из-за защиты Google сессия (<span class="text-teal-400">__Secure-3PSIDTS</span>) ротируется при открытой вкладке. Экспортируйте куки из окна <b class="text-white">Инкогнито</b> и <b class="text-white">сразу закройте окно Инкогнито</b> — тогда куки будут работать долго.
                         </p>
                     </div>
@@ -598,7 +598,7 @@
                         <span>{{ _('video_archiver', 'active_downloads') }}</span>
                     </h3>
                     <button onclick="cancelAllDownloads()"
-                            class="bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold font-mono px-2 py-1 uppercase hover:bg-red-900 transition-colors">
+                            class="bg-red-950 text-red-400 border border-red-800 text-ui-10 font-bold font-mono px-2 py-1 uppercase hover:bg-red-900 transition-colors">
                         {{ _('video_archiver', 'cancel_all') }}
                     </button>
                 </div>
@@ -663,13 +663,13 @@
 
             <div id="playlist-player-wrapper" class="grid grid-cols-1 lg:grid-cols-12 gap-6 border-2 border-zinc-800 p-4 sm:p-6 bg-zinc-950">
                 <details class="col-span-full border border-zinc-800 bg-black p-3">
-                    <summary class="cursor-pointer text-[10px] font-mono font-bold uppercase text-zinc-500">{{ _('video_archiver', 'playlist_source_url') }}</summary>
-                    <label for="video-playlist-source-url" class="mb-2 block text-[10px] font-mono font-bold uppercase text-zinc-500">{{ _('video_archiver', 'playlist_source_url') }}</label>
+                    <summary class="cursor-pointer text-ui-10 font-mono font-bold uppercase text-zinc-500">{{ _('video_archiver', 'playlist_source_url') }}</summary>
+                    <label for="video-playlist-source-url" class="mb-2 block text-ui-10 font-mono font-bold uppercase text-zinc-500">{{ _('video_archiver', 'playlist_source_url') }}</label>
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <input id="video-playlist-source-url" type="url" placeholder="Supported playlist URL" class="min-w-0 flex-1 border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-teal-400">
-                        <button onclick="saveVideoPlaylistSource()" class="border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-[10px] font-bold uppercase text-zinc-200 hover:border-teal-400 hover:text-teal-400">{{ _('video_archiver', 'save_link') }}</button>
+                        <button onclick="saveVideoPlaylistSource()" class="border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-ui-10 font-bold uppercase text-zinc-200 hover:border-teal-400 hover:text-teal-400">{{ _('video_archiver', 'save_link') }}</button>
                     </div>
-                    <p id="video-playlist-source-feedback" class="mt-2 text-[10px] font-mono text-zinc-500">Updates retain archived videos and download only new entries.</p>
+                    <p id="video-playlist-source-feedback" class="mt-2 text-ui-10 font-mono text-zinc-500">Updates retain archived videos and download only new entries.</p>
                 </details>
                 <!-- Left Column: Standardized HTML5 Video Player + Video Details -->
                 <div id="playlist-player-main" class="col-span-1 lg:col-span-8 space-y-6">
@@ -677,7 +677,7 @@
                         <!-- Initial placeholder state -->
                         <div id="playlist-player-placeholder" class="text-center font-mono space-y-2 p-6 z-20">
                             <span class="text-zinc-600 block text-xs uppercase">{{ _('video_archiver', 'select_video_prompt') }}</span>
-                            <span class="text-teal-400 font-bold block text-[10px]">{{ _('video_archiver', 'autoplay_prompt') }}</span>
+                            <span class="text-teal-400 font-bold block text-ui-10">{{ _('video_archiver', 'autoplay_prompt') }}</span>
                         </div>
 
                         <!-- Preload spinner overlay -->
@@ -706,7 +706,7 @@
                                     <div class="progress-bar h-full bg-teal-400 w-0"></div>
                                 </div>
                                 <!-- Controls Row -->
-                                <div class="flex justify-between items-center text-[10px] font-mono text-zinc-300">
+                                <div class="flex justify-between items-center text-ui-10 font-mono text-zinc-300">
                                     <div class="flex items-center gap-4">
                                         <!-- Play button -->
                                         <button onclick="toggleCustomPlay('playlist-video-player')" class="play-btn font-bold hover:text-teal-400 transition-colors uppercase p-1">
@@ -731,13 +731,13 @@
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                             </button>
                                             <!-- Settings Dropdown -->
-                                            <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-[10px] shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
+                                            <div class="settings-dropdown absolute bottom-full right-0 mb-2 bg-zinc-950 border border-zinc-800 p-3 hidden flex-col w-64 max-h-[60vh] overflow-y-auto text-ui-10 shadow-2xl z-30 font-mono" role="dialog" aria-label="Player settings">
                                                 <div class="mb-2 flex items-center justify-between border-b border-zinc-800 pb-2"><span class="font-bold uppercase text-teal-400">Player settings</span><button type="button" onclick="toggleSettingsMenu('playlist-video-player')" class="px-2 py-1 text-zinc-400 hover:text-white">&times;</button></div>
                                                 <label class="mb-2 flex min-h-9 items-center justify-between gap-3 border-b border-zinc-900 pb-2 text-zinc-400"><span class="font-bold uppercase tracking-wider">Autoplay</span><input data-player-autoplay="video-archive" type="checkbox" onchange="setVideoArchiveAutoplay(this.checked)" class="h-4 w-4 accent-teal-400"></label>
                                                 <!-- Speed Section -->
                                                 <div class="px-2 pb-1.5 border-b border-zinc-900 text-left">
-                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-[8px] mb-1">Speed</span>
-                                                    <select onchange="changeSpeedCustom(event, 'playlist-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-[10px] focus:outline-none">
+                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-ui-8 mb-1">Speed</span>
+                                                    <select onchange="changeSpeedCustom(event, 'playlist-video-player')" class="speed-select w-full bg-zinc-900 border border-zinc-800 text-zinc-300 rounded px-1 py-0.5 text-ui-10 focus:outline-none">
                                                         <option value="0.25">0.25x</option>
                                                         <option value="0.5">0.5x</option>
                                                         <option value="1" selected>1.0x (Normal)</option>
@@ -749,7 +749,7 @@
                                                 </div>
                                                 <!-- Subtitles Section -->
                                                 <div class="px-2 pt-1.5 subtitle-section text-left">
-                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-[8px] mb-1">Subtitles</span>
+                                                    <span class="text-zinc-500 font-bold block uppercase tracking-wider text-ui-8 mb-1">Subtitles</span>
                                                     <div class="subtitles-list flex flex-col gap-1 max-h-24 overflow-y-auto">
                                                         <!-- Populated dynamically -->
                                                     </div>
@@ -781,7 +781,7 @@
                         <div class="space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4">
                                 <h2 id="playlist-detail-video-title" class="text-lg font-bold text-white leading-tight">Video Title</h2>
-                                <span id="playlist-detail-video-res" class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-[9px] font-mono">{{ _('video_archiver', 'resolution') }}</span>
+                                <span id="playlist-detail-video-res" class="bg-teal-400/10 text-teal-400 border border-teal-500/20 px-2 py-0.5 text-ui-9 font-mono">{{ _('video_archiver', 'resolution') }}</span>
                             </div>
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-3">
@@ -790,10 +790,10 @@
                                     </div>
                                     <div>
                                         <div id="playlist-detail-video-channel" class="text-xs font-bold text-white font-mono">Channel Name</div>
-                                        <div class="text-[9px] text-zinc-500 font-mono">Archived content partner</div>
+                                        <div class="text-ui-9 text-zinc-500 font-mono">Archived content partner</div>
                                     </div>
                                 </div>
-                                <div class="text-right text-[10px] font-mono text-zinc-500 space-y-1">
+                                <div class="text-right text-ui-10 font-mono text-zinc-500 space-y-1">
                                     <div>{{ _('video_archiver', 'duration_label') }}: <span id="playlist-detail-video-duration">0:00</span></div>
                                     <div>{{ _('video_archiver', 'archived_label') }}: <span id="playlist-detail-video-archived">...</span></div>
                                 </div>
@@ -823,9 +823,9 @@
                     <div class="border-b border-zinc-800 pb-3 space-y-2">
                         <div class="flex justify-between items-start gap-2">
                             <h4 id="sidebar-playlist-title" class="text-sm font-black text-white font-mono uppercase tracking-wider truncate">Playlist Title</h4>
-                            <button id="sidebar-playlist-delete-btn" class="bg-red-950 text-red-400 border border-red-800 text-[9px] px-1.5 py-0.5 uppercase hover:bg-red-900">{{ _('video_archiver', 'btn_delete') }}</button>
+                            <button id="sidebar-playlist-delete-btn" class="bg-red-950 text-red-400 border border-red-800 text-ui-9 px-1.5 py-0.5 uppercase hover:bg-red-900">{{ _('video_archiver', 'btn_delete') }}</button>
                         </div>
-                        <p id="sidebar-playlist-desc" class="text-[10px] text-zinc-500 font-mono line-clamp-2">Playlist description...</p>
+                        <p id="sidebar-playlist-desc" class="text-ui-10 text-zinc-500 font-mono line-clamp-2">Playlist description...</p>
                     </div>
 
                     <!-- Search and Sorting within playlist -->
@@ -835,7 +835,7 @@
 
                         <div class="flex gap-2">
                             <select id="playlist-sidebar-sort" onchange="sortPlaylistVideos()"
-                                    class="flex-1 bg-black border border-zinc-800 text-zinc-400 text-[10px] px-2 py-1 focus:outline-none focus:border-teal-400 font-mono">
+                                    class="flex-1 bg-black border border-zinc-800 text-zinc-400 text-ui-10 px-2 py-1 focus:outline-none focus:border-teal-400 font-mono">
                                 <option value="added">Sort: Date Added</option>
                                 <option value="title">Sort: Title</option>
                                 <option value="duration">Sort: Duration</option>
@@ -850,13 +850,13 @@
 
                     <!-- Add items to playlist selector -->
                     <div class="border-t border-zinc-800 pt-3 space-y-2">
-                        <label class="block text-[10px] font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'add_library_video') }}</label>
+                        <label class="block text-ui-10 font-mono font-bold text-zinc-400 uppercase">{{ _('video_archiver', 'add_library_video') }}</label>
                         <div class="flex gap-1.5">
-                            <select id="playlist-add-video-select" class="flex-1 bg-black border border-zinc-800 text-zinc-400 text-[10px] px-2 py-1.5 focus:outline-none focus:border-teal-400 font-mono">
+                            <select id="playlist-add-video-select" class="flex-1 bg-black border border-zinc-800 text-zinc-400 text-ui-10 px-2 py-1.5 focus:outline-none focus:border-teal-400 font-mono">
                                 <option value="">{{ _('video_archiver', 'choose_video') }}</option>
                             </select>
                             <button onclick="addVideoToPlaylistFromSidebar()"
-                                    class="bg-teal-400 hover:bg-teal-300 text-black text-[10px] font-bold font-mono px-3 py-1.5 uppercase transition-colors">
+                                    class="bg-teal-400 hover:bg-teal-300 text-black text-ui-10 font-bold font-mono px-3 py-1.5 uppercase transition-colors">
                                 {{ _('video_archiver', 'btn_add') }}
                             </button>
                         </div>
@@ -923,7 +923,7 @@
             <a href="https://www.google.com/device" target="_blank" class="block text-center w-full bg-blue-600 hover:bg-blue-500 text-white font-bold font-mono text-xs px-4 py-2 uppercase transition-colors">
                 Open google.com/device
             </a>
-            <p class="text-[9px] font-mono text-zinc-500 text-center">Waiting for your approval...</p>
+            <p class="text-ui-9 font-mono text-zinc-500 text-center">Waiting for your approval...</p>
         </div>
         <div class="flex justify-end pt-2">
             <button type="button" onclick="document.getElementById('oauth-modal').classList.add('hidden')" class="px-4 py-2 text-xs font-mono text-zinc-500 hover:text-white uppercase">
@@ -939,9 +939,9 @@
         100% { left: 100%; width: 30%; }
     }
     /* Subtitle style is applied dynamically via JS — see applySubtitleStyle() */
-    .playlist-cover-card { position: relative; aspect-ratio: 7 / 3; overflow: hidden; background: #09090b; }
-    .playlist-cover-glass { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9, 9, 11, 0.12), rgba(9, 9, 11, 0.74)); backdrop-filter: blur(9px) saturate(0.68); -webkit-backdrop-filter: blur(9px) saturate(0.68); }
-    .playlist-cover-fallback { position: absolute; inset: 0; background: linear-gradient(135deg, #27272a, #09090b 55%, rgba(19, 78, 74, 0.55)); }
+    .playlist-cover-card { position: relative; aspect-ratio: 7 / 3; overflow: hidden; background: rgb(var(--ns-zinc-950)); }
+    .playlist-cover-glass { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(var(--ns-zinc-950) / 0.12), rgb(var(--ns-zinc-950) / 0.74)); backdrop-filter: blur(9px) saturate(0.68); -webkit-backdrop-filter: blur(9px) saturate(0.68); }
+    .playlist-cover-fallback { position: absolute; inset: 0; background: linear-gradient(135deg, rgb(var(--ns-zinc-800)), rgb(var(--ns-zinc-950)) 55%, rgb(var(--ns-teal-900) / 0.55)); }
 
     /* ── Custom controls auto-hide via JS class ── */
     .custom-video-player .custom-controls,
@@ -973,7 +973,7 @@
     }
     :fullscreen,
     :-webkit-full-screen {
-        background: #000;
+        background: rgb(var(--ns-black));
     }
 
     /* ── Mobile: progress bar larger touch target ── */
@@ -1424,7 +1424,7 @@
                 const videoIdArg = escapedJsArg(video.id);
                 const thumbnailSrc = video.thumbnail_path ? `/api/video-archiver/videos/${videoIdPath}/thumbnail` : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" fill="%2318181b"><rect width="16" height="9"/><path d="M6 3v3l4-2z" fill="%2327272a"/></svg>';
                 const deletedBadge = video.is_deleted_on_youtube ? `
-                    <span class="absolute top-2 right-2 bg-red-950 px-2 py-0.5 text-[9px] font-mono text-red-400 border border-red-800 uppercase flex items-center gap-1">
+                    <span class="absolute top-2 right-2 bg-red-950 px-2 py-0.5 text-ui-9 font-mono text-red-400 border border-red-800 uppercase flex items-center gap-1">
                         <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                         <span>${escapeHtml(i18n.unavailable_on_youtube)}</span>
                     </span>` : '';
@@ -1453,16 +1453,16 @@
                         <div class="p-4 flex-1 flex flex-col justify-between space-y-4">
                             <div class="space-y-2">
                                 <h3 class="text-xs font-bold text-white line-clamp-2 leading-snug group-hover:text-teal-400 transition-colors">${escapeHtml(video.title)}</h3>
-                                <div class="font-mono text-[9px] text-zinc-600">${formatDuration(video.duration)}</div>
+                                <div class="font-mono text-ui-9 text-zinc-600">${formatDuration(video.duration)}</div>
                                 <div class="flex items-center gap-2 mt-1" onclick="event.stopPropagation(); filterByChannel(${escapedJsArg(video.channel_id || channelName)}, ${escapedJsArg(channelName)})" title="Открыть канал: ${escapeAttr(channelName)}">
-                                    <div class="relative w-5 h-5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-[9px] text-teal-400 uppercase rounded-none overflow-hidden hover:border-teal-400 transition-colors">
+                                    <div class="relative w-5 h-5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-ui-9 text-teal-400 uppercase rounded-none overflow-hidden hover:border-teal-400 transition-colors">
                                         ${avatarInnerHtml}
                                     </div>
-                                    <span class="text-[10px] font-mono text-zinc-400 hover:text-teal-400 transition-colors truncate max-w-[180px]">${escapeHtml(channelName)}</span>
+                                    <span class="text-ui-10 font-mono text-zinc-400 hover:text-teal-400 transition-colors truncate max-w-[180px]">${escapeHtml(channelName)}</span>
                                 </div>
                             </div>
 
-                            <div class="flex flex-col text-[8px] font-mono text-zinc-600 border-t border-zinc-900 pt-3">
+                            <div class="flex flex-col text-ui-8 font-mono text-zinc-600 border-t border-zinc-900 pt-3">
                                 <div class="flex justify-between items-center">
                                     <span>ID: ${escapeHtml(video.id)}</span>
                                     <span>${formatDate(video.archived_at)}</span>
@@ -1553,7 +1553,7 @@
                 if (video.tags && video.tags.length > 0) {
                     tagsContainer.classList.remove('hidden');
                     tagsList.innerHTML = video.tags.map(t =>
-                        `<span class="bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px] px-2 py-0.5 font-mono">#${escapeHtml(t)}</span>`
+                        `<span class="bg-zinc-900 border border-zinc-800 text-zinc-400 text-ui-9 px-2 py-0.5 font-mono">#${escapeHtml(t)}</span>`
                     ).join('');
                 } else {
                     tagsContainer.classList.add('hidden');
@@ -1635,13 +1635,13 @@
                 repliesHtml = `
                     <div class="ml-6 mt-3 pl-4 border-l-2 border-zinc-800 space-y-2">
                         ${c.replies.map(r => `
-                            <div class="bg-zinc-900/40 border border-zinc-800 p-2 font-mono text-[9px] space-y-1">
+                            <div class="bg-zinc-900/40 border border-zinc-800 p-2 font-mono text-ui-9 space-y-1">
                                 <div class="flex justify-between text-zinc-500 font-bold">
                                     <span>@${escapeHtml(r.author)}</span>
                                     <span>${escapeHtml(r.time || '')}</span>
                                 </div>
                                 <p class="text-zinc-300 leading-normal">${escapeHtml(r.text)}</p>
-                                <div class="text-zinc-600 text-[8px] flex items-center gap-1 mt-1">
+                                <div class="text-zinc-600 text-ui-8 flex items-center gap-1 mt-1">
                                     <svg class="w-2.5 h-2.5 text-zinc-500" fill="currentColor" viewBox="0 0 20 20"><path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 00.458 1.272l1.642 1.97A1.667 1.667 0 009.387 19H12a2 2 0 002-2v-4.5h2.5a2.5 2.5 0 002.5-2.5V8.5A2.5 2.5 0 0016.5 6h-4.32a2 2 0 00-1.897 1.37l-1.04 3.124A1.667 1.667 0 008.287 11.5H6.286a1.95 1.95 0 00-.286-.333z" /></svg>
                                     <span>${escapeHtml(r.likes || 0)}</span>
                                 </div>
@@ -1652,13 +1652,13 @@
             }
 
             return `
-                <div class="bg-zinc-950 border border-zinc-850 p-4 font-mono text-[10px] space-y-2">
+                <div class="bg-zinc-950 border border-zinc-850 p-4 font-mono text-ui-10 space-y-2">
                     <div class="flex justify-between text-zinc-400 font-bold border-b border-zinc-900 pb-1.5">
                         <span>@${escapeHtml(c.author)}</span>
                         <span>${escapeHtml(c.time || '')}</span>
                     </div>
                     <p class="text-zinc-200 leading-normal">${escapeHtml(c.text)}</p>
-                    <div class="text-zinc-500 text-[8px] font-bold flex items-center gap-1">
+                    <div class="text-zinc-500 text-ui-8 font-bold flex items-center gap-1">
                         <svg class="w-3.5 h-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 20 20"><path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 00.458 1.272l1.642 1.97A1.667 1.667 0 009.387 19H12a2 2 0 002-2v-4.5h2.5a2.5 2.5 0 002.5-2.5V8.5A2.5 2.5 0 0016.5 6h-4.32a2 2 0 00-1.897 1.37l-1.04 3.124A1.667 1.667 0 008.287 11.5H6.286a1.95 1.95 0 00-.286-.333z" /></svg>
                         <span>${escapeHtml(c.likes || 0)}</span>
                     </div>
@@ -1752,9 +1752,9 @@
                 <div data-video-id="${escapeAttr(v.id)}" onclick="playVideoInLibrary(${videoIdArg})" class="border-2 ${activeBg} p-2 font-mono cursor-pointer flex gap-3 items-center transition-colors">
                     <img src="${v.thumbnail_path ? `/api/video-archiver/videos/${videoIdPath}/thumbnail` : 'data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 9\" fill=\"%2318181b\"><rect width=\"16\" height=\"9\"/><path d=\"M6 3v3l4-2z\" fill=\"%2327272a\"/></svg>'}" class="w-16 h-10 object-cover border border-zinc-800 flex-shrink-0">
                     <div class="truncate min-w-0 flex-1">
-                        <div class="text-[10px] font-bold text-white truncate leading-snug">${escapeHtml(v.title)}</div>
-                        <div class="flex items-center gap-1.5 text-[9px] text-zinc-500 truncate mt-0.5">
-                            <div class="relative w-3.5 h-3.5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-[7px] text-teal-400 uppercase rounded-none overflow-hidden">
+                        <div class="text-ui-10 font-bold text-white truncate leading-snug">${escapeHtml(v.title)}</div>
+                        <div class="flex items-center gap-1.5 text-ui-9 text-zinc-500 truncate mt-0.5">
+                            <div class="relative w-3.5 h-3.5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-ui-7 text-teal-400 uppercase rounded-none overflow-hidden">
                                 <span>${escapeHtml(initial)}</span>${v.channel_avatar_url ? `<img src="/api/video-archiver/videos/${videoIdPath}/avatar" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">` : ''}
                             </div>
                             <span class="truncate">${escapeHtml(v.channel_name || 'Channel')} • ${escapeHtml(formatDuration(v.duration))}</span>
@@ -1766,7 +1766,7 @@
 
         if (filtered.length > queueRenderLimit) {
             html += `
-                <button onclick="loadMoreQueue()" class="w-full py-2.5 bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-teal-400 text-[10px] font-mono font-bold uppercase transition-colors">
+                <button onclick="loadMoreQueue()" class="w-full py-2.5 bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-teal-400 text-ui-10 font-mono font-bold uppercase transition-colors">
                     Показать ещё (${filtered.length - queueRenderLimit})
                 </button>
             `;
@@ -1980,14 +1980,14 @@
                                 class="absolute top-2 right-2 text-zinc-500 hover:text-red-400 font-bold text-xs uppercase cursor-pointer">
                             &times;
                         </button>
-                        <div class="flex justify-between text-[10px] font-bold text-white truncate gap-6 pr-4">
+                        <div class="flex justify-between text-ui-10 font-bold text-white truncate gap-6 pr-4">
                             <span class="truncate">${escapeHtml(t.title)}</span>
                             <span class="${statusColor}">${escapeHtml(pct)}</span>
                         </div>
                         <div class="w-full bg-zinc-900 h-1.5 border border-zinc-850">
                             <div class="bg-teal-400 h-full transition-all duration-300" style="width: ${pctValue}%"></div>
                         </div>
-                        <div class="flex justify-between text-[8px] text-zinc-500">
+                        <div class="flex justify-between text-ui-8 text-zinc-500">
                             <span class="truncate max-w-[200px]">${escapeHtml(status)}</span>
                             <span>Task ID: ${escapeHtml(taskId.substring(0, 6))}</span>
                         </div>
@@ -2041,7 +2041,7 @@
             container.innerHTML = playlists.map(p => {
                 const covers = p.cover_url ? `<img src="${escapeAttr(p.cover_url)}" class="h-full w-full object-cover" alt="">` : '<div class="playlist-cover-fallback"></div>';
                 return `<div onclick="openPlaylistDetail(${escapedJsArg(p.id)})" class="playlist-cover-card group cursor-pointer border-2 border-zinc-800 font-mono hover:border-teal-400">
-                    ${covers}<div class="playlist-cover-glass"></div><button onclick="event.stopPropagation(); deletePlaylist(${escapedJsArg(p.id)})" class="absolute right-2 top-2 z-10 border border-zinc-700 bg-black/80 px-2 py-1 text-zinc-300 opacity-0 hover:text-red-400 group-hover:opacity-100">&times;</button><div class="absolute inset-x-0 bottom-0 z-10 p-4"><h4 class="truncate text-sm font-bold uppercase text-white group-hover:text-teal-300">${escapeHtml(p.name)}</h4><p class="mt-1 text-[10px] text-zinc-200">${p.video_count} ${escapeHtml(i18n.playlist_video_count)}</p></div>
+                    ${covers}<div class="playlist-cover-glass"></div><button onclick="event.stopPropagation(); deletePlaylist(${escapedJsArg(p.id)})" class="absolute right-2 top-2 z-10 border border-zinc-700 bg-black/80 px-2 py-1 text-zinc-300 opacity-0 hover:text-red-400 group-hover:opacity-100">&times;</button><div class="absolute inset-x-0 bottom-0 z-10 p-4"><h4 class="truncate text-sm font-bold uppercase text-white group-hover:text-teal-300">${escapeHtml(p.name)}</h4><p class="mt-1 text-ui-10 text-zinc-200">${p.video_count} ${escapeHtml(i18n.playlist_video_count)}</p></div>
                 </div>`;
             }).join('');
         } catch (err) {
@@ -2107,11 +2107,11 @@
             if (!response.ok) throw new Error(payload.detail || 'Could not save playlist link');
             currentPlaylist.source_url = payload.source_url;
             feedback.textContent = 'Playlist link saved.';
-            feedback.className = 'mt-2 text-[10px] font-mono text-emerald-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-emerald-400';
             return true;
         } catch (error) {
             feedback.textContent = error.message;
-            feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
             return false;
         }
     }
@@ -2125,10 +2125,10 @@
             const payload = await response.json();
             if (!response.ok) throw new Error(payload.detail || 'Could not start playlist update');
             feedback.textContent = 'Playlist update queued. Only new videos will download.';
-            feedback.className = 'mt-2 text-[10px] font-mono text-emerald-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-emerald-400';
         } catch (error) {
             feedback.textContent = error.message;
-            feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
         }
     }
 
@@ -2140,11 +2140,11 @@
             const payload = await response.json();
             if (!response.ok) throw new Error(payload.detail || 'Could not queue music conversion');
             feedback.textContent = `Music conversion queued for ${payload.task_ids.length} archived videos.`;
-            feedback.className = 'mt-2 text-[10px] font-mono text-emerald-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-emerald-400';
             pollPlaylistMusicConversions(payload.status_urls || [], feedback);
         } catch (error) {
             feedback.textContent = error.message;
-            feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+            feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
         }
     }
 
@@ -2164,12 +2164,12 @@
                 ) / statuses.length);
                 feedback.textContent = `Music conversion: ${completed}/${statuses.length} completed, ${progress}%` +
                     (failed ? `, ${failed} failed` : '');
-                feedback.className = `mt-2 text-[10px] font-mono ${failed ? 'text-red-400' : 'text-emerald-400'}`;
+                feedback.className = `mt-2 text-ui-10 font-mono ${failed ? 'text-red-400' : 'text-emerald-400'}`;
                 if (completed + failed === statuses.length) return;
                 await new Promise(resolve => setTimeout(resolve, 1000));
             } catch (error) {
                 feedback.textContent = error.message;
-                feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
                 return;
             }
         }
@@ -2210,9 +2210,9 @@
                 <div onclick="playVideoInPlaylist(${videoIdArg})" class="flex-1 flex gap-2 items-center cursor-pointer min-w-0">
                     <img src="${v.thumbnail_path ? `/api/video-archiver/videos/${videoIdPath}/thumbnail` : 'data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 9\" fill=\"%2318181b\"><rect width=\"16\" height=\"9\"/><path d=\"M6 3v3l4-2z\" fill=\"%2327272a\"/></svg>'}" class="w-14 h-9 object-cover border border-zinc-800">
                     <div class="truncate min-w-0">
-                        <div class="text-[9px] font-bold text-white truncate leading-snug group-hover:text-teal-400 transition-colors">${escapeHtml(v.title)}</div>
-                        <div class="flex items-center gap-1.5 text-[8px] text-zinc-500 truncate mt-0.5">
-                            <div class="relative w-3.5 h-3.5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-[7px] text-teal-400 uppercase rounded-none overflow-hidden">
+                        <div class="text-ui-9 font-bold text-white truncate leading-snug group-hover:text-teal-400 transition-colors">${escapeHtml(v.title)}</div>
+                        <div class="flex items-center gap-1.5 text-ui-8 text-zinc-500 truncate mt-0.5">
+                            <div class="relative w-3.5 h-3.5 border border-zinc-700 bg-zinc-900 flex-shrink-0 flex items-center justify-center font-bold font-mono text-ui-7 text-teal-400 uppercase rounded-none overflow-hidden">
                                 <span>${escapeHtml(initial)}</span>${v.channel_avatar_url ? `<img src="/api/video-archiver/videos/${videoIdPath}/avatar" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">` : ''}
                             </div>
                             <span class="truncate">${escapeHtml(v.channel_name)} • ${escapeHtml(formatDuration(v.duration))}</span>
@@ -2488,13 +2488,13 @@
                         <div class="bg-red-950/20 border border-red-900/50 p-3 font-mono flex items-center justify-between gap-4">
                             <div class="truncate min-w-0">
                                 <h5 class="text-xs font-bold text-white truncate cursor-pointer hover:text-red-400" onclick="switchTab('library'); playVideoInLibrary(${escapedJsArg(v.id)})">${escapeHtml(v.title)}</h5>
-                                <p class="text-[9px] text-red-400 uppercase mt-0.5 font-bold flex items-center gap-1">
+                                <p class="text-ui-9 text-red-400 uppercase mt-0.5 font-bold flex items-center gap-1">
                                     <svg class="w-2.5 h-2.5 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
                                     <span>${escapeHtml(i18n.unavailable_on_youtube)}</span>
                                 </p>
                             </div>
                             <button onclick="switchTab('library'); playVideoInLibrary(${escapedJsArg(v.id)})"
-                                    class="bg-red-950 border border-red-800 text-red-400 font-bold text-[10px] px-3 py-1.5 uppercase hover:bg-red-900">
+                                    class="bg-red-950 border border-red-800 text-red-400 font-bold text-ui-10 px-3 py-1.5 uppercase hover:bg-red-900">
                                 ${escapeHtml(i18n.btn_open)}
                             </button>
                         </div>
@@ -2518,7 +2518,7 @@
                             <input type="checkbox" name="sync_filter" value="never" class="accent-teal-400 w-4 h-4 cursor-pointer" checked>
                             <span class="text-xs font-mono text-zinc-300 group-hover:text-white transition-colors">Ни разу не обновлялись</span>
                         </div>
-                        <span class="text-[10px] font-mono text-teal-400 font-bold">(${escapeHtml(data.never || 0)})</span>
+                        <span class="text-ui-10 font-mono text-teal-400 font-bold">(${escapeHtml(data.never || 0)})</span>
                     </label>
                 `;
 
@@ -2529,7 +2529,7 @@
                             <input type="checkbox" name="sync_filter" value="${escapeAttr(item.date)}" class="accent-teal-400 w-4 h-4 cursor-pointer">
                             <span class="text-xs font-mono text-zinc-300 group-hover:text-white transition-colors">${escapeHtml(formatDate(item.date))}</span>
                         </div>
-                        <span class="text-[10px] font-mono text-zinc-500 font-bold">(${escapeHtml(item.count)})</span>
+                        <span class="text-ui-10 font-mono text-zinc-500 font-bold">(${escapeHtml(item.count)})</span>
                     </label>
                     `;
                 });
@@ -2563,7 +2563,7 @@
                     }
 
                     return `
-                        <div title="${escapeAttr(p.message || '')}" class="px-3 py-1.5 text-[10px] font-mono border ${badgeColor} flex items-center justify-between gap-2 uppercase font-bold flex-1 min-w-[140px]">
+                        <div title="${escapeAttr(p.message || '')}" class="px-3 py-1.5 text-ui-10 font-mono border ${badgeColor} flex items-center justify-between gap-2 uppercase font-bold flex-1 min-w-[140px]">
                             <span class="truncate text-white">${escapeHtml(p.platform)} (${escapeHtml(p.count)})</span>
                             <span class="whitespace-nowrap ml-1">${icon} ${text}</span>
                         </div>
@@ -2572,7 +2572,7 @@
 
                 if (missingOrExpired) {
                     platHtml += `
-                        <div class="w-full mt-1.5 text-[10px] font-mono text-amber-300 bg-amber-950/30 border border-amber-800/60 p-2.5 flex items-center gap-2">
+                        <div class="w-full mt-1.5 text-ui-10 font-mono text-amber-300 bg-amber-950/30 border border-amber-800/60 p-2.5 flex items-center gap-2">
                             <span>⚠️ Внимание: Для части платформ куки отсутствуют или неактуальны (истёк срок действия / не хватает ключей сессии). Пожалуйста, обновите их.</span>
                         </div>
                     `;
@@ -2886,12 +2886,12 @@
 
         if (listContainer) {
             let html = `
-                <button onclick="selectSubtitleLang(${escapedJsArg(videoId)}, 'off')" class="text-left px-2 py-1 hover:bg-zinc-900 text-zinc-400 hover:text-white transition-colors border-b border-zinc-900 uppercase font-bold text-[9px]">OFF</button>
+                <button onclick="selectSubtitleLang(${escapedJsArg(videoId)}, 'off')" class="text-left px-2 py-1 hover:bg-zinc-900 text-zinc-400 hover:text-white transition-colors border-b border-zinc-900 uppercase font-bold text-ui-9">OFF</button>
             `;
             for (const lang in subtitles) {
                 const label = lang.toUpperCase() === 'RU' ? 'Русский' : (lang.toUpperCase() === 'EN' ? 'English' : lang.toUpperCase());
                 html += `
-                    <button onclick="selectSubtitleLang(${escapedJsArg(videoId)}, ${escapedJsArg(lang)})" class="text-left px-2 py-1 hover:bg-zinc-900 text-zinc-300 hover:text-teal-400 transition-colors uppercase font-bold text-[9px]">${escapeHtml(label)}</button>
+                    <button onclick="selectSubtitleLang(${escapedJsArg(videoId)}, ${escapedJsArg(lang)})" class="text-left px-2 py-1 hover:bg-zinc-900 text-zinc-300 hover:text-teal-400 transition-colors uppercase font-bold text-ui-9">${escapeHtml(label)}</button>
                 `;
             }
             listContainer.innerHTML = html;
@@ -3077,7 +3077,7 @@
                         tagsContainer.classList.toggle('hidden', !metadata.tags?.length);
                         tagsList.replaceChildren(...(metadata.tags || []).map(value => {
                             const tag = document.createElement('span');
-                            tag.className = 'bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px] px-2 py-0.5 font-mono';
+                            tag.className = 'bg-zinc-900 border border-zinc-800 text-zinc-400 text-ui-9 px-2 py-0.5 font-mono';
                             tag.textContent = `#${value}`;
                             return tag;
                         }));

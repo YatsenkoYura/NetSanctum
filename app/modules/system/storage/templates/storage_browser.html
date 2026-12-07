@@ -5,7 +5,7 @@
             <span class="text-xs font-mono font-black uppercase tracking-wider text-zinc-200">
                 {{ _('storage', 'module_title') }}
             </span>
-            <p class="text-[10px] font-mono text-zinc-500 mt-1">
+            <p class="text-ui-10 font-mono text-zinc-500 mt-1">
                 {% if remote_backend %}S3 PREFIX BROWSER — FOLDERS ARE EMULATED{% else %}{{ storage_root }}{% endif %}
             </p>
         </div>
@@ -13,18 +13,18 @@
         <div class="flex items-center gap-2">
             <input type="file" id="storage-upload-file" class="hidden">
             <button id="storage-upload-btn" type="button"
-                class="px-3 py-1.5 text-[10px] font-mono font-bold uppercase border border-zinc-800 bg-zinc-900 text-teal-400 hover:border-teal-400 hover:bg-black rounded-none">
+                class="px-3 py-1.5 text-ui-10 font-mono font-bold uppercase border border-zinc-800 bg-zinc-900 text-teal-400 hover:border-teal-400 hover:bg-black rounded-none">
                 {{ _('storage', 'upload') }}
             </button>
             <button id="storage-mkdir-btn" type="button"
-                class="px-3 py-1.5 text-[10px] font-mono font-bold uppercase border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-teal-400 hover:text-teal-400 rounded-none">
+                class="px-3 py-1.5 text-ui-10 font-mono font-bold uppercase border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-teal-400 hover:text-teal-400 rounded-none">
                 {{ _('storage', 'new_folder') }}
             </button>
         </div>
         {% endif %}
     </div>
 
-    <nav id="storage-crumbs" class="px-6 py-2 border-b border-zinc-900 flex flex-wrap items-center gap-1 text-[10px] font-mono">
+    <nav id="storage-crumbs" class="px-6 py-2 border-b border-zinc-900 flex flex-wrap items-center gap-1 text-ui-10 font-mono">
         <button type="button" data-nav="" class="px-1.5 py-0.5 uppercase font-bold text-teal-400 hover:underline">/</button>
         {% for label, crumb in breadcrumbs %}
         <span class="text-zinc-700">/</span>
@@ -36,13 +36,13 @@
     </nav>
 
     {% if browse_error %}
-    <div class="px-6 py-3 text-[11px] font-mono text-rose-400 border-b border-zinc-900">{{ browse_error }}</div>
+    <div class="px-6 py-3 text-ui-11 font-mono text-rose-400 border-b border-zinc-900">{{ browse_error }}</div>
     {% endif %}
 
     <div class="overflow-x-auto">
         <table class="w-full border-collapse text-left text-xs font-mono">
             <thead>
-                <tr class="border-b border-zinc-800 bg-zinc-900/40 text-zinc-400 uppercase text-[10px]">
+                <tr class="border-b border-zinc-800 bg-zinc-900/40 text-zinc-400 uppercase text-ui-10">
                     <th class="px-6 py-3 font-bold">{{ _('storage', 'name') }}</th>
                     <th class="px-6 py-3 font-bold text-right">{{ _('storage', 'size') }}</th>
                     <th class="px-6 py-3 font-bold">{{ _('storage', 'modified') }}</th>
@@ -60,7 +60,7 @@
                         {% else %}
                         <a href="/storage/api/download?path={{ entry.path }}" class="font-bold text-zinc-100 hover:text-teal-400">
                             {{ entry.name }}
-                            {% if entry.encrypted %}<span class="text-[9px] text-amber-500/80">·enc</span>{% endif %}
+                            {% if entry.encrypted %}<span class="text-ui-9 text-amber-500/80">·enc</span>{% endif %}
                         </a>
                         {% endif %}
                     </td>
@@ -69,9 +69,9 @@
                     {% if not is_readonly %}
                     <td class="px-6 py-3 text-center whitespace-nowrap">
                         <button type="button" data-rename="{{ entry.path }}" data-dir="{{ entry.is_dir }}"
-                            class="px-2 text-[10px] font-bold uppercase text-zinc-400 hover:text-white">Rename</button>
+                            class="px-2 text-ui-10 font-bold uppercase text-zinc-400 hover:text-white">Rename</button>
                         <button type="button" data-delete="{{ entry.path }}" data-dir="{{ entry.is_dir }}" data-name="{{ entry.name }}"
-                            class="px-2 text-[10px] font-bold uppercase text-rose-500 hover:text-rose-300">Delete</button>
+                            class="px-2 text-ui-10 font-bold uppercase text-rose-500 hover:text-rose-300">Delete</button>
                     </td>
                     {% endif %}
                 </tr>
@@ -84,7 +84,7 @@
             </tbody>
         </table>
     </div>
-    <div class="px-6 py-2 border-t border-zinc-900 text-[10px] font-mono text-zinc-600 flex justify-between">
+    <div class="px-6 py-2 border-t border-zinc-900 text-ui-10 font-mono text-zinc-600 flex justify-between">
         <span id="storage-listing-total">{{ listing_total }}</span>
         <span id="storage-listing-trunc" class="{% if not listing and listing %}{% endif %}"></span>
     </div>
@@ -180,7 +180,7 @@
         link.textContent = entry.name;
         if (entry.encrypted) {
           var mark = document.createElement('span');
-          mark.className = 'text-[9px] text-amber-500/80';
+          mark.className = 'text-ui-9 text-amber-500/80';
           mark.textContent = '·enc';
           link.appendChild(mark);
         }
@@ -202,7 +202,7 @@
       if (!{{ 'true' if is_readonly else 'false' }}) {
         var rename = document.createElement('button');
         rename.type = 'button';
-        rename.className = 'px-2 text-[10px] font-bold uppercase text-zinc-400 hover:text-white';
+        rename.className = 'px-2 text-ui-10 font-bold uppercase text-zinc-400 hover:text-white';
         rename.textContent = 'Rename';
         rename.addEventListener('click', function () {
           var next = prompt('Новое имя', entry.name);
@@ -219,7 +219,7 @@
         });
         var remove = document.createElement('button');
         remove.type = 'button';
-        remove.className = 'px-2 text-[10px] font-bold uppercase text-rose-500 hover:text-rose-300';
+        remove.className = 'px-2 text-ui-10 font-bold uppercase text-rose-500 hover:text-rose-300';
         remove.textContent = 'Delete';
         remove.addEventListener('click', function () {
           var what = entry.is_dir ? 'папку и всё её содержимое' : 'файл';

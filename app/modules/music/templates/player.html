@@ -52,44 +52,44 @@
                   class="flex flex-col gap-4">
 
                 <div>
-                    <label class="block text-[10px] font-mono text-zinc-400 mb-1">Track or Playlist URL</label>
+                    <label class="block text-ui-10 font-mono text-zinc-400 mb-1">Track or Playlist URL</label>
                     <input type="text" name="url" required
                            placeholder="YouTube, Spotify, SoundCloud..."
                            class="w-full bg-black border border-zinc-800 rounded-none px-3 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-700 focus:border-teal-400 focus:outline-none transition-colors">
-                    <p class="text-[9px] font-mono text-zinc-500 mt-1">Supports YouTube, Spotify & SoundCloud links.</p>
+                    <p class="text-ui-9 font-mono text-zinc-500 mt-1">Supports YouTube, Spotify & SoundCloud links.</p>
                 </div>
 
                 <div class="flex items-center gap-2 mt-2">
                     <input type="checkbox" name="use_ai" id="use_ai" value="true"
                            class="w-3 h-3 appearance-none border border-zinc-700 bg-zinc-900 checked:bg-emerald-400 checked:border-emerald-400 rounded-none cursor-pointer">
-                    <label for="use_ai" class="text-[10px] font-mono text-zinc-400 cursor-pointer">
+                    <label for="use_ai" class="text-ui-10 font-mono text-zinc-400 cursor-pointer">
                         Enable AI Metadata Analysis
                     </label>
                 </div>
 
                 <div class="border-t border-zinc-900 pt-3 mt-1">
-                    <label class="block text-[10px] font-mono text-zinc-500 mb-1">OpenAI API Key (Optional)</label>
+                    <label class="block text-ui-10 font-mono text-zinc-500 mb-1">OpenAI API Key (Optional)</label>
                     <input type="password" name="openai_api_key"
                            placeholder="Override DB key..."
                            class="w-full bg-zinc-950 border border-zinc-800 rounded-none px-3 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-700 focus:border-teal-400 focus:outline-none transition-colors">
                 </div>
 
                 <div>
-                    <label class="block text-[10px] font-mono text-zinc-500 mb-1">OpenAI Base URL (Optional)</label>
+                    <label class="block text-ui-10 font-mono text-zinc-500 mb-1">OpenAI Base URL (Optional)</label>
                     <input type="text" name="openai_base_url"
                            placeholder="Override DB url..."
                            class="w-full bg-zinc-950 border border-zinc-800 rounded-none px-3 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-700 focus:border-teal-400 focus:outline-none transition-colors">
                 </div>
 
                 <div class="border-t border-zinc-900 pt-3 mt-1">
-                    <label class="block text-[10px] font-mono text-zinc-500 mb-1">YouTube Cookies (Netscape format)</label>
+                    <label class="block text-ui-10 font-mono text-zinc-500 mb-1">YouTube Cookies (Netscape format)</label>
                     <textarea name="youtube_cookies" rows="3"
                               placeholder="Paste cookies.txt to bypass bot blocks... (Saves globally)"
                               class="w-full bg-zinc-950 border border-zinc-800 rounded-none px-3 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-700 focus:border-emerald-400 focus:outline-none transition-colors resize-none"></textarea>
                 </div>
 
                 <button type="submit"
-                        class="mt-4 bg-emerald-500/10 text-emerald-400 font-mono font-bold text-[11px] uppercase tracking-wider py-2.5 px-6 rounded-none border border-emerald-500/50 hover:bg-emerald-500 hover:text-black transition-all cursor-pointer">
+                        class="mt-4 bg-emerald-500/10 text-emerald-400 font-mono font-bold text-ui-11 uppercase tracking-wider py-2.5 px-6 rounded-none border border-emerald-500/50 hover:bg-emerald-500 hover:text-black transition-all cursor-pointer">
                     {{ _('music', 'btn_download') }}
                 </button>
             </form>
@@ -98,8 +98,8 @@
 
             <div class="mt-6 border-t border-zinc-900 pt-4">
                 <div class="flex justify-between items-center mb-3">
-                    <h4 class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Active Downloads</h4>
-                    <button hx-delete="/music/ui/downloads/all" hx-target="#active-downloads-poller" class="text-[9px] text-red-500 hover:text-red-400 uppercase font-mono px-2 py-0.5 border border-red-500/30 bg-red-950/20">Cancel All</button>
+                    <h4 class="text-ui-10 font-mono text-zinc-400 uppercase tracking-wider">Active Downloads</h4>
+                    <button hx-delete="/music/ui/downloads/all" hx-target="#active-downloads-poller" class="text-ui-9 text-red-500 hover:text-red-400 uppercase font-mono px-2 py-0.5 border border-red-500/30 bg-red-950/20">Cancel All</button>
                 </div>
                 <div id="active-downloads-poller" hx-get="/music/ui/downloads_active" hx-trigger="every 2s" hx-swap="innerHTML">
                     <!-- Poller will inject HTML here -->
@@ -107,7 +107,7 @@
                 </div>
             </div>
 
-            <p class="text-[10px] font-mono text-zinc-600 mt-6 leading-relaxed border-t border-zinc-900 pt-3">
+            <p class="text-ui-10 font-mono text-zinc-600 mt-6 leading-relaxed border-t border-zinc-900 pt-3">
                 {{ _('music', 'download_hint') }}
             </p>
         </div>
@@ -198,7 +198,7 @@
     <div class="cover-editor-backdrop" onclick="closeCoverEditor()"></div>
     <div class="cover-editor-panel">
         <div class="cover-editor-header">
-            <span class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Adjust Cover Position</span>
+            <span class="text-ui-10 font-mono text-zinc-400 uppercase tracking-wider">Adjust Cover Position</span>
             <button onclick="closeCoverEditor()" class="text-zinc-500 hover:text-white text-lg leading-none">&times;</button>
         </div>
         <div class="cover-editor-body">
@@ -229,10 +229,10 @@
                     </div>
                 </div>
                 <div class="flex gap-2 mt-3">
-                    <button onclick="resetCoverPosition()" class="text-[10px] font-mono text-zinc-500 border border-zinc-800 px-3 py-1.5 hover:bg-zinc-900 transition-colors">
+                    <button onclick="resetCoverPosition()" class="text-ui-10 font-mono text-zinc-500 border border-zinc-800 px-3 py-1.5 hover:bg-zinc-900 transition-colors">
                         Reset
                     </button>
-                    <button onclick="saveCoverPosition()" class="flex-1 text-[10px] font-mono font-bold text-emerald-400 border border-emerald-500/40 bg-emerald-950/20 px-3 py-1.5 hover:bg-emerald-500 hover:text-black transition-all">
+                    <button onclick="saveCoverPosition()" class="flex-1 text-ui-10 font-mono font-bold text-emerald-400 border border-emerald-500/40 bg-emerald-950/20 px-3 py-1.5 hover:bg-emerald-500 hover:text-black transition-all">
                         Save Position
                     </button>
                 </div>
@@ -251,15 +251,15 @@
         </div>
         <div class="space-y-4 font-mono text-xs">
             <div>
-                <label class="block text-zinc-500 text-[10px] uppercase mb-1">{{ _('music', 'track_title') }}</label>
+                <label class="block text-zinc-500 text-ui-10 uppercase mb-1">{{ _('music', 'track_title') }}</label>
                 <input type="text" id="edit-song-title-input" class="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-zinc-100 focus:border-teal-400 focus:outline-none">
             </div>
             <div>
-                <label class="block text-zinc-500 text-[10px] uppercase mb-1">{{ _('music', 'artist_author') }}</label>
+                <label class="block text-zinc-500 text-ui-10 uppercase mb-1">{{ _('music', 'artist_author') }}</label>
                 <input type="text" id="edit-song-author-input" class="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-zinc-100 focus:border-teal-400 focus:outline-none">
             </div>
             <div>
-                <label class="block text-zinc-500 text-[10px] uppercase mb-1">{{ _('music', 'original_artist_optional') }}</label>
+                <label class="block text-zinc-500 text-ui-10 uppercase mb-1">{{ _('music', 'original_artist_optional') }}</label>
                 <input type="text" id="edit-song-original-input" class="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-zinc-100 focus:border-zinc-400 focus:outline-none">
             </div>
             <div class="flex gap-2 pt-2">
@@ -292,15 +292,15 @@
     .song-card {
         display: flex;
         flex-direction: column;
-        background: #09090b;
-        border: 1px solid #27272a;
+        background: rgb(var(--ns-zinc-950));
+        border: 1px solid rgb(var(--ns-zinc-800));
         border-radius: 0px;
         padding: 10px;
         transition: border-color 0.2s ease, background-color 0.2s ease;
     }
     .song-card:hover {
-        background: #18181b;
-        border-color: rgba(20, 184, 166, 0.6);
+        background: rgb(var(--ns-zinc-900));
+        border-color: rgb(var(--ns-teal-500) / 0.6);
     }
 
     /* ── Cover Art Wrapper (Square Sharp) ──────────────── */
@@ -310,8 +310,8 @@
         padding-bottom: 100%; /* 1:1 aspect ratio */
         border-radius: 0px;
         overflow: hidden;
-        background: #09090b;
-        border: 1px solid #27272a;
+        background: rgb(var(--ns-zinc-950));
+        border: 1px solid rgb(var(--ns-zinc-800));
     }
     .song-cover-img {
         position: absolute;
@@ -330,7 +330,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #09090b;
+        background: rgb(var(--ns-zinc-950));
     }
 
     /* ── Play Button Overlay (Square Neo-Brutalist) ──────────────── */
@@ -351,13 +351,13 @@
         width: 44px;
         height: 44px;
         border-radius: 0px;
-        background: #14b8a6;
-        color: #000;
+        background: rgb(var(--ns-teal-500));
+        color: rgb(var(--ns-black));
         display: flex;
         align-items: center;
         justify-content: center;
-        border: 1px solid #2dd4bf;
-        box-shadow: 0 4px 12px rgba(20, 184, 166, 0.4);
+        border: 1px solid rgb(var(--ns-teal-400));
+        box-shadow: 0 4px 12px rgb(var(--ns-teal-500) / 0.4);
         transform: translateY(4px);
         transition: transform 0.2s ease, background 0.2s ease;
     }
@@ -373,20 +373,20 @@
         width: 26px;
         height: 26px;
         border-radius: 0px;
-        background: #09090b;
-        color: #a1a1aa;
+        background: rgb(var(--ns-zinc-950));
+        color: rgb(var(--ns-zinc-400));
         display: flex;
         align-items: center;
         justify-content: center;
         opacity: 0;
         transition: opacity 0.2s ease, color 0.15s ease, border-color 0.15s ease;
         z-index: 15;
-        border: 1px solid #27272a;
+        border: 1px solid rgb(var(--ns-zinc-800));
         cursor: pointer;
     }
     .reposition-btn:hover {
-        color: #fff;
-        border-color: #2dd4bf;
+        color: rgb(var(--ns-white));
+        border-color: rgb(var(--ns-teal-400));
     }
     .song-card:hover .reposition-btn {
         opacity: 1;
@@ -410,18 +410,18 @@
         width: 26px;
         height: 26px;
         border-radius: 0px;
-        background: #09090b;
-        color: #a1a1aa;
+        background: rgb(var(--ns-zinc-950));
+        color: rgb(var(--ns-zinc-400));
         display: flex;
         align-items: center;
         justify-content: center;
-        border: 1px solid #27272a;
+        border: 1px solid rgb(var(--ns-zinc-800));
         cursor: pointer;
         transition: color 0.15s ease, border-color 0.15s ease;
     }
     .action-btn:hover {
-        color: #fff;
-        border-color: #2dd4bf;
+        color: rgb(var(--ns-white));
+        border-color: rgb(var(--ns-teal-400));
     }
     .action-btn-danger:hover {
         color: #ef4444;
@@ -434,7 +434,7 @@
     .song-title {
         font-size: 13px;
         font-weight: 600;
-        color: #e4e4e7;
+        color: rgb(var(--ns-zinc-200));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -442,11 +442,11 @@
         transition: color 0.15s ease;
     }
     .song-card:hover .song-title {
-        color: #fff;
+        color: rgb(var(--ns-white));
     }
     .song-artist {
         font-size: 11px;
-        color: #71717a;
+        color: rgb(var(--ns-zinc-500));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -469,24 +469,24 @@
     .cover-editor-backdrop {
         position: absolute;
         inset: 0;
-        background: rgba(0,0,0,0.75);
+        background: rgb(var(--ns-black) / 0.75);
         backdrop-filter: blur(4px);
     }
     .cover-editor-panel {
         position: relative;
         width: 360px;
-        background: #0a0a0a;
-        border: 1px solid #27272a;
+        background: rgb(var(--ns-zinc-950));
+        border: 1px solid rgb(var(--ns-zinc-800));
         border-radius: 12px;
         overflow: hidden;
-        box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+        box-shadow: 0 24px 48px rgb(var(--ns-black) / 0.5);
     }
     .cover-editor-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
         padding: 12px 16px;
-        border-bottom: 1px solid #1c1c1e;
+        border-bottom: 1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800)));
     }
     .cover-editor-body {
         padding: 16px;
@@ -497,7 +497,7 @@
         position: relative;
         border-radius: 6px;
         overflow: hidden;
-        background: #18181b;
+        background: rgb(var(--ns-zinc-900));
         margin-bottom: 16px;
     }
     .cover-preview-img {
@@ -519,10 +519,10 @@
     }
     .control-label {
         font-size: 9px;
-        font-family: 'JetBrains Mono', monospace;
-        color: #52525b;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
+        font-family:var(--ns-font-mono);
+        color: rgb(var(--ns-zinc-600));
+        text-transform:var(--ns-uppercase);
+        letter-spacing:calc(0.08em * var(--ns-tracking-scale));
     }
     .control-row {
         display: flex;
@@ -533,9 +533,9 @@
         width: 28px;
         height: 28px;
         border-radius: 4px;
-        background: #18181b;
-        border: 1px solid #27272a;
-        color: #71717a;
+        background: rgb(var(--ns-zinc-900));
+        border: 1px solid rgb(var(--ns-zinc-800));
+        color: rgb(var(--ns-zinc-500));
         font-size: 9px;
         display: flex;
         align-items: center;
@@ -545,16 +545,16 @@
         flex-shrink: 0;
     }
     .nudge-btn:hover {
-        background: #27272a;
-        color: #fff;
-        border-color: #3f3f46;
+        background: rgb(var(--ns-zinc-800));
+        color: rgb(var(--ns-white));
+        border-color: rgb(var(--ns-zinc-700));
     }
     .cover-slider {
         flex: 1;
         -webkit-appearance: none;
         appearance: none;
         height: 4px;
-        background: #27272a;
+        background: rgb(var(--ns-zinc-800));
         border-radius: 2px;
         outline: none;
     }
@@ -563,21 +563,21 @@
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: #14b8a6;
+        background: rgb(var(--ns-teal-500));
         cursor: pointer;
-        border: 2px solid #0a0a0a;
+        border: 2px solid rgb(var(--ns-zinc-950));
         transition: box-shadow 0.15s ease;
     }
     .cover-slider::-webkit-slider-thumb:hover {
-        box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.2);
+        box-shadow: 0 0 0 4px rgb(var(--ns-teal-500) / 0.2);
     }
     .cover-slider::-moz-range-thumb {
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: #14b8a6;
+        background: rgb(var(--ns-teal-500));
         cursor: pointer;
-        border: 2px solid #0a0a0a;
+        border: 2px solid rgb(var(--ns-zinc-950));
     }
 </style>
 

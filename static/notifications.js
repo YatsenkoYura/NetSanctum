@@ -27,7 +27,7 @@
         notice.type = 'button';
         notice.className = 'border border-teal-500/60 bg-zinc-950/95 px-3 py-2 text-left font-mono text-xs text-zinc-100 shadow-xl hover:border-teal-400';
         const label = document.createElement('div');
-        label.className = 'mb-1 text-[9px] font-bold uppercase tracking-widest text-teal-400';
+        label.className = 'mb-1 text-ui-9 font-bold uppercase tracking-widest text-teal-400';
         label.textContent = item.kind === 'reminder' ? 'Reminder' : 'Notice';
         const text = document.createElement('div');
         text.className = 'break-words';

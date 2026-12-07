@@ -13,18 +13,18 @@
 
         <!-- Sync to Outpost Button -->
         {% if not package_mode %}<button onclick="sendToOutpost('/music/api/playlists/{{ playlist.id }}/sync-manifest')"
-                class="outpost-only h-[34px] text-[10px] font-mono font-bold text-teal-400 border border-teal-500/40 bg-teal-950/40 px-2.5 hover:bg-teal-500 hover:text-black transition-colors uppercase shrink-0 rounded-none">
+                class="outpost-only h-[34px] text-ui-10 font-mono font-bold text-teal-400 border border-teal-500/40 bg-teal-950/40 px-2.5 hover:bg-teal-500 hover:text-black transition-colors uppercase shrink-0 rounded-none">
             {{ _('music', 'save_to_device') }}
         </button>{% endif %}
 
         <!-- Edit Button -->
         {% if not package_mode %}<button onclick="togglePlaylistEditMode({{ playlist.id }})"
-                class="h-[34px] text-[10px] font-mono font-bold text-zinc-300 hover:text-emerald-400 border border-zinc-800 bg-zinc-900/90 px-2.5 transition-colors uppercase shrink-0 rounded-none">
+                class="h-[34px] text-ui-10 font-mono font-bold text-zinc-300 hover:text-emerald-400 border border-zinc-800 bg-zinc-900/90 px-2.5 transition-colors uppercase shrink-0 rounded-none">
             {{ _('music', 'edit') }}
         </button>{% endif %}
 
         <!-- Grid/List Switcher -->
-        <div class="flex border border-zinc-800 bg-zinc-950 font-mono text-[9px] uppercase h-[34px] items-center p-0.5 shrink-0 rounded-none">
+        <div class="flex border border-zinc-800 bg-zinc-950 font-mono text-ui-9 uppercase h-[34px] items-center p-0.5 shrink-0 rounded-none">
             <button onclick="setPlaylistViewMode('grid')" id="btn-playlist-view-grid" class="px-2 py-1 text-zinc-500 hover:text-zinc-300 transition-all focus:outline-none">Grid</button>
             <button onclick="setPlaylistViewMode('list')" id="btn-playlist-view-list" class="px-2 py-1 text-teal-400 bg-teal-950/40 font-bold transition-all focus:outline-none">List</button>
         </div>
@@ -50,14 +50,14 @@
 
     {% if not package_mode %}
     <div class="mb-4 border border-zinc-800 bg-zinc-950 p-3">
-        <label for="playlist-source-url" class="mb-2 block text-[10px] font-mono font-bold uppercase text-zinc-500">{{ _('music', 'playlist_source_url') }}</label>
+        <label for="playlist-source-url" class="mb-2 block text-ui-10 font-mono font-bold uppercase text-zinc-500">{{ _('music', 'playlist_source_url') }}</label>
         <div class="flex flex-col gap-2 sm:flex-row">
             <input id="playlist-source-url" type="url" value="{{ playlist.source_url or '' }}" placeholder="YouTube, SoundCloud or supported playlist URL"
                    class="min-w-0 flex-1 border border-zinc-800 bg-black px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-teal-400">
-            <button onclick="savePlaylistSource({{ playlist.id }})" class="border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-[10px] font-bold uppercase text-zinc-200 hover:border-teal-400 hover:text-teal-400">{{ _('music', 'save_link') }}</button>
-            <button onclick="syncMusicPlaylist({{ playlist.id }})" class="border border-emerald-500/50 bg-emerald-950/30 px-3 py-2 font-mono text-[10px] font-bold uppercase text-emerald-400 hover:bg-emerald-500 hover:text-black">{{ _('music', 'update_new_tracks') }}</button>
+            <button onclick="savePlaylistSource({{ playlist.id }})" class="border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-ui-10 font-bold uppercase text-zinc-200 hover:border-teal-400 hover:text-teal-400">{{ _('music', 'save_link') }}</button>
+            <button onclick="syncMusicPlaylist({{ playlist.id }})" class="border border-emerald-500/50 bg-emerald-950/30 px-3 py-2 font-mono text-ui-10 font-bold uppercase text-emerald-400 hover:bg-emerald-500 hover:text-black">{{ _('music', 'update_new_tracks') }}</button>
         </div>
-        <p id="playlist-source-feedback" class="mt-2 text-[10px] font-mono text-zinc-500">The update retains downloaded tracks and queues only missing ones.</p>
+        <p id="playlist-source-feedback" class="mt-2 text-ui-10 font-mono text-zinc-500">The update retains downloaded tracks and queues only missing ones.</p>
     </div>
     {% endif %}
 
@@ -132,11 +132,11 @@
                                         </button>
                                     </div>
                                 </div>
-                                <p class="text-[10px] text-zinc-400 truncate mt-0.5">
+                                <p class="text-ui-10 text-zinc-400 truncate mt-0.5">
                                     {{ song.author or 'Unknown' }}
                                 </p>
                                 {% if song.original_artist %}
-                                <p class="text-[9px] text-zinc-500 uppercase tracking-wider truncate mt-0.5">
+                                <p class="text-ui-9 text-zinc-500 uppercase tracking-wider truncate mt-0.5">
                                     Orig: {{ song.original_artist }}
                                 </p>
                                 {% endif %}
@@ -278,10 +278,10 @@
                 const payload = await response.json();
                 if (!response.ok) throw new Error(payload.detail || 'Could not save playlist link');
                 feedback.textContent = 'Playlist link saved.';
-                feedback.className = 'mt-2 text-[10px] font-mono text-emerald-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-emerald-400';
             } catch (error) {
                 feedback.textContent = error.message;
-                feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
             }
         }
 
@@ -289,7 +289,7 @@
             const feedback = document.getElementById('playlist-source-feedback');
             if (!document.getElementById('playlist-source-url').value.trim()) {
                 feedback.textContent = 'Save a playlist link before updating.';
-                feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
                 return;
             }
             await savePlaylistSource(playlistId);
@@ -299,10 +299,10 @@
                 const payload = await response.json();
                 if (!response.ok) throw new Error(payload.detail || 'Could not start playlist update');
                 feedback.textContent = 'Playlist update queued. Only new tracks will download.';
-                feedback.className = 'mt-2 text-[10px] font-mono text-emerald-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-emerald-400';
             } catch (error) {
                 feedback.textContent = error.message;
-                feedback.className = 'mt-2 text-[10px] font-mono text-red-400';
+                feedback.className = 'mt-2 text-ui-10 font-mono text-red-400';
             }
         }
 

@@ -61,7 +61,7 @@
             <!-- Metadata -->
             <div class="min-w-0 flex flex-col">
                 <h4 class="text-xs font-semibold text-zinc-100 truncate group-hover:text-teal-400 transition-colors">{{ playlist.name }}</h4>
-                <p class="text-[10px] font-mono text-zinc-500 truncate mt-0.5">
+                <p class="text-ui-10 font-mono text-zinc-500 truncate mt-0.5">
                     {{ playlist.songs|length }} {{ _('music', 'playlist_track_count') }}
                 </p>
             </div>
@@ -76,5 +76,5 @@
 </div>
 
 <style>
-    .music-playlist-fallback { position: absolute; inset: 0; background: linear-gradient(135deg, #27272a, #09090b 55%, rgba(19, 78, 74, 0.55)); }
+    .music-playlist-fallback { position: absolute; inset: 0; background: linear-gradient(135deg, rgb(var(--ns-zinc-800)), rgb(var(--ns-zinc-950)) 55%, rgb(var(--ns-teal-900) / 0.55)); }
 </style>

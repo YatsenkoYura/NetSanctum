@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import unittest
@@ -41,13 +42,9 @@ class StaticCssContractTests(unittest.TestCase):
         self.assertNotIn("ls-files", config)
         self.assertNotIn("execFileSync", config)
         self.assertIn("readdirSync", config)
-        # Semantic theme tokens exist for future global themes, without
-        # requiring classes to change yet.
+        # Semantic tokens stay available beside the themed raw palettes.
         for token in ("panel", "surface", "muted", "accent", "line"):
             self.assertIn(token, config)
-        dark = (ROOT / "static/themes/dark.css").read_text()
-        for var in ("--ns-panel", "--ns-surface", "--ns-muted", "--ns-accent", "--ns-line"):
-            self.assertIn(var, dark)
 
     def test_video_dashboard_avoids_missing_avatar_requests_and_redeclared_globals(self):
         dashboard = (ROOT / "app/modules/video_archiver/templates/video_dashboard.html").read_text()
@@ -99,12 +96,15 @@ class SharedCalendarCoreTests(unittest.TestCase):
             "for (const [l, g, w] of fail) console.log(`FAIL ${l}: ${JSON.stringify(g)} != ${JSON.stringify(w)}`);\n"
             "process.exit(fail.length ? 1 : 0);\n"
         )
+        # The probes spell their times in +03:00 and expect day keys in the
+        # same zone; pin it so the result does not depend on the machine.
         proc = subprocess.run(
             ["node", str(script)],
             capture_output=True,
             text=True,
             timeout=60,
             check=False,
+            env={**os.environ, "TZ": "Europe/Moscow"},
         )
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
         self.assertEqual("", proc.stdout.strip(), proc.stdout)
