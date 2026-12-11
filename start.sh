@@ -98,6 +98,8 @@ if [ "$CREATED_ENV" = "1" ]; then
     API_SECRET="$(gen_secret)"
     sed -i "s/change_me_in_production/$DB_SECRET/g" "$ENV_FILE"
     sed -i "s/dev-api-key-change-me/$API_SECRET/" "$ENV_FILE"
+    # A new installation has no modules from before the split to link.
+    printf '\n# Set once by start.sh, see link_moved_modules.\nNETSANCTUM_MOVED_MODULES_LINKED=1\n' >> "$ENV_FILE"
 fi
 
 # An .env written before a feature branch existed is missing the settings that
@@ -255,6 +257,8 @@ PORT_ARG=""
 ACTION="up"
 RECREATE_ARGS=()
 
+# Counted before the loop below consumes them: the menu is for a bare call.
+ARGUMENTS=$#
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -p|--port)
@@ -362,6 +366,38 @@ do_chown_abort() {
     echo "Done. $(ls -ld "$ABS_DIR" | awk '{print $1, $3":"$4}')"
 }
 
+# Modules that moved to repositories of their own. An installation from before
+# that has them in its image by name; give it their addresses, once, so that an
+# update keeps what was there. Once: a module removed later must stay removed.
+link_moved_modules() {
+    [ -z "$(env_get NETSANCTUM_MOVED_MODULES_LINKED)" ] || return 0
+    local selected enabled external linked="" module url
+    selected="$(env_get NETSANCTUM_MODULES | tr -d ' "'\''\r')"
+    enabled="$(env_get ENABLED_MODULES | tr -d ' "'\''\r')"
+    external="$(env_get NETSANCTUM_EXTERNAL_MODULES | tr -d '"'\''\r')"
+    # What "default" used to include; mail was only ever installed by name.
+    case "$selected" in
+        ""|default) selected="alllib,computercraft,tabletop_games,video_archiver,youtube" ;;
+    esac
+    for module in alllib computercraft mail tabletop_games video_archiver youtube; do
+        case ",$selected,$enabled," in
+            *",$module,"*) ;;
+            *) continue ;;
+        esac
+        url="https://github.com/YatsenkoYura/netsanctum-${module//_/-}.git"
+        case "$external" in
+            *"$url"*) continue ;;
+        esac
+        external="${external:+$external,}$url"
+        linked="$linked $module"
+    done
+    if [ -n "$linked" ]; then
+        env_set NETSANCTUM_EXTERNAL_MODULES "$external"
+        echo " These modules now live in their own repositories; added them to .env:$linked"
+    fi
+    env_set NETSANCTUM_MOVED_MODULES_LINKED 1
+}
+
 do_up() {
     # If a port was specified on the CLI, update HOST_PORT in .env
     if [ -n "$PORT_ARG" ]; then
@@ -418,6 +454,8 @@ do_up() {
             fi
             ;;
     esac
+
+    link_moved_modules
 
     echo "Building and launching Docker services..."
     compose_files_args
@@ -954,7 +992,7 @@ main_menu() {
 
 # ── Dispatch ──────────────────────────────────────────────────────────────────
 
-if [ $# -eq 0 ]; then
+if [ "$ARGUMENTS" -eq 0 ]; then
     if [ ! -t 0 ]; then
         echo "No arguments and stdin is not a terminal — nothing to do."
         usage
