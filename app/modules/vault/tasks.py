@@ -14,14 +14,14 @@ from pathlib import Path
 
 from sqlalchemy import or_, select
 
-from app.core.config import get_settings
 from app.core.crypto.asymmetric import rewrap_inbox_key
 from app.core.crypto.kdf import new_data_key
 from app.core.database import SyncSessionLocal
 from app.core.scheduler import celery_app
 from app.core.staging import staging_workdir
 from app.core.storage import get_storage
-from app.core.ytdlp_pipeline import YtDlpErrorKind, YtDlpPipelineError, extract_info
+from app.lib.ytdlp import YtDlpErrorKind, YtDlpPipelineError, extract_info
+from app.modules.vault.config import get_vault_settings
 from app.modules.vault.models import VaultCollection, VaultItem
 from app.modules.vault.node_types import NodeType
 from app.modules.vault.paths import (
@@ -331,7 +331,7 @@ def download_vault_video_task(
         report(f"error: {MediaError.EXPIRED}")
         return "Error: the download request expired before the worker picked it up"
 
-    limit = get_settings().VAULT_MAX_VIDEO_BYTES
+    limit = get_vault_settings().VAULT_MAX_VIDEO_BYTES
 
     def too_large() -> RuntimeError:
         return RuntimeError(f"The video is larger than the Vault media limit of {_human(limit)}")

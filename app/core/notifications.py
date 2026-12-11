@@ -4,7 +4,7 @@ A worker cannot reach open sockets, so notices wait in Redis per owner and the
 web side polls for them. Polling is deliberate: no socket registry to keep in
 sync across processes.
 
-This lives in core because it is infrastructure, not a feature: the planner
+This lives in core because it is infrastructure, not a feature: one module
 sweeps reminders from a Celery worker, and any module may queue a notice without
 depending on another module to deliver it. Pages collect them from
 `app.core.notifications_router`.

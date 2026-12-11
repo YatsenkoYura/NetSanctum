@@ -9,6 +9,7 @@ from app.core.module_types import (
     ShareSelectionType,
     ShareSpec,
     UiActionSpec,
+    UiPanelSpec,
 )
 
 MODULE = ModuleSpec(
@@ -17,6 +18,9 @@ MODULE = ModuleSpec(
     title_en="Music",
     title_ru="Музыка",
     dashboard_url="/music/dashboard",
+    in_place_paths=("/music/dashboard",),
+    icon="♪",
+    player_catalog_url="/music/api/songs",
     order=10,
     router="app.modules.music.router:router",
     models="app.modules.music.models",
@@ -85,6 +89,7 @@ MODULE = ModuleSpec(
             request_model="app.contracts.search_documents_v1:SearchDocumentsRequest",
             result_model="app.contracts.search_documents_v1:SearchDocumentsResult",
             description="Publish local music metadata to the private search index.",
+            source_tables=("songs",),
             effects=IntegrationEffects(effect=IntegrationEffect.READ, idempotent=True),
         ),
         IntegrationSpec(
@@ -95,6 +100,7 @@ MODULE = ModuleSpec(
             effects=IntegrationEffects(effect=IntegrationEffect.CREATE, external_io=True),
         ),
     ),
+    ui_panels=(UiPanelSpec("layout.player", "music_player_panel.html"),),
     ui_actions=(
         UiActionSpec(
             id="music.import_audio",

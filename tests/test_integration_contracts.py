@@ -16,6 +16,7 @@ from app.core.module_types import (
     UiActionSpec,
 )
 from app.core.modules import ModuleRecord, ModuleRegistry, ModuleStatus
+from tests.module_requirements import requires_modules
 
 
 class ExampleRequest(BaseModel):
@@ -268,6 +269,7 @@ class IntegrationContractTests(unittest.TestCase):
 
         self.assertEqual({"example", "second"}, {record.id for record, _ in providers})
 
+    @requires_modules("video_archiver")
     def test_music_action_follows_module_activation(self):
         enabled = ModuleRegistry.discover({"music", "video_archiver"})
         disabled = ModuleRegistry.discover({"video_archiver"})
@@ -276,6 +278,7 @@ class IntegrationContractTests(unittest.TestCase):
         self.assertEqual(1, len(enabled.ui_actions("entity.actions", context)))
         self.assertEqual([], disabled.ui_actions("entity.actions", context))
 
+    @requires_modules("youtube", "video_archiver")
     def test_youtube_archive_action_follows_module_activation(self):
         enabled = ModuleRegistry.discover({"youtube", "video_archiver"})
         disabled = ModuleRegistry.discover({"youtube"})
@@ -285,6 +288,7 @@ class IntegrationContractTests(unittest.TestCase):
         self.assertEqual(["media.video.archive.v1"], [action["integration"] for action in actions])
         self.assertEqual([], disabled.ui_actions("entity.actions", context))
 
+    @requires_modules("video_archiver")
     def test_video_ui_contains_only_framework_extension_point(self):
         template = Path("app/modules/video_archiver/templates/video_dashboard.html").read_text()
 

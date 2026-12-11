@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import get_settings, validate_runtime_security
 from app.core.database import AsyncSessionLocal, async_engine
-from app.core.http_security import security_headers_middleware
+from app.core.http_security import cors_origin_regex, security_headers_middleware
 from app.core.modules import module_registry
 from app.core.observability import configure_observability, process_role
 from app.core.realtime import realtime_hub
@@ -190,14 +190,7 @@ app.middleware("http")(security_headers_middleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[],
-    allow_origin_regex=(
-        r"https://([a-z0-9-]+\.)?"
-        r"(mangalib\.me|ranobelib\.me|hentailib\.org|slashlib\.me|comixlib\.me|anilib\.me|"
-        r"ranobehub\.org|ranobe\.space|mangadex\.org|novel-bin\.net|novel-bin\.com)"
-        # Packaged browser extensions send their own origin from a background
-        # page. They authenticate with a bearer token, never with a cookie.
-        r"|^(chrome|moz|safari-web)-extension://[a-z0-9-]+$"
-    ),
+    allow_origin_regex=cors_origin_regex(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

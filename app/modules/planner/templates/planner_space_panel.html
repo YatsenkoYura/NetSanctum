@@ -1,0 +1,413 @@
+{# The calendar of one Vault space, shown on the Vault page through its
+   `vault.space` slot. Everything here is the planner's: the page only says which
+   space is open (`vault:space`), and without this module the slot is empty.
+   Full editing lives in /planner; here: month pills, quick create, drag-to-move. #}
+<style>
+#planner-space-panel { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); margin-bottom:12px; }
+.vcal-bar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
+.vcal-title { font-size:10px; font-weight:800; color:rgb(var(--ns-zinc-200)); text-transform:var(--ns-uppercase); letter-spacing:calc(.06em * var(--ns-tracking-scale)); }
+.vcal-nav { display:flex; align-items:center; gap:.35rem; }
+.vcal-label { font-size:11px; font-weight:700; color:rgb(var(--ns-zinc-200)); min-width:8rem; text-align:center; }
+.vcal-btn { border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-black)); color:rgb(var(--ns-zinc-400)); font-size:10px; font-weight:700; padding:3px 8px; cursor:pointer; text-transform:var(--ns-uppercase); }
+.vcal-btn:hover { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); }
+#vcal-body { padding:8px; }
+#vcal-body.collapsed { display:none; }
+.ncal-dowrow { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; margin-bottom:2px; }
+.ncal-dow { font-size:9px; font-weight:800; color:rgb(var(--ns-zinc-500)); text-transform:var(--ns-uppercase); text-align:center; padding:2px 0; }
+.ncal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+.ncal-cell { min-height:64px; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-black)); padding:2px; cursor:cell; display:flex; flex-direction:column; }
+.ncal-cell:hover { border-color:rgb(var(--ns-zinc-700)); }
+.ncal-cell.ncal-outside { opacity:.42; }
+.ncal-cell.ncal-weekend { background:rgb(var(--ns-zinc-950)); }
+.ncal-cell.ncal-today { border-color:rgb(var(--ns-teal-400)); }
+.ncal-cell.ncal-selected { outline:1px solid rgb(var(--ns-teal-400)); outline-offset:-1px; }
+.ncal-cell.ncal-drop-hint { outline:2px dashed rgb(var(--ns-teal-400)); outline-offset:-2px; }
+.ncal-dayrow { display:flex; align-items:center; justify-content:space-between; }
+.ncal-daynum { font-size:10px; font-weight:700; color:rgb(var(--ns-zinc-400)); width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; }
+.ncal-today .ncal-daynum { background:rgb(var(--ns-teal-400)); color:rgb(var(--ns-black)); border-radius:9999px; }
+.ncal-add { opacity:0; border:none; background:none; color:rgb(var(--ns-teal-400)); font-size:13px; font-weight:800; cursor:pointer; line-height:1; padding:0 2px; }
+.ncal-cell:hover .ncal-add { opacity:1; }
+.ncal-pills { display:flex; flex-direction:column; gap:2px; margin-top:2px; }
+.ncal-pill { display:flex; align-items:center; gap:4px; font-size:9px; line-height:1.4; padding:1px 4px; border-left:3px solid var(--pill); background:color-mix(in srgb, rgb(var(--ns-zinc-950)) 50%, rgb(var(--ns-zinc-900))); color:rgb(var(--ns-zinc-200)); white-space:nowrap; overflow:hidden; cursor:pointer; }
+.ncal-pill:hover { background:color-mix(in srgb, rgb(var(--ns-zinc-900)) 85%, rgb(var(--ns-zinc-800))); }
+.ncal-event { border-top:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); border-right:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); border-bottom:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 50%, rgb(var(--ns-zinc-800))); }
+.ncal-task { border:1px dashed rgb(var(--ns-zinc-700)); border-left:3px solid var(--pill); background:transparent; }
+.ncal-task-done { opacity:.55; }
+.ncal-task-done .ncal-title { text-decoration:line-through; }
+.ncal-overdue { border-color:#7f1d1d; background:rgba(127,29,29,.18); }
+.ncal-time { color:rgb(var(--ns-zinc-500)); flex-shrink:0; }
+.ncal-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
+.ncal-recur { color:rgb(var(--ns-zinc-600)); flex-shrink:0; }
+.ncal-more { border:none; background:none; color:rgb(var(--ns-teal-400)); font-size:9px; font-weight:700; cursor:pointer; text-align:left; padding:2px 2px 0; }
+.ncal-more:hover { text-decoration:underline; }
+.ncal-pop { position:fixed; z-index:90; width:min(19rem,calc(100vw - 2rem)); max-height:60vh; overflow-y:auto; background:rgb(var(--ns-zinc-950)); border:1px solid rgb(var(--ns-zinc-700)); box-shadow:0 14px 40px rgb(var(--ns-black) / .8); }
+.ncal-pop.hidden { display:none; }
+.ncal-pop-head { display:flex; justify-content:space-between; align-items:center; padding:.5rem .7rem; border-bottom:1px solid rgb(var(--ns-zinc-800)); font-size:11px; font-weight:800; color:rgb(var(--ns-white)); text-transform:var(--ns-uppercase); }
+.ncal-pop-body { padding:.4rem .7rem .7rem; display:flex; flex-direction:column; gap:3px; }
+.ncal-pop-create { display:flex; gap:.4rem; margin-top:.5rem; padding-top:.5rem; border-top:1px solid color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
+.ncal-pop-create .vcal-btn { flex:1; }
+.vcal-input { width:100%; background:rgb(var(--ns-black)); border:1px solid rgb(var(--ns-zinc-800)); color:rgb(var(--ns-zinc-200)); font-size:12px; padding:6px 8px; color-scheme:dark; }
+.vcal-input:focus { outline:none; border-color:rgb(var(--ns-teal-400)); }
+.vcal-count { font-size:10px; font-weight:700; color:rgb(var(--ns-zinc-500)); text-transform:none; letter-spacing:0; }
+@media (max-width: 767px) {
+  /* Space mini-calendar on phones: the panel must not push the tiles away,
+     so it collapses by default via JS and keeps compact, thumb-sized cells. */
+  .vcal-bar { gap:.4rem; padding:8px 10px; }
+  .vcal-bar .vcal-title { flex:1 1 100%; order:-1; }
+  .vcal-nav { flex:1 1 auto; gap:.3rem; }
+  .vcal-btn { padding:9px 10px; font-size:11px; min-height:40px; }
+  .vcal-label { flex:1; min-width:0; font-size:.8rem; }
+  #vcal-body { padding:6px; }
+  .ncal-cell { min-height:50px; padding:2px 1px; }
+  .ncal-grid { gap:1px; }
+  .ncal-daynum { width:22px; height:22px; font-size:11px; }
+  .ncal-add { display:none; }
+  .ncal-pill { font-size:9px; padding:2px 3px; gap:2px; border-left-width:2px; }
+  .ncal-time { display:none; }
+  .ncal-more { font-size:9px; padding:3px 1px; text-align:center; }
+  .ncal-cell, .ncal-pill, .ncal-more { -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .ncal-pop { left:0 !important; right:0; top:auto !important; bottom:0; width:100%; max-height:72dvh; border-left:none; border-right:none; border-bottom:none; padding-bottom:env(safe-area-inset-bottom,0px); }
+  .ncal-pop .ncal-pill { font-size:12px; padding:8px 6px; }
+  .ncal-pop .ncal-time { display:inline; }
+  /* Quick-create modal rides the bottom of the screen on phones. */
+  #vcal-modal { align-items:flex-end !important; padding:0 !important; }
+  #vcal-modal > div { max-width:none !important; border-left:none; border-right:none; border-bottom:none; max-height:92dvh; overflow-y:auto; padding-bottom:env(safe-area-inset-bottom,0px); }
+  #vcal-modal .vcal-input { font-size:16px; min-height:44px; }
+  #vcal-modal .grid > div label { font-size:11px; }
+  #vcal-modal button { min-height:44px; }
+}
+</style>
+<div id="planner-space-panel" class="hidden">
+  <div class="vcal-bar">
+    <span class="vcal-title">Календарь пространства <span class="vcal-count" id="vcal-count"></span></span>
+    <div class="vcal-nav">
+      <button class="vcal-btn" id="vcal-prev" title="Прошлый месяц">‹</button>
+      <span class="vcal-label" id="vcal-label">…</span>
+      <button class="vcal-btn" id="vcal-next" title="Следующий месяц">›</button>
+      <button class="vcal-btn" id="vcal-today">Сегодня</button>
+    </div>
+    <div class="vcal-nav">
+      <button class="vcal-btn" id="vcal-add">+ Событие</button>
+      <button class="vcal-btn" id="vcal-open-full">Весь календарь →</button>
+      <button class="vcal-btn" id="vcal-toggle">Свернуть</button>
+    </div>
+  </div>
+  <div id="vcal-body"><div id="vcal-grid"></div></div>
+</div>
+
+<div class="ncal-pop hidden" id="vcal-pop">
+  <div class="ncal-pop-head"><span id="vcal-pop-title"></span><button class="vcal-btn" id="vcal-pop-close">✕</button></div>
+  <div class="ncal-pop-body" id="vcal-pop-body"></div>
+</div>
+
+
+<div id="vcal-modal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 font-mono">
+  <div class="bg-zinc-950 border border-zinc-800 w-full max-w-sm">
+    <div class="flex justify-between items-center border-b border-zinc-800 px-4 py-3">
+      <span class="text-xs font-bold text-white uppercase">Событие в «<span id="vcal-modal-space">…</span>»</span>
+      <button data-vcal-close class="text-zinc-500 hover:text-white text-sm">✕</button>
+    </div>
+    <div class="p-4 space-y-3">
+      <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Заголовок</label>
+        <input type="text" id="vcal-f-title" maxlength="200" placeholder="Название события…" class="vcal-input"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Дата</label>
+          <input type="date" id="vcal-f-date" class="vcal-input"></div>
+        <div><label class="text-ui-10 text-zinc-500 uppercase font-bold">Время</label>
+          <input type="time" id="vcal-f-time" value="09:00" class="vcal-input"></div>
+      </div>
+      <label class="text-ui-11 text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-allday"> весь день</label>
+      <label class="text-ui-11 text-zinc-400 flex items-center gap-2"><input type="checkbox" id="vcal-f-remind" checked> напомнить в момент начала</label>
+    </div>
+    <div class="flex justify-end gap-2 px-4 py-3 border-t border-zinc-800">
+      <button data-vcal-close class="px-3 py-1 border border-zinc-800 text-zinc-400 hover:text-white text-xs uppercase">Отмена</button>
+      <button data-vcal-submit class="px-4 py-1 bg-teal-400 hover:bg-teal-300 text-black font-black text-xs uppercase">Создать</button>
+    </div>
+  </div>
+</div>
+<script src="/static/netsanctum-calendar.js?v=2" {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}></script>
+<script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>
+(function () {
+// One set of document listeners, however many times this markup is swapped in.
+window.plannerSpacePanelBound?.abort();
+var bound = window.plannerSpacePanelBound = new AbortController();
+// The open space as the page last announced it: {id, name}, id null when none.
+var space = null;
+
+function toast(message, isError) { window.showToast?.(message, isError); }
+
+var vcalCursor = null;
+var vcalSelectedKey = null;
+// Collapsed by default everywhere: the bar is a one-line strip with a count,
+// the grid is one tap away. Phones behaved this way already; desktop joins them.
+var vcalCollapsed = true;
+var vcalCache = { events: [], tasks: [], byDay: {} };
+var vcalLoading = false;
+
+function vcalNSC() { return window.NetSanctumCalendar || null; }
+
+function vcalIsMobile() { return window.matchMedia('(max-width: 767px)').matches; }
+
+function vcalCountLabel(total) {
+  const n = Number(total) || 0;
+  const mod10 = n % 10, mod100 = n % 100;
+  const word = (mod10 === 1 && mod100 !== 11) ? 'событие'
+    : ([2, 3, 4].indexOf(mod10) !== -1 && [12, 13, 14].indexOf(mod100) === -1) ? 'события' : 'событий';
+  return n + ' ' + word;
+}
+
+function refresh() {
+  var NSC = vcalNSC();
+  var panel = document.getElementById('planner-space-panel');
+  if (!panel) return;
+  if (!NSC) {
+    var s = document.createElement('script');
+    s.src = '/static/netsanctum-calendar.js?v=2';
+    s.onload = function () { refresh(); };
+    document.head.appendChild(s);
+    return;
+  }
+  if (!vcalCursor) { vcalCursor = NSC.startOfDay(new Date()); vcalSelectedKey = NSC.dayKey(new Date()); }
+  if (!space || space.id == null) { panel.classList.add('hidden'); return; }
+  var opened = space.id;
+  // The count decides visibility, so the fetch runs even while collapsed: an
+  // empty month hides the whole panel instead of an empty grid.
+  var weeks = NSC.monthWeeks(vcalCursor);
+  var range = NSC.rangeOfWeeks(weeks);
+  document.getElementById('vcal-label').textContent = NSC.monthTitle(vcalCursor);
+  vcalLoading = true;
+  NSC.fetchCalendar({ from: range.from, to: range.to, space_kind: 'collection', space_id: opened })
+    .then(function (data) {
+      vcalLoading = false;
+      // The owner may have moved on while this was loading.
+      if (!space || space.id !== opened) return;
+      vcalCache.events = data.events || [];
+      vcalCache.tasks = data.tasks || [];
+      vcalCache.byDay = NSC.groupByDay(vcalCache.events, vcalCache.tasks);
+      var total = vcalCache.events.length + vcalCache.tasks.length;
+      if (!total) { panel.classList.add('hidden'); return; }
+      panel.classList.remove('hidden');
+      document.getElementById('vcal-count').textContent = '· ' + vcalCountLabel(total);
+      document.getElementById('vcal-body').classList.toggle('collapsed', vcalCollapsed);
+      document.getElementById('vcal-toggle').textContent = vcalCollapsed ? 'Развернуть' : 'Свернуть';
+      if (vcalCollapsed) return;
+      renderVaultCalendar(weeks);
+    })
+    .catch(function (e) {
+      vcalLoading = false;
+      document.getElementById('vcal-grid').innerHTML =
+        '<div style="padding:1rem;text-align:center;font-size:11px;color:rgb(var(--ns-zinc-500))">' +
+        NSC.escapeHtml((e && e.message) || 'Календарь недоступен') + '</div>';
+    });
+}
+
+function vcalSpaceColor(item) {
+  var NSC = vcalNSC();
+  var map = {};
+  if (space) map[space.id] = { color: 'teal', name: space.name || '' };
+  // Collection color is teal by default; the full palette legend lives in /planner.
+  return NSC.spaceColor(item.space_kind, item.space_id, item.space_name, map);
+}
+
+function renderVaultCalendar(weeks) {
+  var NSC = vcalNSC();
+  var grid = document.getElementById('vcal-grid');
+  NSC.renderMonth(grid, {
+    weeks: weeks, byDay: vcalCache.byDay, cursor: vcalCursor,
+    selectedKey: vcalSelectedKey, compact: true, showEvents: true, showTasks: true,
+    collectionsById: {}, withComplete: false,
+  });
+  // Recolor pills with the workspace accent (single-space view).
+  grid.querySelectorAll('.ncal-pill').forEach(function (pill) {
+    var kind = pill.dataset.kind, id = parseInt(pill.dataset.id, 10);
+    var list = kind === 'event' ? vcalCache.events : vcalCache.tasks;
+    var found = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { found = list[i]; break; }
+    if (found) pill.style.setProperty('--pill', vcalSpaceColor(found));
+  });
+  NSC.wireMonthDrop(grid, vcalMoveItem);
+}
+
+function vcalFind(kind, id) {
+  id = parseInt(id, 10);
+  var list = kind === 'event' ? vcalCache.events : vcalCache.tasks;
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+
+function vcalMoveItem(kind, id, targetKey) {
+  var NSC = vcalNSC();
+  var item = vcalFind(kind, id);
+  if (!item) return;
+  var iso = NSC.shiftedToDay(kind === 'event' ? item.starts_at : item.due_at, targetKey);
+  var req;
+  if (kind === 'event') {
+    var body = { starts_at: iso };
+    var s = NSC.parseISO(item.starts_at), e = NSC.parseISO(item.ends_at);
+    // Preserve duration: shift the end by the same delta as the start.
+    if (s && e && e > s) {
+      var day = NSC.fromKey(targetKey);
+      var ns = new Date(day.getFullYear(), day.getMonth(), day.getDate(), s.getHours(), s.getMinutes(), 0, 0);
+      body.ends_at = NSC.isoWithOffset(new Date(ns.getTime() + (e - s)));
+    }
+    req = NSC.apiCall('/api/planner/events/' + item.id, 'PATCH', body);
+  } else {
+    req = NSC.apiCall('/api/planner/tasks/' + item.id, 'PATCH', { due_at: iso });
+  }
+  req.then(function () { refresh(); })
+    .catch(function (err) { toast((err && err.message) || 'Не удалось перенести', true); });
+}
+
+function vcalGotoPlanner() {
+  if (window.netSanctumNavigate) window.netSanctumNavigate('/planner');
+  else window.location.href = '/planner';
+}
+
+function openVcalModal(dateKey) {
+  var NSC = vcalNSC();
+  if (!NSC || !space || space.id == null) return;
+  document.getElementById('vcal-modal-space').textContent = space.name || '';
+  document.getElementById('vcal-f-title').value = '';
+  var d = dateKey ? NSC.fromKey(dateKey) : new Date();
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  document.getElementById('vcal-f-date').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  document.getElementById('vcal-f-time').value = '09:00';
+  document.getElementById('vcal-f-allday').checked = false;
+  document.getElementById('vcal-f-remind').checked = true;
+  document.getElementById('vcal-modal').classList.remove('hidden');
+  setTimeout(function () { document.getElementById('vcal-f-title').focus(); }, 30);
+}
+
+function closeVcalModal() { document.getElementById('vcal-modal').classList.add('hidden'); }
+
+function submitVcalModal() {
+  var NSC = vcalNSC();
+  var title = document.getElementById('vcal-f-title').value.trim();
+  if (!title) { toast('Введите заголовок', true); return; }
+  var dateStr = document.getElementById('vcal-f-date').value;
+  if (!dateStr) { toast('Выберите дату', true); return; }
+  var allDay = document.getElementById('vcal-f-allday').checked;
+  var p = dateStr.split('-');
+  var t = allDay ? [0, 0] : document.getElementById('vcal-f-time').value.split(':').map(Number);
+  var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), t[0] || 0, t[1] || 0, 0, 0);
+  var starts = NSC.isoWithOffset(d);
+  var body = {
+    title: title, starts_at: starts, space_kind: 'collection',
+    space_id: space.id, space_name: space.name || null,
+  };
+  if (document.getElementById('vcal-f-remind').checked) body.remind_at = starts;
+  NSC.apiCall('/api/planner/events', 'POST', body).then(function () {
+    closeVcalModal();
+    refresh();
+    toast('Событие создано');
+  }).catch(function (err) { toast((err && err.message) || 'Не удалось создать событие', true); });
+}
+
+  function bind() {
+    var NSC = vcalNSC();
+    if (!NSC) {
+      var s = document.createElement('script');
+      s.src = '/static/netsanctum-calendar.js?v=2';
+      s.onload = bind;
+      document.head.appendChild(s);
+      return;
+    }
+    // The panel starts collapsed: one line with a count, grid one tap away.
+    if (!vcalCursor) {
+      vcalCursor = NSC.startOfDay(new Date());
+      vcalSelectedKey = NSC.dayKey(new Date());
+    }
+    document.getElementById('vcal-prev').addEventListener('click', function () {
+      vcalCursor = NSC.addMonths(vcalCursor, -1); refresh();
+    });
+    document.getElementById('vcal-next').addEventListener('click', function () {
+      vcalCursor = NSC.addMonths(vcalCursor, 1); refresh();
+    });
+    document.getElementById('vcal-today').addEventListener('click', function () {
+      vcalCursor = NSC.startOfDay(new Date()); vcalSelectedKey = NSC.dayKey(new Date()); refresh();
+    });
+    document.getElementById('vcal-toggle').addEventListener('click', function () {
+      vcalCollapsed = !vcalCollapsed; refresh();
+    });
+    document.getElementById('vcal-open-full').addEventListener('click', vcalGotoPlanner);
+    var addBtn = document.getElementById('vcal-add');
+    if (addBtn) addBtn.addEventListener('click', function () { openVcalModal(vcalSelectedKey); });
+    document.getElementById('vcal-grid').addEventListener('click', function (e) {
+      var more = e.target.closest ? e.target.closest('[data-more]') : null;
+      if (more) { e.stopPropagation(); openVcalPop(more.dataset.more, more); return; }
+      var add = e.target.closest ? e.target.closest('[data-add]') : null;
+      if (add) { e.stopPropagation(); vcalSelectedKey = add.dataset.add; openVcalModal(add.dataset.add); return; }
+      var pill = e.target.closest ? e.target.closest('.ncal-pill') : null;
+      if (pill) { vcalGotoPlanner(); return; }
+      var cell = e.target.closest ? e.target.closest('.ncal-cell') : null;
+      if (!cell) return;
+      vcalSelectedKey = cell.dataset.date;
+      // Phones with a planned day open its sheet first; an empty day goes
+      // straight to quick create, which is what the tap asked for.
+      var cached = vcalCache.byDay[cell.dataset.date];
+      var hasItems = cached && (cached.events.length || cached.tasks.length);
+      if (vcalIsMobile() && hasItems) openVcalPop(cell.dataset.date, cell);
+      else openVcalModal(cell.dataset.date);
+    });
+    document.querySelectorAll('[data-vcal-close]').forEach(function (button) { button.addEventListener('click', closeVcalModal); });
+    document.querySelectorAll('[data-vcal-submit]').forEach(function (button) { button.addEventListener('click', submitVcalModal); });
+    document.getElementById('vcal-pop-close').addEventListener('click', function () {
+      document.getElementById('vcal-pop').classList.add('hidden');
+    });
+    document.getElementById('vcal-pop-body').addEventListener('click', function (e) {
+      var newBtn = e.target.closest ? e.target.closest('[data-vcal-new]') : null;
+      if (newBtn) {
+        document.getElementById('vcal-pop').classList.add('hidden');
+        openVcalModal(newBtn.dataset.vcalNew);
+        return;
+      }
+      var fullBtn = e.target.closest ? e.target.closest('[data-vcal-full]') : null;
+      if (fullBtn) { vcalGotoPlanner(); return; }
+      var pill = e.target.closest ? e.target.closest('.ncal-pill') : null;
+      if (pill) { vcalGotoPlanner(); }
+    });
+    document.addEventListener('vault:space', function (event) { space = event.detail; refresh(); }, { signal: bound.signal });
+    space = window.netSanctumVaultSpace || null;
+    refresh();
+  }
+  // No once-guard here on purpose: htmx swaps replace the panel nodes on every
+  // visit, so listeners must be bound to the fresh elements each time. Detached
+  // nodes (and their listeners) are garbage-collected with the old swap.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind, { once: true });
+  } else {
+    bind();
+  }
+
+function openVcalPop(key, anchor) {
+  var NSC = vcalNSC();
+  if (!NSC) return;
+  var cell = vcalCache.byDay[key] || { events: [], tasks: [] };
+  document.getElementById('vcal-pop-title').textContent = NSC.fmtDateLong(key);
+  var body = document.getElementById('vcal-pop-body');
+  var rows = cell.events.map(function (ev) {
+    return NSC.pillHTML('event', ev, vcalSpaceColor(ev), {});
+  }).join('') + cell.tasks.map(function (t) {
+    return NSC.pillHTML('task', t, vcalSpaceColor(t), {});
+  }).join('');
+  if (!rows) rows = '<div style="font-size:11px;color:rgb(var(--ns-zinc-500));padding:4px 0">Нет событий</div>';
+  // Create entry point lives in the sheet too, so a phone thumb never has to
+  // reach the panel header.
+  body.innerHTML = rows +
+    '<div class="ncal-pop-create">' +
+    '<button class="vcal-btn" data-vcal-new="' + key + '">+ Событие здесь</button>' +
+    '</div>' +
+    '<button class="vcal-btn" data-vcal-full style="width:100%;margin-top:.35rem">Открыть в планировщике →</button>';
+  var pop = document.getElementById('vcal-pop');
+  if (vcalIsMobile()) {
+    pop.style.left = ''; pop.style.top = '';
+    pop.classList.remove('hidden');
+    return;
+  }
+  var r = anchor.getBoundingClientRect();
+  pop.style.left = Math.min(window.innerWidth - 320, Math.max(8, r.left - 100)) + 'px';
+  pop.style.top = Math.min(window.innerHeight - 220, r.bottom + 6) + 'px';
+  pop.classList.remove('hidden');
+}
+})();
+</script>

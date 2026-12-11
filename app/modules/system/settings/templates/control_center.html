@@ -34,6 +34,9 @@ window.activateControlTab = function(name) {
     });
     const panel = document.querySelector(`[data-control-panel="${name}"]`);
     if (panel) {
+        // On the first call htmx has not read this panel's attributes yet, and the
+        // event would find nobody listening.
+        htmx.process(panel);
         htmx.trigger(panel, 'control-load');
     }
     sessionStorage.setItem('netsanctum-control-tab', name);

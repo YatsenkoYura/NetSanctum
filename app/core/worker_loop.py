@@ -7,7 +7,7 @@ exists and fails with "got Future attached to a different loop" — or, worse,
 succeeds while quietly doing nothing.
 
 Worker code therefore runs async work on a single long-lived loop per process.
-Tasks whose entire body is synchronous (see the planner sweep) should still use
+Tasks whose entire body is synchronous (see the reminder sweep) should still use
 the synchronous engine and client; this helper is for work that is genuinely
 async, such as calling integrations.
 """

@@ -30,8 +30,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from sqlalchemy import select, update
 
-from app.core.config import get_settings
 from app.core.state_store import state_redis_url
+from app.modules.vault.config import get_vault_settings
 from app.modules.vault.crypto import (
     ARGON2_M_COST,
     ARGON2_M_COST_MAX,
@@ -530,10 +530,9 @@ async def autostart_pending_downloads(
     card, and a commit here would write it back in the clear.
     """
 
-    settings = get_settings()
-    if not settings.VAULT_PENDING_AUTOSTART or not unlock_token:
+    if not get_vault_settings().VAULT_PENDING_AUTOSTART or not unlock_token:
         return 0
-    limit = min(int(settings.VAULT_PENDING_AUTOSTART_LIMIT), PENDING_AUTOSTART_HARD_LIMIT)
+    limit = min(int(get_vault_settings().VAULT_PENDING_AUTOSTART_LIMIT), PENDING_AUTOSTART_HARD_LIMIT)
     if limit < 1:
         return 0
     try:

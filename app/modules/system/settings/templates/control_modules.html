@@ -4,10 +4,39 @@
             <h2 class="font-mono text-sm font-black uppercase tracking-wider text-white">{{ _('settings', 'module_control') }}</h2>
             <p class="mt-1 font-mono text-ui-10 text-zinc-600">source: {{ module_state.source }}</p>
         </div>
-        {% if module_state.restart_required or saved %}
-        <span class="border border-amber-800 bg-amber-950/30 px-3 py-1 font-mono text-ui-10 font-bold uppercase text-amber-400">{{ _('settings', 'restart_required') }}</span>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+            {% if module_state.restart_required or saved %}
+            <span class="border border-amber-800 bg-amber-950/30 px-3 py-1 font-mono text-ui-10 font-bold uppercase text-amber-400">{{ _('settings', 'restart_required') }}</span>
+            {% endif %}
+            {% if restart_available and not restarting %}
+            <button type="button" hx-post="/settings/ui/restart" hx-target="#module-control" hx-swap="outerHTML"
+                    hx-disabled-elt="this" hx-confirm="{{ _('settings', 'restart_confirm') }}"
+                    class="border border-zinc-700 bg-black px-3 py-1 font-mono text-ui-10 font-bold uppercase text-zinc-300">{{ _('settings', 'restart_btn') }}</button>
+            {% endif %}
+        </div>
     </div>
+
+    {% if restarting %}
+    <div id="restart-progress" data-process="{{ restarting }}" class="border border-amber-900 bg-amber-950/20 p-3 font-mono text-ui-10 text-amber-400">{{ _('settings', 'restarting') }}</div>
+    <script>
+    (async () => {
+        const banner = document.getElementById('restart-progress');
+        const before = banner.dataset.process;
+        const giveUpAt = Date.now() + 180000;
+        while (banner.isConnected && Date.now() < giveUpAt) {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            try {
+                const response = await fetch('/settings/control/process', {cache: 'no-store'});
+                if (response.ok && (await response.json()).id !== before) {
+                    location.reload();
+                    return;
+                }
+            } catch (error) { /* the server is down, which is what we asked for */ }
+        }
+        banner.textContent = {{ _('settings', 'restart_timeout')|tojson }};
+    })();
+    </script>
+    {% endif %}
 
     {% if module_state.environment_locked %}
     <div class="border border-amber-900 bg-amber-950/20 p-3 font-mono text-ui-10 text-amber-400">{{ _('settings', 'modules_env_locked') }}</div>
@@ -44,4 +73,80 @@
             {% endif %}
         </div>
     </form>
+
+    <div class="space-y-3 border-t border-zinc-800 pt-5">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <h3 class="font-mono text-sm font-black uppercase tracking-wider text-white">{{ _('settings', 'git_title') }}</h3>
+                <p class="mt-1 font-mono text-ui-10 text-zinc-600">{{ _('settings', 'git_hint') }}</p>
+            </div>
+            {% if builder_available and not building %}
+            <button type="button" hx-post="/settings/ui/modules/git/rebuild" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="this" hx-confirm="{{ _('settings', 'build_confirm') }}"
+                    class="border border-zinc-700 bg-black px-3 py-1 font-mono text-ui-10 font-bold uppercase text-zinc-300">{{ _('settings', 'build_btn') }}</button>
+            {% endif %}
+        </div>
+
+        {% if not builder_available %}
+        <div class="border border-zinc-800 bg-black p-3 font-mono text-ui-10 text-zinc-500">{{ _('settings', 'build_unavailable') }}</div>
+        {% endif %}
+        {% if build_error %}
+        <div class="break-words border border-red-900 bg-red-950/20 p-3 font-mono text-ui-10 text-red-400">{{ _('settings', 'build_error_' ~ build_error.code) }}{% if build_error.detail %}: {{ build_error.detail }}{% endif %}</div>
+        {% endif %}
+        {% if building or build.phase == 'failed' %}
+        <div id="build-progress" {% if building %}data-running="1"{% endif %} class="space-y-2 border p-3 font-mono text-ui-10 {% if building %}border-amber-900 bg-amber-950/20 text-amber-400{% else %}border-red-900 bg-red-950/20 text-red-400{% endif %}">
+            <div id="build-phase">{% if building %}{{ _('settings', 'build_running') }} <span data-phase>{{ build.phase }}</span>{% else %}{{ _('settings', 'build_failed') }}: {{ build.error }}{% endif %}</div>
+            <pre id="build-log" class="max-h-48 overflow-auto whitespace-pre-wrap break-all text-zinc-500">{{ build.log }}</pre>
+        </div>
+        {% endif %}
+        {% if building %}
+        <script>
+        (async () => {
+            const box = document.getElementById('build-progress');
+            while (box.isConnected) {
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                try {
+                    const response = await fetch('/settings/control/build', {cache: 'no-store'});
+                    if (!response.ok) continue;
+                    const state = await response.json();
+                    if (!state.busy) { location.reload(); return; }
+                    box.querySelector('[data-phase]').textContent = state.phase;
+                    box.querySelector('#build-log').textContent = state.log;
+                } catch (error) { /* the application is being replaced */ }
+            }
+        })();
+        </script>
+        {% endif %}
+
+        {% for mod in module_state.external_modules %}
+        <div class="flex flex-col gap-3 border border-zinc-800 bg-black p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs font-black uppercase text-zinc-200">{{ mod.id }}</span>
+                    <span class="font-mono text-ui-9 uppercase {% if mod.status == 'active' %}text-emerald-400{% elif mod.status == 'failed' %}text-red-400{% else %}text-amber-400{% endif %}">{{ mod.status }}</span>
+                </div>
+                <p class="mt-2 break-words font-mono text-ui-9 text-zinc-600">v{{ mod.version }}{% if mod.ref %} / {{ mod.ref }}{% endif %} / {{ mod.url }}</p>
+                {% if mod.error %}<p class="mt-2 break-words font-mono text-ui-9 text-red-400">{{ mod.error }}</p>{% endif %}
+            </div>
+            {% if builder_available and not building %}
+            <button type="button" hx-delete="/settings/ui/modules/git/{{ mod.id }}" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="this" hx-confirm="{{ _('settings', 'git_remove_confirm') }}"
+                    class="shrink-0 border border-zinc-800 bg-black px-3 py-1 font-mono text-ui-10 font-bold uppercase text-red-500">{{ _('settings', 'git_remove') }}</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        {% if builder_available and not building %}
+        <form hx-post="/settings/ui/modules/git" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-2 border border-zinc-800 bg-black p-4">
+            <div class="grid gap-2 lg:grid-cols-2">
+                <input name="url" type="url" required maxlength="500" value="{{ (git_form or {}).url }}" placeholder="https://github.com/owner/module.git" aria-label="URL"
+                       class="w-full border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-white">
+                <input name="ref" maxlength="100" value="{{ (git_form or {}).ref }}" placeholder="{{ _('settings', 'git_ref') }}" aria-label="{{ _('settings', 'git_ref') }}"
+                       class="w-full border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-white">
+                <input name="access_token" type="password" required maxlength="500" autocomplete="off" placeholder="{{ _('settings', 'git_token') }}" aria-label="{{ _('settings', 'git_token') }}"
+                       class="w-full border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-white lg:col-span-2">
+            </div>
+            <p class="font-mono text-ui-9 text-amber-400">{{ _('settings', 'git_warning') }}</p>
+            <button type="submit" class="border border-teal-400 bg-teal-400 px-4 py-2 font-mono text-ui-10 font-black uppercase text-black disabled:opacity-30">{{ _('settings', 'git_install') }}</button>
+        </form>
+        {% endif %}
+    </div>
 </div>

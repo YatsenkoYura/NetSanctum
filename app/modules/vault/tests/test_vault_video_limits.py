@@ -12,7 +12,7 @@ import re
 import unittest
 from pathlib import Path
 
-from app.core.config import get_settings
+from app.modules.vault.config import get_vault_settings
 from app.modules.vault.tasks import _human
 
 COMPOSE = Path(__file__).resolve().parents[4] / "docker-compose.yml"
@@ -44,7 +44,7 @@ def worker_tmpfs() -> int:
 
 class VideoLimitTests(unittest.TestCase):
     def test_the_default_limit_is_four_gibibytes(self):
-        self.assertEqual(4 * 1024**3, get_settings().VAULT_MAX_VIDEO_BYTES)
+        self.assertEqual(4 * 1024**3, get_vault_settings().VAULT_MAX_VIDEO_BYTES)
 
     def test_the_limit_is_configurable_rather_than_hardcoded(self):
         # Changing it should not require editing code and rebuilding the image.
@@ -59,7 +59,7 @@ class VideoLimitTests(unittest.TestCase):
 
 class StagingSpaceTests(unittest.TestCase):
     def test_the_worker_can_actually_hold_a_video_at_the_limit(self):
-        limit = get_settings().VAULT_MAX_VIDEO_BYTES
+        limit = get_vault_settings().VAULT_MAX_VIDEO_BYTES
         self.assertGreater(
             worker_tmpfs(),
             limit,
@@ -68,7 +68,7 @@ class StagingSpaceTests(unittest.TestCase):
 
     def test_the_headroom_is_not_a_slippery_few_megabytes(self):
         # Merging, remuxing and a thumbnail all need room alongside the file.
-        self.assertGreaterEqual(worker_tmpfs(), int(get_settings().VAULT_MAX_VIDEO_BYTES * 1.25))
+        self.assertGreaterEqual(worker_tmpfs(), int(get_vault_settings().VAULT_MAX_VIDEO_BYTES * 1.25))
 
 
 if __name__ == "__main__":

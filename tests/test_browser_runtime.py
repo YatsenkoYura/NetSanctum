@@ -13,6 +13,7 @@ from app.core.browser_snapshots import BrowserSnapshotStore
 from app.core.browser_worker import QueryField, WorkerPolicy
 from app.core.module_types import BrowserPolicySpec
 from app.core.modules import ModuleRegistry
+from tests.module_requirements import requires_modules
 
 
 class BrowserRuntimeContractTests(unittest.TestCase):
@@ -60,12 +61,9 @@ class BrowserRuntimeContractTests(unittest.TestCase):
                 for dependency in project["project"]["optional-dependencies"]["browser_runtime"]
             )
         )
-        self.assertFalse(
-            any(
-                dependency.startswith("playwright==")
-                for dependency in project["project"]["optional-dependencies"]["youtube"]
-            )
-        )
+        for extra, dependencies in project["project"]["optional-dependencies"].items():
+            if extra != "browser_runtime":
+                self.assertFalse(any(dependency.startswith("playwright==") for dependency in dependencies))
         start_script = Path("start.sh").read_text()
         self.assertIn("--no-browser-runtime", start_script)
         self.assertIn("PROFILE_ARGS+=(--profile browser)", start_script)
@@ -83,6 +81,7 @@ class BrowserRuntimeContractTests(unittest.TestCase):
         self.assertNotIn("app.core.migrations", " ".join(services["web"]["command"]))
         self.assertNotIn("app.core.migrations", " ".join(services["worker"]["command"]))
 
+    @requires_modules("youtube")
     def test_youtube_uses_shared_browser_window(self):
         template = Path("app/modules/youtube/templates/youtube_dashboard.html").read_text()
         base = Path("app/core/templates/base.html").read_text()
@@ -127,6 +126,7 @@ class BrowserRuntimeContractTests(unittest.TestCase):
             self.assertTrue(browser_egress_proxy._host_allowed("www.youtube.com"))
             self.assertFalse(browser_egress_proxy._host_allowed("youtube.com.evil.example"))
 
+    @requires_modules("youtube")
     def test_registry_exposes_active_browser_policy(self):
         registry = ModuleRegistry.discover({"youtube"})
 
@@ -139,12 +139,14 @@ class BrowserRuntimeContractTests(unittest.TestCase):
         self.assertTrue(policy.persist_snapshot)
         self.assertEqual(policy, WorkerPolicy.model_validate(asdict(policy)).to_spec())
 
+    @requires_modules("youtube")
     def test_egress_hosts_are_derived_from_active_policies(self):
         registry = ModuleRegistry.discover({"youtube"})
 
         _, policy = registry.browser_policy("youtube.account")
         self.assertEqual(tuple(sorted(policy.allowed_hosts)), registry.egress_hosts())
 
+    @requires_modules("youtube")
     def test_declared_egress_covers_every_present_manifest(self):
         registry = ModuleRegistry.discover()
 

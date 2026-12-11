@@ -252,13 +252,13 @@
 
 <div class="ncal-toast hidden" id="ncal-toast" role="status" aria-live="polite"></div>
 
-<script src="/static/netsanctum-calendar.js?v=1"></script>
+<script src="/static/netsanctum-calendar.js?v=2"></script>
 <script>
 (function () {
   var NSC = window.NetSanctumCalendar;
   if (!NSC) {
     var s = document.createElement('script');
-    s.src = '/static/netsanctum-calendar.js?v=1';
+    s.src = '/static/netsanctum-calendar.js?v=2';
     s.onload = function () { NSC = window.NetSanctumCalendar; boot(); };
     s.onerror = function () {
       document.getElementById('ncal-status').textContent = 'Не загрузился компонент календаря';
@@ -864,7 +864,7 @@
       if (!kind || kind === 'none' || id == null) return null;
       if (kind === 'collection' && state.colMap[id]) return state.colMap[id].name;
       var f = state.folders.filter(function (x) { return x.id === id; })[0];
-      return f ? (f.title || null) : null;
+      return f ? (f.name || null) : null;
     }
 
     document.getElementById('nm-tab-event').addEventListener('click', function () { setModalKind('event'); });
@@ -947,16 +947,6 @@
     }
 
     // ── Spaces ──
-    function folderPath(item, byId) {
-      var chain = [item.title || ('#' + item.id)];
-      var seen = {};
-      var cur = item;
-      while (cur.parent_id && byId[cur.parent_id] && !seen[cur.parent_id]) {
-        cur = byId[cur.parent_id]; seen[cur.id] = true; chain.unshift(cur.title);
-      }
-      return chain.join(' / ');
-    }
-
     function buildSpaceOptions() {
       var filter = document.getElementById('ncal-space');
       var modal = document.getElementById('nm-space');
@@ -966,10 +956,8 @@
         fHtml += '<option value="collection:' + c.id + '">' + esc(c.name) + '</option>';
         mHtml += '<option value="collection:' + c.id + '">' + esc(c.name) + '</option>';
       });
-      var byId = {};
-      state.folders.forEach(function (x) { byId[x.id] = x; });
-      state.folders.filter(function (x) { return !x.is_archived; }).forEach(function (x) {
-        var label = folderPath(x, byId);
+      state.folders.forEach(function (x) {
+        var label = x.path || x.name;
         fHtml += '<option value="folder:' + x.id + '">' + esc(label) + '</option>';
         mHtml += '<option value="folder:' + x.id + '">' + esc(label) + '</option>';
       });
@@ -982,12 +970,10 @@
       }).join('') + '<span class="ncal-chip"><span class="ncal-dot" style="background:rgb(var(--ns-zinc-500))"></span>inbox</span>';
     }
 
-    NSC.fetchCollections().then(function (cols) {
-      state.collections = cols || [];
+    NSC.fetchSpaces().then(function (spaces) {
+      state.collections = spaces.filter(function (x) { return x.kind === 'collection'; });
       state.colMap = NSC.collectionsMap(state.collections);
-      return NSC.fetchFolders();
-    }).then(function (folders) {
-      state.folders = folders || [];
+      state.folders = spaces.filter(function (x) { return x.kind === 'folder'; });
       buildSpaceOptions();
       load();
       openLinked();

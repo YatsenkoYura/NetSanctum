@@ -38,6 +38,7 @@ def register_globals(environment) -> None:
 
     environment.globals["_"] = translate
     environment.globals["csp_nonce"] = csp_nonce
+    environment.globals["ui_panels"] = module_registry.ui_panels
 
 
 def create_templates() -> Jinja2Templates:

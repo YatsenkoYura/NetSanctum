@@ -6,22 +6,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Column, Integer, create_engine, select
+from sqlalchemy.orm import Session, declarative_base
 
 from app.contracts.search_documents_v1 import (
     SearchDocument,
-    SearchDocumentsRequest,
     SearchDocumentsResult,
 )
 from app.contracts.search_query_v1 import GlobalSearchRequest
-from app.core.database import Base
 from app.core.module_types import IntegrationContext, IntegrationUnavailableError
 from app.core.modules import ModuleRegistry
 from app.core.security import get_current_user
-from app.modules.alllib.models import LibChapter, LibMedia
-from app.modules.alllib.search import search_documents as alllib_search_documents
-from app.modules.music.models import Song
 from app.modules.search.events import register_search_outbox, unregister_search_outbox
 from app.modules.search.integrations import (
     _contains_required_terms,
@@ -33,8 +28,6 @@ from app.modules.search.integrations import (
 )
 from app.modules.search.models import SearchDocumentIndex, SearchRefreshOutbox, SearchSyncState
 from app.modules.search.router import router
-from app.modules.vault.models import VaultItem
-from app.modules.video_archiver.models import ArchivedVideo
 
 
 class AsyncTransaction:
@@ -144,43 +137,6 @@ class SearchContractTests(unittest.TestCase):
     def test_required_terms_match_whole_tokens(self):
         self.assertTrue(_contains_required_terms("zero escape прохождение 1", ["1"]))
         self.assertFalse(_contains_required_terms("zero escape прохождение 21", ["1"]))
-
-    def test_alllib_publishes_chapters_and_data_derived_aliases(self):
-        engine = create_engine("sqlite://")
-        Base.metadata.create_all(engine)
-        with Session(engine) as sync_session:
-            media = LibMedia(
-                title="Re:Zero",
-                slug="94231--rezero-kara-hajimeru",
-                media_type="novel",
-            )
-            media.chapters.append(
-                LibChapter(volume="1", number="3", volume_int=1, number_float=3, name="Первая магия")
-            )
-            sync_session.add(media)
-            sync_session.commit()
-
-            result = asyncio.run(
-                alllib_search_documents(
-                    SearchDocumentsRequest(limit=20),
-                    IntegrationContext(
-                        session=AsyncSessionAdapter(sync_session),
-                        user=SimpleNamespace(id=1),
-                        registry=SimpleNamespace(),
-                        consumer_id="search",
-                    ),
-                )
-            )
-
-            media_document, chapter_document = result.documents
-            self.assertIn("резеро", media_document.keywords)
-            self.assertIn("глава 3", chapter_document.title.casefold())
-            self.assertEqual(
-                f"/alllib/reader/{media.id}?chapter={media.chapters[0].id}",
-                chapter_document.open_path,
-            )
-            self.assertTrue(chapter_document.readable)
-        engine.dispose()
 
     def test_document_rejects_remote_or_ambiguous_open_paths(self):
         for path in ("https://example.com", "//example.com/path", "/safe\\path", "/safe#fragment"):
@@ -312,7 +268,8 @@ class SearchContractTests(unittest.TestCase):
         registry = ModuleRegistry.discover()
         search_ids = {item["id"] for item in registry.integration_catalog(consumer_id="search")}
 
-        self.assertIn("music.search.documents.v1", search_ids)
+        publishers = {spec.id for _record, spec in registry.integration_providers("search.documents.v1")}
+        self.assertEqual(publishers, search_ids)
         self.assertNotIn("search.global.v1", search_ids)
         with self.assertRaises(IntegrationUnavailableError):
             registry.integration_catalog(consumer_id="miku")
@@ -351,12 +308,29 @@ class SearchContractTests(unittest.TestCase):
         engine.dispose()
 
     def test_source_mutation_enqueues_transactional_refresh(self):
+        # The outbox recognises a source by its table name, so stand-ins carrying
+        # those names are enough and this test needs no other module installed.
+        source_base = declarative_base()
+
+        class SongRow(source_base):
+            __tablename__ = "songs"
+            id = Column(Integer, primary_key=True)
+
+        class ChapterRow(source_base):
+            __tablename__ = "lib_chapters"
+            id = Column(Integer, primary_key=True)
+
         engine = create_engine("sqlite://")
-        Base.metadata.create_all(engine)
+        SearchRefreshOutbox.__table__.create(engine)
+        source_base.metadata.create_all(engine)
+        declared = {"songs": "music", "lib_chapters": "alllib"}
+        patcher = patch("app.modules.search.events.indexed_table_modules", return_value=declared)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         register_search_outbox()
         self.addCleanup(unregister_search_outbox)
         with Session(engine) as session:
-            session.add(Song(title="Indexed later", audio_file_id="music/later.mp3"))
+            session.add(SongRow())
             session.flush()
 
             queued = list(session.scalars(select(SearchRefreshOutbox)))
@@ -365,9 +339,7 @@ class SearchContractTests(unittest.TestCase):
 
             self.assertEqual([], list(session.scalars(select(SearchRefreshOutbox))))
 
-            media = LibMedia(title="Indexed book", slug="indexed-book", media_type="novel")
-            media.chapters.append(LibChapter(volume="1", number="1", volume_int=1, number_float=1))
-            session.add(media)
+            session.add_all([ChapterRow(), ChapterRow()])
             session.flush()
 
             queued = list(session.scalars(select(SearchRefreshOutbox)))
@@ -392,60 +364,6 @@ class SearchContractTests(unittest.TestCase):
         )
         for route in routes.values():
             self.assertIn(get_current_user, {dependency.call for dependency in route.dependant.dependencies})
-
-    def test_global_search_indexes_real_module_providers(self):
-        engine = create_engine("sqlite://")
-        Base.metadata.create_all(engine)
-        with Session(engine) as sync_session:
-            sync_session.add_all(
-                [
-                    Song(title="Neon Song", author="Test Artist", audio_file_id="music/neon.mp3"),
-                    ArchivedVideo(
-                        id="zero-escape",
-                        title="Zero Escape finale",
-                        description="The final archived episode",
-                        platform="youtube",
-                        channel_name="Archive Channel",
-                        duration=120,
-                        resolution="1080p",
-                        file_path="video_archiver/zero-escape.mp4",
-                        status="completed",
-                    ),
-                    LibMedia(
-                        title="Zero Escape novel",
-                        slug="zero-escape",
-                        media_type="novel",
-                    ),
-                    VaultItem(
-                        entry_type="thought",
-                        node_type="note",
-                        title="Zero Escape notes",
-                        content="Puzzle observations",
-                    ),
-                ]
-            )
-            sync_session.commit()
-            registry = ModuleRegistry.discover()
-            context = IntegrationContext(
-                session=AsyncSessionAdapter(sync_session),
-                user=SimpleNamespace(id=1),
-                registry=registry,
-                consumer_id="search",
-            )
-
-            # The handler, not registry.invoke_integration: the search page
-            # calls it directly.
-            result = asyncio.run(
-                global_search(GlobalSearchRequest(query="Zero Escape finale", limit=10), context)
-            )
-
-            self.assertEqual(
-                {"alllib", "vault", "video_archiver"},
-                {item.source_module_id for item in result.items},
-            )
-            self.assertEqual("video_archiver", result.items[0].source_module_id)
-
-        engine.dispose()
 
 
 if __name__ == "__main__":

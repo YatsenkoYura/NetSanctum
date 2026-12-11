@@ -1,16 +1,17 @@
-import ast
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from app.core.module_types import ShareAsset, ShareRoute, ShareSpec
+from app.core.module_types import IntegrationSpec, ShareAsset, ShareRoute, ShareSpec
 from app.core.modules import (
     MODULE_API_VERSION,
     ModuleRecord,
@@ -19,21 +20,27 @@ from app.core.modules import (
     ModuleStatus,
     _installed_module_ids,
 )
+from scripts.module_graph import (
+    EXPLAINED_REFERENCES,
+    address_owners,
+    hidden_references,
+    isolation_violations,
+    module_owner,
+    module_packages,
+    module_references,
+    table_owners,
+)
+from tests.module_requirements import requires_modules
 
 PUBLIC_MODULES = {
-    "alllib",
     "auth",
-    "computercraft",
     "music",
     "planner",
     "search",
     "settings",
     "sharing",
     "storage",
-    "tabletop_games",
     "vault",
-    "video_archiver",
-    "youtube",
 }
 
 SHUTDOWN_EVENTS: list[str] = []
@@ -66,17 +73,23 @@ class ModuleManifestTests(unittest.TestCase):
         self.assertTrue(registry.is_active("auth"))
         self.assertTrue(registry.is_active("settings"))
         self.assertTrue(registry.is_active("sharing"))
+        self.assertTrue(registry.is_active("storage"))
         self.assertTrue(registry.is_active("music"))
         self.assertFalse(registry.is_active("vault"))
         self.assertTrue(registry.is_installed("vault"))
         self.assertEqual(["app.modules.music.tasks"], registry.task_modules())
-        self.assertIn("video_dl:*", registry.progress_key_patterns())
         self.assertIsNotNone(registry.package_resolver("song_1"))
         self.assertIsNone(registry.package_resolver("vault_all"))
         self.assertIsNotNone(registry.module_cleanup_hook("vault"))
+        self.assertIsNone(registry.storage_owner("storage"))
+
+    @requires_modules("alllib", "video_archiver")
+    def test_disabled_modules_still_answer_for_their_data(self):
+        registry = ModuleRegistry.discover({"music"})
+
+        self.assertIn("video_dl:*", registry.progress_key_patterns())
         self.assertIsNotNone(registry.file_cleanup_hook("video_archiver"))
         self.assertEqual("alllib", registry.storage_owner("ranobelib"))
-        self.assertIsNone(registry.storage_owner("storage"))
         self.assertIsNone(asyncio.run(registry.resolve_entity("video", "id", None)))
 
     def test_installed_module_set_controls_runtime_availability(self):
@@ -119,7 +132,7 @@ class ModuleManifestTests(unittest.TestCase):
         project = tomllib.loads((root / "pyproject.toml").read_text())
         catalog = json.loads((root / "module-build.json").read_text())
 
-        for module_id in ("music", "video_archiver", "youtube"):
+        for module_id in ("music",):
             dependencies = project["project"]["optional-dependencies"][module_id]
             self.assertTrue(
                 any(dependency.startswith("yt-dlp[curl-cffi,default]") for dependency in dependencies)
@@ -134,7 +147,7 @@ class ModuleManifestTests(unittest.TestCase):
             text=True,
         )
 
-        self.assertEqual("auth,settings,sharing", result.stdout.strip())
+        self.assertEqual("auth,settings,sharing,storage", result.stdout.strip())
 
     def test_external_modules_resolve_without_main_pyproject(self):
         from scripts.module_build import parse_external_modules, resolve_external_modules
@@ -241,6 +254,7 @@ class ModuleManifestTests(unittest.TestCase):
                 external_modules="my_mod @ git+https://example.com/my_mod.git",
                 environment=Path(tmp) / "venv",
                 marker=Path(tmp) / "marker",
+                fetched=None,
             )
             with patch("scripts.module_build.subprocess.run", side_effect=fake_run):
                 sync_dependencies(args, catalog, ["auth"])
@@ -307,6 +321,7 @@ class ModuleManifestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ShareAsset(name="unsafe", path="../storage/{item_id}")
 
+    @requires_modules("video_archiver")
     def test_video_declares_complete_share_contract(self):
         registry = ModuleRegistry.discover({"video_archiver"})
         spec = registry.share_spec("video_archiver")
@@ -462,42 +477,149 @@ class ModuleManifestTests(unittest.TestCase):
         for record in registry.active_records():
             self.assertEqual(ModuleStatus.ACTIVE, record.status, record.error)
 
-    def test_product_modules_do_not_import_other_product_modules(self):
-        modules_root = Path("app/modules")
-        product_modules = {
-            "alllib",
-            "computercraft",
-            "music",
-            "tabletop_games",
-            "vault",
-            "video_archiver",
-            "youtube",
-        }
+    def test_nothing_imports_across_a_module_boundary(self):
+        """Every module on disk, at every depth, tests included, and the core as well."""
+        found = isolation_violations()
+        self.assertFalse(
+            found,
+            "\n".join(f"{v.path}:{v.line} {v.source} -> {v.target} ({v.reference})" for v in found),
+        )
 
-        for source_module in product_modules:
-            for path in (modules_root / source_module).glob("*.py"):
-                tree = ast.parse(path.read_text(), filename=str(path))
-                imported_modules = {
-                    node.module
-                    for node in ast.walk(tree)
-                    if isinstance(node, ast.ImportFrom)
-                    and node.module
-                    and node.module.startswith("app.modules.")
+    def test_isolation_check_covers_every_bundled_module(self):
+        self.assertLessEqual(PUBLIC_MODULES, set(module_packages()))
+
+    def test_isolation_check_sees_every_spelling_of_an_import(self):
+        spellings = {
+            "import app.modules.music.models": "music",
+            "from app.modules.music.models import Song": "music",
+            "from app.modules.music import models": "music",
+            "from app.modules import music": "music",
+            "from ..music import models": "music",
+            "from .. import music": "music",
+            "def late():\n    from app.modules.music import models": "music",
+            "import_module('app.modules.music.tasks')": "music",
+            "handler = 'app.modules.music.tasks:run'": "music",
+            "from app.modules.system.settings.models import Setting": "settings",
+            "from app.modules.system import settings": "settings",
+            "from . import models": "vault",
+        }
+        for source, expected in spellings.items():
+            with self.subTest(source=source):
+                owners = {
+                    module_owner(path) for _line, path in module_references(source, "app.modules.vault")
                 }
-                # Settings is the one module a product module may read; it now
-                # lives inside the system group, so compare full module paths.
-                # Submodules of the source module itself stay allowed.
-                own = f"app.modules.{source_module}"
-                allowed_prefixes = (own, "app.modules.system.settings")
-                forbidden = sorted(
-                    module_path
-                    for module_path in imported_modules
-                    if not any(
-                        module_path == prefix or module_path.startswith(f"{prefix}.")
-                        for prefix in allowed_prefixes
-                    )
-                )
-                self.assertFalse(forbidden, f"{path} imports product modules: {forbidden}")
+                self.assertIn(expected, owners - {None})
+
+    def test_isolation_check_rejects_a_planted_violation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for module_id in ("first", "second"):
+                package = root / "app/modules" / module_id / "deep"
+                package.mkdir(parents=True)
+                (package.parent / "module.py").write_text("")
+            (root / "app/main.py").write_text("from app.modules.first import router\n")
+            (root / "app/modules/first/deep/code.py").write_text("import app.modules.second.models\n")
+            (root / "app/modules/second/deep/code.py").write_text(
+                "from app.modules.system.settings.models import Setting\n"
+                "from app.modules.second import models\n"
+            )
+
+            self.assertEqual(
+                [("first", "second"), ("core", "first")],
+                [(item.source, item.target) for item in isolation_violations(root)],
+            )
+
+    def test_nothing_spells_another_modules_address_or_table(self):
+        """A dependency no import shows: a URL, a SQL statement, a foreign key."""
+        registry = ModuleRegistry.discover()
+        found = hidden_references(address_owners(registry), table_owners(registry))
+        self.assertFalse(
+            found,
+            "\n".join(f"{v.path}:{v.line} {v.source} -> {v.target} ({v.reference})" for v in found),
+        )
+
+    def test_hidden_reference_check_rejects_what_is_planted(self):
+        addresses = {"/second": "second", "/api/second": "second"}
+        tables = {"second_rows": "second"}
+        planted = {
+            "url.py": "requests.get('/api/second/items')\n",
+            "joined.js": "fetch(`${origin}/api/second/items`);\n",
+            "page.html": '<a href="/second">x</a>\n',
+            "sql.py": "text('SELECT id FROM second_rows WHERE id = 1')\n",
+            "key.py": "Column(Integer, ForeignKey('second_rows.id'))\n",
+        }
+        innocent = {
+            "other.py": "get('/api/secondary')\nname = 'second_rows'\n# from second_rows\n",
+            "prose.py": "'Read it from second_rows, please'\n",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for module_id in ("first", "second"):
+                (root / "app/modules" / module_id / "tests").mkdir(parents=True)
+                (root / "app/modules" / module_id / "module.py").write_text("")
+            for name, source in (planted | innocent).items():
+                (root / "app/modules/first" / name).write_text(source)
+            (root / "app/modules/first/tests/test_it.py").write_text(planted["url.py"])
+            (root / "app/modules/second/own.py").write_text(planted["url.py"])
+            (root / "app/core").mkdir()
+            (root / "app/core/guard.py").write_text("PATHS = {'/second/open'}\n")
+
+            found = hidden_references(addresses, tables, root)
+
+        self.assertEqual(
+            {*planted, "guard.py"},
+            {Path(item.path).name for item in found},
+        )
+
+    def test_explained_references_still_exist(self):
+        root = Path(__file__).resolve().parents[1]
+        for path, reference in EXPLAINED_REFERENCES:
+            if (root / path).exists():
+                with self.subTest(path=path):
+                    self.assertIn(reference, (root / path).read_text())
+
+    def test_http_exemptions_cover_only_the_modules_own_routes(self):
+        """A manifest loosens a check for an address, so it must be one the module serves."""
+        registry = ModuleRegistry.discover()
+        routers = dict(registry.load_routers())
+        for record in registry.active_records():
+            for declared in record.spec.http_paths:
+                with self.subTest(module=record.id, path=declared.path):
+                    served = [re.sub(r"\{[^}]+\}", "x", route.path) for route in routers[record.id].routes]
+                    self.assertTrue(any(declared.matches(path) for path in served))
+
+    def test_a_page_with_a_nonce_policy_is_never_swapped_in(self):
+        """Its policy belongs to the document, so the page must be loaded whole."""
+        registry = ModuleRegistry.discover()
+        strict = [path for path in registry.http_paths() if path.nonce_page]
+        self.assertTrue(strict)
+        for record in registry.active_records():
+            for page in record.spec.in_place_paths:
+                self.assertFalse([path for path in strict if path.matches(page)], page)
+
+    def test_a_module_that_is_off_leaves_no_http_exemption(self):
+        paths = {item.path for item in ModuleRegistry.discover(set()).http_paths()}
+        self.assertTrue(any(path.startswith("/s/") for path in paths))
+        for module_id in ("vault", "alllib", "tabletop"):
+            self.assertFalse([path for path in paths if module_id in path])
+
+    def test_an_integration_cannot_name_tables_of_another_module(self):
+        with self.assertRaisesRegex(ValueError, "does not own"):
+            ModuleSpec(
+                id="first",
+                version="1",
+                title_en="First",
+                title_ru="First",
+                integrations=(
+                    IntegrationSpec(
+                        id="first.documents.v1",
+                        handler="app.first:run",
+                        request_model="app.first:Request",
+                        result_model="app.first:Result",
+                        source_tables=("second_rows",),
+                    ),
+                ),
+            )
 
 
 class ModuleActivationSmokeTests(unittest.TestCase):

@@ -1,10 +1,16 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.contracts.vault_spaces_v1 import VaultSpace, VaultSpacesRequest, VaultSpacesResult
 from app.core.module_types import IntegrationContext
 from app.modules.vault.models import VaultItem
+from app.modules.vault.node_types import NodeType
 from app.modules.vault.sealing import DEFAULT_SEALED_ALIAS, is_sealed_collection
 from app.modules.vault.services import is_readable_item, list_collections
+
+
+def _is_folder():
+    # The page marks a folder by its type; the flag is what older rows carry.
+    return or_(VaultItem.is_folder.is_(True), VaultItem.node_type == NodeType.FOLDER)
 
 
 def _breadcrumb(
@@ -59,7 +65,7 @@ async def list_spaces(
 
     if request.include_folders:
         statement = select(VaultItem).where(
-            VaultItem.is_folder.is_(True),
+            _is_folder(),
             # A sealed folder cannot name itself, so it has no place in a tree
             # other modules read. The full predicate, not the payload check: a
             # folder in a sealed collection is unreadable even when some write
@@ -86,7 +92,7 @@ async def list_spaces(
                 await session.execute(
                     select(VaultItem).where(
                         VaultItem.id.in_(sorted(missing)),
-                        VaultItem.is_folder.is_(True),
+                        _is_folder(),
                     )
                 )
             ).scalars()

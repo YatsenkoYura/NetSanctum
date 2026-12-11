@@ -7,32 +7,45 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.module_types import HttpPathSpec
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-CROSS_SITE_CAPABILITY_PATHS = frozenset({"/alllib/api/save_token_external"})
-PRIVATE_CAPABILITY_PREFIXES = ("/s/", "/tabletop/join/", "/tabletop/room/")
 
 # A packaged browser extension sends `Origin: chrome-extension://<id>` (or the
 # Gecko equivalent), which is neither same-origin nor an http(s) host, so the
-# cross-site guard would reject it. Only these declared endpoints accept that
-# origin, and every one of them authenticates with a bearer token rather than a
-# cookie, so an ordinary web page still cannot reach them.
+# cross-site guard would reject it. Only the endpoints a module declared with
+# `HttpPathSpec(extension=True)` accept that origin, and every one of them
+# authenticates with a bearer token rather than a cookie, so an ordinary web page
+# still cannot reach them.
 EXTENSION_ORIGIN_SCHEMES = frozenset({"chrome-extension", "moz-extension", "safari-web-extension"})
-EXTENSION_CLIENT_PATHS = frozenset(
-    {
-        # Exchanges the bootstrap token for a bearer session. No cookie is read
-        # or written here, so it carries no ambient authority to abuse.
-        "/auth/login",
-        "/api/vault/capture",
-    }
-)
 
 
-# The Vault intake the extension uses to send media: one-shot upload, chunked
-# upload and its finish call. Unlike the two routes above these accept the
-# session cookie for the dashboard, so an extension origin is only let through
-# when it presents a bearer token (see `is_extension_origin`).
-EXTENSION_UPLOAD_PATH = re.compile(r"^/api/vault/upload(/[A-Za-z0-9_-]+(/finish)?)?$")
+def declared_paths(path: str) -> list[HttpPathSpec]:
+    """What the active modules declared about an address.
+
+    This file names no module address: a module that is off has no routes, and so
+    no exemptions either. Imported late, because the registry imports every
+    manifest and one of them may reach back here.
+    """
+    from app.core.modules import module_registry
+
+    return [spec for spec in module_registry.http_paths() if spec.matches(path)]
+
+
+def is_nonce_page(path: str) -> bool:
+    """Whether a page is served with the per-response script nonce policy."""
+    return any(spec.nonce_page for spec in declared_paths(path))
+
+
+def cors_origin_regex() -> str:
+    """Origins that may read the API: the modules' own sites, and extensions."""
+    from app.core.modules import module_registry
+
+    # Packaged browser extensions send their own origin from a background page.
+    # They authenticate with a bearer token, never with a cookie.
+    extensions = r"^(chrome|moz|safari-web)-extension://[a-z0-9-]+$"
+    hosts = "|".join(re.escape(host) for host in module_registry.cors_hosts())
+    return rf"https://([a-z0-9-]+\.)?({hosts})|{extensions}" if hosts else extensions
 
 
 def extension_origin_ids() -> frozenset[str]:
@@ -43,35 +56,24 @@ def extension_origin_ids() -> frozenset[str]:
     return frozenset(part.strip() for part in configured.split(",") if part.strip())
 
 
-def _is_capability_route(path: str) -> bool:
-    return (
-        path in CROSS_SITE_CAPABILITY_PATHS
-        or path.startswith("/tabletop/join/")
-        or (path.startswith("/s/") and (path.endswith("/access") or path.endswith("/unlock")))
-    )
-
-
-def _is_extension_capability_route(path: str) -> bool:
-    return path in EXTENSION_CLIENT_PATHS or bool(EXTENSION_UPLOAD_PATH.match(path))
-
-
 def is_extension_origin(request: Request) -> bool:
     """True when the caller is a packaged browser extension on a declared route.
 
     The scheme alone identifies "some extension", not "our extension": any
     installed extension can put `chrome-extension://<its own id>` here. That is not
-    a way in — both declared routes authenticate on a bearer token and read no
+    a way in — the declared routes authenticate on a bearer token and read no
     cookie, so there is no ambient authority to borrow, and a non-browser client can
     drop the header entirely — but a check that accepts every extension is not a
     check. `NETSANCTUM_EXTENSION_ORIGIN_IDS` names the ids this deployment ships;
     an empty list keeps the permissive behaviour for an installation that has not
     set it, and a set list means an origin that is not on it is refused.
     """
-    if not _is_extension_capability_route(request.url.path):
+    declared = [spec for spec in declared_paths(request.url.path) if spec.extension]
+    if not declared:
         return False
-    # The upload routes also serve the dashboard with its cookie, so for those the
-    # extension has to prove it is the bearer-only kind of caller.
-    if EXTENSION_UPLOAD_PATH.match(request.url.path) and not request.headers.get(
+    # Some routes also serve a page with its cookie, so for those the extension
+    # has to prove it is the bearer-only kind of caller.
+    if any(spec.extension_needs_bearer for spec in declared) and not request.headers.get(
         "authorization", ""
     ).startswith("Bearer "):
         return False
@@ -89,7 +91,7 @@ def is_cross_site_request(request: Request) -> bool:
     """Reject browser cross-site mutations while leaving non-browser API clients usable."""
     if request.method not in UNSAFE_METHODS:
         return False
-    if _is_capability_route(request.url.path):
+    if any(spec.cross_site for spec in declared_paths(request.url.path)):
         return False
     if is_extension_origin(request):
         return False
@@ -142,7 +144,8 @@ def is_cross_site_request(request: Request) -> bool:
 # and the nonce is minted per response below. A nonce covers `<script>` blocks
 # only — it never covered event-handler *attributes*, which is why the conversion
 # had to come first and not be skipped later.
-DASHBOARD_CSP_PREFIXES = ("/vault/dashboard",)
+#
+# A page asks for it with `HttpPathSpec(nonce_page=True)` in its module's manifest.
 
 # One nonce per response, minted where the header is written so the policy and the
 # markup cannot disagree. A ContextVar rather than a request-state attribute
@@ -206,9 +209,11 @@ async def security_headers_middleware(request: Request, call_next):
     if is_cross_site_request(request):
         return JSONResponse({"detail": "Cross-site request rejected"}, status_code=403)
 
+    declared = declared_paths(request.url.path)
+    nonce_page = any(spec.nonce_page for spec in declared)
     nonce = ""
     token = None
-    if request.url.path.startswith(DASHBOARD_CSP_PREFIXES):
+    if nonce_page:
         nonce = secrets.token_urlsafe(16)
         token = _CSP_NONCE.set(nonce)
     try:
@@ -219,7 +224,7 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    if request.url.path.startswith(PRIVATE_CAPABILITY_PREFIXES):
+    if any(spec.private_page for spec in declared):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -228,7 +233,7 @@ async def security_headers_middleware(request: Request, call_next):
             "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; "
             "base-uri 'none'; frame-ancestors 'none'"
         )
-    if request.url.path.startswith(DASHBOARD_CSP_PREFIXES):
+    if nonce_page:
         # The dashboard renders whatever its vaults hold, so it is not something
         # a shared cache should ever keep a copy of.
         response.headers["Cache-Control"] = "private, no-store"

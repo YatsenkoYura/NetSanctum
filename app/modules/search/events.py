@@ -1,18 +1,24 @@
+from functools import lru_cache
+
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.modules.search.models import SearchRefreshOutbox
 
-INDEXED_TABLE_MODULES = {
-    "songs": "music",
-    "archived_videos": "video_archiver",
-    "lib_media": "alllib",
-    "lib_chapters": "alllib",
-    "vault_items": "vault",
-    "planner_task": "planner",
-    "planner_event": "planner",
-}
+DOCUMENTS_CONTRACT = "search.documents.v1"
 _registered = False
+
+
+@lru_cache(maxsize=1)
+def indexed_table_modules() -> dict[str, str]:
+    """Table name to the module to reindex, as the document providers declare it."""
+    from app.core.modules import module_registry
+
+    return {
+        table: record.id
+        for record, integration in module_registry.integration_providers(DOCUMENTS_CONTRACT)
+        for table in integration.source_tables
+    }
 
 
 def register_search_outbox() -> None:
@@ -32,11 +38,12 @@ def unregister_search_outbox() -> None:
 
 
 def _enqueue_changed_modules(session: Session, _flush_context, _instances) -> None:
+    indexed = indexed_table_modules()
     changed_modules = {
         module_id
         for instance in (*session.new, *session.dirty, *session.deleted)
         if (table := getattr(instance, "__table__", None)) is not None
-        and (module_id := INDEXED_TABLE_MODULES.get(table.name))
+        and (module_id := indexed.get(table.name))
     }
     queued_modules = {item.source_module_id for item in session.new if isinstance(item, SearchRefreshOutbox)}
     for module_id in changed_modules - queued_modules:

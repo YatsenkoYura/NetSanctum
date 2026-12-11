@@ -4,6 +4,7 @@ from app.core.module_types import (
     IntegrationSpec,
     MigrationSpec,
     ModuleSpec,
+    UiPanelSpec,
 )
 
 MODULE = ModuleSpec(
@@ -14,6 +15,8 @@ MODULE = ModuleSpec(
     order=4,
     dashboard_url="/search",
     templates="templates",
+    menu=False,
+    ui_panels=(UiPanelSpec("layout.header", "search_button_panel.html"),),
     router="app.modules.search.router:router",
     models="app.modules.search.models",
     tasks="app.modules.search.tasks",

@@ -1,0 +1,10 @@
+                {% if user and not request.query_params.get('package_id') %}
+                <button type="button" data-net-action="openSearchPalette"
+                    class="text-xs font-mono text-teal-400 border border-zinc-700 rounded-none px-2 py-1.5 hover:bg-zinc-900 hover:border-teal-400 whitespace-nowrap"
+                    title="{% if lang == 'ru' %}Поиск (Ctrl+K){% else %}Search (Ctrl+K){% endif %}"
+                    aria-label="{% if lang == 'ru' %}Поиск{% else %}Search{% endif %}">&#128269;<span class="hidden xl:inline"> Ctrl K</span></button>
+                <script src="/static/search-palette.js?v=2" defer></script>
+                <script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>
+                  window.netSanctumActions.openSearchPalette = function () { window.netSanctumSearch?.open(); };
+                </script>
+                {% endif %}

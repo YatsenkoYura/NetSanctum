@@ -1,4 +1,7 @@
-from app.core.module_types import ModuleSpec
+from app.core.module_types import (
+    HttpPathSpec,
+    ModuleSpec,
+)
 
 MODULE = ModuleSpec(
     id="auth",
@@ -8,5 +11,10 @@ MODULE = ModuleSpec(
     router="app.modules.auth.router:router",
     templates="templates",
     i18n="app.modules.auth.i18n",
+    http_paths=(
+        # Exchanges the bootstrap token for a bearer session. No cookie is read or
+        # written for an extension, so it carries no ambient authority to abuse.
+        HttpPathSpec("/auth/login", extension=True),
+    ),
     required=True,
 )

@@ -876,11 +876,18 @@ class ScopeContractTests(unittest.TestCase):
                     hidden.append(f"{declaration} on line {number}")
         self.assertEqual([], hidden, "declared inside a closure: " + ", ".join(hidden))
 
-    def test_the_calendar_keeps_its_own_boots_and_stays_last(self):
-        blocks = script_blocks()
-        calendar = [i for i, b in enumerate(blocks) if "(function vcalBoot" in b]
-        caller = next(i for i, b in enumerate(blocks) if self.CALLER in b)
-        self.assertEqual([caller + 1], calendar, "the calendar block must follow the dashboard block")
+    def test_the_page_offers_a_slot_and_does_not_know_who_fills_it(self):
+        """The space calendar is the planner's: no markup, script or address of it stays here."""
+        self.assertIn("ui_panels('vault.space')", TEMPLATE)
+        for trace in ("planner", "vcal", "netsanctum-calendar"):
+            self.assertNotIn(trace, TEMPLATE)
+
+    def test_a_sealed_space_is_announced_by_its_alias(self):
+        """The name ends up in another module's tables, where nothing is sealed."""
+        announce = TEMPLATE.split("function announceVaultSpace() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("known.is_encrypted ? known.public_name : known.name", announce)
+        # The map the name is looked up in has to carry the alias for that.
+        self.assertIn("public_name: collection.public_name || null", TEMPLATE)
 
 
 class BootContractTests(unittest.TestCase):

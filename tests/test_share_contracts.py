@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import inspect
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -14,7 +15,9 @@ from app.core import security as core_security
 from app.core.module_types import ShareSpec
 from app.core.modules import ModuleRegistry
 from app.core.security import OPERATOR_SHARE_COOKIE, get_operator_share_id
-from app.modules.alllib.share import AllLibShareProvider
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.alllib.share import AllLibShareProvider
 from app.modules.music.share import MusicShareProvider, _selected_songs
 from app.modules.system.sharing import router as sharing_router
 from app.modules.system.sharing.router import (
@@ -36,7 +39,10 @@ from app.modules.system.sharing.service import (
     verify_secret,
 )
 from app.modules.vault.share import VaultShareProvider
-from app.modules.video_archiver.share import VideoShareProvider
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.share import VideoShareProvider
+from tests.module_requirements import requires_modules
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -186,6 +192,7 @@ class ShareRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"{OPERATOR_SHARE_COOKIE}=share-id", response.headers["set-cookie"])
         db.commit.assert_not_awaited()
 
+    @requires_modules("video_archiver")
     async def test_public_share_without_password_skips_session_and_db_write(self):
         request = make_request()
         share = SimpleNamespace(
@@ -398,6 +405,7 @@ class ShareRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ShareProviderTests(unittest.TestCase):
+    @requires_modules("video_archiver")
     def test_video_provider_is_loaded_only_for_active_module(self):
         active = ModuleRegistry.discover({"video_archiver"})
         disabled = ModuleRegistry.discover(set())
@@ -414,6 +422,7 @@ class ShareProviderTests(unittest.TestCase):
         )
         self.assertIsNone(disabled.share_provider("video_archiver"))
 
+    @requires_modules("tabletop_games")
     def test_tabletop_provider_declares_interactive_panel_access(self):
         registry = ModuleRegistry.discover({"tabletop_games"})
         spec = registry.share_spec("tabletop_games")
@@ -423,6 +432,7 @@ class ShareProviderTests(unittest.TestCase):
         assert spec is not None
         self.assertEqual("/tabletop", spec.interactive_entry_path)
 
+    @requires_modules("video_archiver")
     def test_selected_video_outside_scope_is_hidden(self):
         provider = VideoShareProvider()
         share = SimpleNamespace(selection_mode="selected", selector={"video_ids": ["allowed"]})
@@ -435,6 +445,7 @@ class ShareProviderTests(unittest.TestCase):
 
         self.assertEqual(404, raised.exception.status_code)
 
+    @requires_modules("video_archiver")
     def test_music_and_video_accept_mixed_item_and_playlist_selection(self):
         def result(values):
             return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: values))
@@ -470,6 +481,7 @@ class ShareProviderTests(unittest.TestCase):
             video,
         )
 
+    @requires_modules("video_archiver")
     def test_selected_playlists_expand_the_shared_media_scope(self):
         def result(values):
             return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: values))
@@ -521,6 +533,7 @@ class ShareProviderTests(unittest.TestCase):
         self.assertNotIn("user", application_dependencies)
         self.assertNotIn("user", api_dependencies)
 
+    @requires_modules("video_archiver")
     def test_shared_video_template_uses_only_scoped_resource_urls(self):
         template = (ROOT / "app/modules/video_archiver/templates/video_dashboard.html").read_text()
         provider = (ROOT / "app/modules/video_archiver/share.py").read_text()
@@ -534,6 +547,7 @@ class ShareProviderTests(unittest.TestCase):
 
 
 class SharedApiRoutingTests(unittest.IsolatedAsyncioTestCase):
+    @requires_modules("video_archiver")
     async def test_a_scoped_url_reaches_its_provider_through_the_real_route(self):
         # What the route captures is the point, so the URL a shared page asks for
         # is matched by the route's own pattern rather than typed in by hand.
@@ -556,6 +570,7 @@ class SharedApiRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SharedVideoUiTests(unittest.IsolatedAsyncioTestCase):
+    @requires_modules("video_archiver")
     async def test_core_renders_owner_dashboard_with_scoped_urls(self):
         request = make_request()
         cases = (
@@ -571,6 +586,7 @@ class SharedVideoUiTests(unittest.IsolatedAsyncioTestCase):
                 body = response.body.decode()
                 self.assertIn(scoped_url, body)
 
+    @requires_modules("video_archiver")
     async def test_content_providers_reject_empty_selected_scope(self):
         providers = (
             (VideoShareProvider(), "video_ids"),
@@ -599,6 +615,7 @@ class SharedVideoUiTests(unittest.IsolatedAsyncioTestCase):
         provider.assert_not_called()
         self.assertEqual(403, response.status_code)
 
+    @requires_modules("video_archiver")
     async def test_core_dispatches_only_declared_routes(self):
         request = make_request()
         share = SimpleNamespace(id="share-id", module_id="video_archiver")
@@ -623,6 +640,7 @@ class SharedVideoUiTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(404, raised.exception.status_code)
 
+    @requires_modules("video_archiver")
     async def test_core_dispatches_full_api_paths_as_served_by_router(self):
         # FastAPI captures `path` from `/s/{share_id}/api/{path:path}`, so it
         # keeps the leading `api/` segment. Dispatch must accept it, otherwise

@@ -1,3 +1,4 @@
+import contextlib
 import io
 import unittest
 from types import SimpleNamespace
@@ -6,7 +7,10 @@ from unittest.mock import patch
 from PIL import Image
 
 from app.modules.music.covers import regenerate_playlist_cover as regenerate_music_cover
-from app.modules.video_archiver.covers import regenerate_playlist_cover as regenerate_video_cover
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.covers import regenerate_playlist_cover as regenerate_video_cover
+from tests.module_requirements import requires_modules
 
 
 class FakeStorage:
@@ -45,6 +49,7 @@ class PlaylistCoverTests(unittest.TestCase):
             self.assertEqual("WEBP", cover.format)
             self.assertEqual((480, 480), cover.size)
 
+    @requires_modules("video_archiver")
     def test_video_cover_has_a_seven_by_three_aspect_ratio(self):
         storage = FakeStorage({"one.png": image_bytes("green")})
         playlist = SimpleNamespace(id=34)

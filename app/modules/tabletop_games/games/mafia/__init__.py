@@ -1,1 +1,0 @@
-"""Mafia game definition."""

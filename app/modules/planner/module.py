@@ -4,6 +4,7 @@ from app.core.module_types import (
     IntegrationSpec,
     MigrationSpec,
     ModuleSpec,
+    UiPanelSpec,
 )
 
 MODULE = ModuleSpec(
@@ -12,6 +13,9 @@ MODULE = ModuleSpec(
     title_en="Planner",
     title_ru="Планировщик",
     dashboard_url="/planner",
+    icon="☐",
+    # The calendar of a Vault space, shown on the Vault page itself.
+    ui_panels=(UiPanelSpec(slot="vault.space", template="planner_space_panel.html"),),
     order=35,
     router="app.modules.planner.router:router",
     models="app.modules.planner.models",
@@ -113,6 +117,7 @@ MODULE = ModuleSpec(
             request_model="app.contracts.search_documents_v1:SearchDocumentsRequest",
             result_model="app.contracts.search_documents_v1:SearchDocumentsResult",
             description="Publish open and done tasks and active events to the private search index.",
+            source_tables=("planner_task", "planner_event"),
             contract="search.documents.v1",
             effects=IntegrationEffects(effect=IntegrationEffect.READ, idempotent=True),
         ),

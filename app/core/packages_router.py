@@ -727,11 +727,11 @@ async def download_package_nsp(package_id: str, request: Request, user=Depends(g
     auth_header = request.headers.get("authorization")
     if auth_header:
         headers["authorization"] = auth_header
-    # Vault's sealed endpoints are gated by this unlock token, and the package
+    # A module may gate its endpoints on a header of its own, and the package
     # builder fetches them exactly like a browser would.
-    unlock_header = request.headers.get("x-vault-unlock")
-    if unlock_header:
-        headers["x-vault-unlock"] = unlock_header
+    for header in module_registry.package_headers():
+        if value := request.headers.get(header):
+            headers[header] = value
 
     cookies: dict[str, str] = {}
     access_token = request.cookies.get("access_token")

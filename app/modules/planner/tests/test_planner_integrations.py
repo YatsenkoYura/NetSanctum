@@ -20,8 +20,6 @@ from app.contracts.vault_spaces_v1 import VaultSpace, VaultSpacesResult
 from app.core.database import Base
 from app.core.module_types import IntegrationContext
 from app.modules.planner import integrations
-from app.modules.planner.models import PlannerEvent, PlannerTask
-from app.modules.search.models import SearchRefreshOutbox
 
 
 class PlannerSession:
@@ -73,14 +71,7 @@ class FakeRegistry:
 class PlannerIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                PlannerTask.__table__,
-                PlannerEvent.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         self.context = IntegrationContext(
             session=PlannerSession(self.session),

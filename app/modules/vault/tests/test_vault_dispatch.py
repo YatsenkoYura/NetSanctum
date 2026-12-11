@@ -515,9 +515,11 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual("script-src 'self' 'nonce-abc123'", script_src)
 
     def test_the_policy_is_scoped_to_the_dashboard(self):
-        from app.core.http_security import DASHBOARD_CSP_PREFIXES
+        from app.core.http_security import is_nonce_page
 
-        self.assertEqual(("/vault/dashboard",), DASHBOARD_CSP_PREFIXES)
+        self.assertTrue(is_nonce_page("/vault/dashboard"))
+        for path in ("/dashboard", "/vault", "/api/vault/items", "/s/abc"):
+            self.assertFalse(is_nonce_page(path), path)
 
     def test_a_response_without_a_nonce_still_blocks_inline_script(self):
         """The policy is safe on its own: no nonce means no inline script runs,

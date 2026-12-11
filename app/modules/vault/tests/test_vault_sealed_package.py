@@ -417,7 +417,6 @@ class SealedResourcesTests(SealedPackageTestCase):
                 for asset in (
                     "/static/tailwind.css",
                     "/static/htmx.min.js",
-                    "/static/netsanctum-calendar.js",
                 ):
                     self.assertIn(asset, entries)
 

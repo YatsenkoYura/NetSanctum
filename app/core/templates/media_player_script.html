@@ -306,13 +306,12 @@
                 ? [element]
                 : [...(element.querySelectorAll?.('video') || [])];
             videos.forEach(video => {
-                video._youtubePageBindings?.abort();
-                video._archivePageBindings?.abort();
+                video._pageBindings?.abort();
                 video._netSanctumPlayerBindings?.abort();
                 if (video.closest('#persistent-video-host')) return;
                 video.pause();
-                video._youtubeStopMse?.();
-                video._youtubeTransportBindings?.abort();
+                video._stopStream?.();
+                video._transportBindings?.abort();
                 video.removeAttribute('src');
                 video.querySelectorAll('source, track').forEach(source => source.removeAttribute('src'));
                 video.load();

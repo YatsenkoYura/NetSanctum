@@ -21,6 +21,7 @@ from app.core.task_dispatch import (
     dispatch_tracked_sync,
     is_terminal_task_payload,
 )
+from tests.module_requirements import requires_modules
 
 
 @dataclass
@@ -233,6 +234,7 @@ class ControlCenterContractTests(unittest.TestCase):
             with self.subTest(template=name):
                 self.assertIsNotNone(templates.env.get_template(name))
 
+    @requires_modules("video_archiver")
     def test_module_cancel_endpoints_do_not_purge_shared_queue(self):
         root = Path("app/modules")
         for path in (

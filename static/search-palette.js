@@ -18,7 +18,6 @@
         hints: '↑↓ select · Enter act · Ctrl+Enter open in module', all: 'All results →',
         open: 'Open in module', close: 'Close', play: '▶ play',
     };
-    const ICONS = {music: '♪', video_archiver: '▶', vault: '≡', planner: '☐', alllib: '▤', archiver: '✉'};
 
     let root = null;
     let input = null;
@@ -29,7 +28,8 @@
     let selected = 0;
     let timer = null;
     let request = null;
-    let songs = null;
+    // Tracks of every module that offers a player catalogue, loaded once per page.
+    const catalogs = new Map();
     let opener = null;
     let afterClose = null;
 
@@ -192,7 +192,7 @@
             const payload = await response.json();
             // Loaded before the rows are shown: a browser only lets audio start
             // from the tap itself, with no request in between.
-            if (!songs && payload.items.some(item => item.source_module_id === 'music')) await loadSongs(current.signal);
+            if (window.musicPlayer) await loadCatalogs(payload, current.signal);
             if (current !== request) return;
             render(payload, query);
         } catch (error) {
@@ -200,12 +200,16 @@
         }
     }
 
-    async function loadSongs(signal) {
-        try {
-            const response = await fetch('/music/api/songs', {credentials: 'same-origin', signal});
-            if (response.ok) songs = new Map((await response.json()).map(song => [String(song.id), song]));
-        } catch (error) {
-            if (error.name === 'AbortError') throw error;
+    async function loadCatalogs(payload, signal) {
+        for (const moduleId of new Set(payload.items.map(item => item.source_module_id))) {
+            const url = payload.modules[moduleId]?.player_catalog;
+            if (!url || catalogs.has(moduleId)) continue;
+            try {
+                const response = await fetch(url, {credentials: 'same-origin', signal});
+                if (response.ok) catalogs.set(moduleId, new Map((await response.json()).map(song => [String(song.id), song])));
+            } catch (error) {
+                if (error.name === 'AbortError') throw error;
+            }
         }
     }
 
@@ -262,7 +266,7 @@
                 title ? title[ru ? 'ru' : 'en'] : moduleId));
             for (const item of items) {
                 const index = rows.length;
-                const song = moduleId === 'music' && window.musicPlayer ? songs?.get(item.document_id) : null;
+                const song = catalogs.get(moduleId)?.get(item.document_id) || null;
                 const element = make('div', 'flex items-center gap-2 border-l-4 border-transparent pr-2 hover:bg-zinc-900');
                 const main = make('button', 'flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left');
                 main.type = 'button';
@@ -271,7 +275,7 @@
                 text.append(marked('truncate text-sm font-bold text-white', item.title, query));
                 const detail = item.matched_snippet && item.matched_snippet !== item.title ? item.matched_snippet : item.subtitle;
                 if (detail) text.append(marked('truncate text-ui-11 text-zinc-500', detail, query));
-                main.append(make('span', 'flex h-9 w-9 shrink-0 items-center justify-center bg-zinc-800 text-zinc-300', ICONS[moduleId] || '•'), text);
+                main.append(make('span', 'flex h-9 w-9 shrink-0 items-center justify-center bg-zinc-800 text-zinc-300', title?.icon || '•'), text);
                 element.append(main);
                 if (song) {
                     element.append(make('span', 'hidden whitespace-nowrap text-ui-11 text-zinc-500 sm:inline', TEXT.play));

@@ -1,4 +1,8 @@
-from app.core.module_types import MigrationSpec, ModuleSpec
+from app.core.module_types import (
+    HttpPathSpec,
+    MigrationSpec,
+    ModuleSpec,
+)
 
 MODULE = ModuleSpec(
     id="sharing",
@@ -6,6 +10,13 @@ MODULE = ModuleSpec(
     title_en="Sharing",
     title_ru="Общий доступ",
     dashboard_url="/shares/dashboard",
+    in_place_paths=("/shares/dashboard",),
+    http_paths=(
+        HttpPathSpec("/s/*", private_page=True),
+        # A guest has only the link; the password travels in the body.
+        HttpPathSpec("/s/*/access", cross_site=True),
+        HttpPathSpec("/s/*/unlock", cross_site=True),
+    ),
     order=90,
     router="app.modules.system.sharing.router:router",
     models="app.modules.system.sharing.models",
