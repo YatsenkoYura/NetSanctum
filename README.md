@@ -105,8 +105,6 @@ A module can live in its own repository, whose root is the module folder: `modul
 NETSANCTUM_EXTERNAL_MODULES=https://github.com/YatsenkoYura/netsanctum-youtube.git
 ```
 
-AllLib, ComputerCraft, Mail, Tabletop Games, Video Archiver and YouTube used to be part of this repository. The first `./start.sh up` after updating an older installation adds the addresses of the ones it was using; their tables and files stay as they are.
-
 The image build puts each into `app/modules/<id>`, installs its requirements, adds the system packages its manifest names, copies its static files and rebuilds the stylesheet with its templates. A build in which one of them does not load fails. Append `#<tag or commit>` to pin a version.
 
 #### From the Control Center

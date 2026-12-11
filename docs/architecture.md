@@ -16,10 +16,13 @@ Only modules tracked in git appear here. Excluded on purpose:
 | `app/modules/torrent/` | listed in `.gitignore` |
 | `app/modules/vault/local_types/` | listed in `.gitignore` |
 
-`module-build.json` is the source of truth for what an image can contain: thirteen bundled
-modules, nine of them in `default_modules`, with `auth`, `settings`, `sharing`, and `storage`
+`module-build.json` is the source of truth for what an image can contain: the bundled
+modules and which of them are in `default_modules`, with `auth`, `settings`, `sharing`, and `storage`
 `required`.
-`mail` is tracked but declares `bundled=False`, so it is not in the catalog.
+
+AllLib, ComputerCraft, Mail, Tabletop Games, Video Archiver and YouTube live in repositories of
+their own (`YatsenkoYura/netsanctum-<name>`) and are built in through
+`NETSANCTUM_EXTERNAL_MODULES`. The diagrams below show an installation that has them.
 
 > **MIKU is frozen (2026-12).** The assistant module, the agent runtime (`app/core/agent*`), the
 > voice stack (`app/voice`, `docker/voice`) and their compose services were taken out of `main`.

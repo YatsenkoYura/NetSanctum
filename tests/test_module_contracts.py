@@ -21,7 +21,6 @@ from app.core.modules import (
     _installed_module_ids,
 )
 from scripts.module_graph import (
-    EXPLAINED_REFERENCES,
     address_owners,
     hidden_references,
     isolation_violations,
@@ -551,6 +550,7 @@ class ModuleManifestTests(unittest.TestCase):
         innocent = {
             "other.py": "get('/api/secondary')\nname = 'second_rows'\n# from second_rows\n",
             "prose.py": "'Read it from second_rows, please'\n",
+            "allowed.py": "get('/api/second/x')  # module-graph: allow (somebody else's server)\n",
         }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -570,13 +570,6 @@ class ModuleManifestTests(unittest.TestCase):
             {*planted, "guard.py"},
             {Path(item.path).name for item in found},
         )
-
-    def test_explained_references_still_exist(self):
-        root = Path(__file__).resolve().parents[1]
-        for path, reference in EXPLAINED_REFERENCES:
-            if (root / path).exists():
-                with self.subTest(path=path):
-                    self.assertIn(reference, (root / path).read_text())
 
     def test_http_exemptions_cover_only_the_modules_own_routes(self):
         """A manifest loosens a check for an address, so it must be one the module serves."""

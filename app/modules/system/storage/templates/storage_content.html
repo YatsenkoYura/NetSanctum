@@ -183,11 +183,7 @@
                         <tr class="hover:bg-zinc-900/20 transition-colors text-zinc-300">
                             <!-- Module Badge -->
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="px-2 py-0.5 border text-ui-9 uppercase font-bold rounded-none
-                                    {% if file.module == 'ranobelib' %}border-teal-900 text-teal-400 bg-teal-950/20
-                                    {% elif file.module == 'music' %}border-purple-900 text-purple-400 bg-purple-950/20
-                                    {% elif file.module == 'video_archiver' %}border-amber-900 text-amber-400 bg-amber-950/20
-                                    {% else %}border-zinc-800 text-zinc-400 bg-zinc-900/20{% endif %}">
+                                <span class="px-2 py-0.5 border border-zinc-800 text-zinc-400 bg-zinc-900/20 text-ui-9 uppercase font-bold rounded-none">
                                     {{ file.module }}
                                 </span>
                             </td>
