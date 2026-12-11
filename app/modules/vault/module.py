@@ -1,4 +1,5 @@
 from app.core.module_types import (
+    HttpPathSpec,
     IntegrationEffect,
     IntegrationEffects,
     IntegrationSpec,
@@ -22,7 +23,18 @@ MODULE = ModuleSpec(
     version="0.1.0",
     title_en="Vault",
     title_ru="Хранилище / Заметки",
+    package_headers=("x-vault-unlock",),
     dashboard_url="/vault/dashboard",
+    icon="≡",
+    http_paths=(
+        HttpPathSpec("/vault/dashboard*", nonce_page=True),
+        # The browser extension's intake. Capture reads no cookie; the uploads do,
+        # for the dashboard, so an extension must show a bearer token there.
+        HttpPathSpec("/api/vault/capture", extension=True),
+        HttpPathSpec("/api/vault/upload", extension=True, extension_needs_bearer=True),
+        HttpPathSpec("/api/vault/upload/{upload_id}", extension=True, extension_needs_bearer=True),
+        HttpPathSpec("/api/vault/upload/{upload_id}/finish", extension=True, extension_needs_bearer=True),
+    ),
     order=30,
     router="app.modules.vault.router:router",
     models="app.modules.vault.models",
@@ -93,6 +105,7 @@ MODULE = ModuleSpec(
             request_model="app.contracts.search_documents_v1:SearchDocumentsRequest",
             result_model="app.contracts.search_documents_v1:SearchDocumentsResult",
             description="Publish non-archived Vault items to the private search index.",
+            source_tables=("vault_items",),
             effects=IntegrationEffects(effect=IntegrationEffect.READ, idempotent=True),
         ),
     ),

@@ -4,10 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.contracts.vault_spaces_v1 import VaultSpacesResult
 from app.core.database import get_db
+from app.core.module_types import IntegrationContext
+from app.core.modules import module_registry
 from app.core.security import get_current_user
 from app.core.templates import templates
 from app.modules.planner import services
+from app.modules.planner.integrations import load_spaces
 from app.modules.planner.schemas import (
     CalendarResponse,
     EventCreate,
@@ -71,6 +75,16 @@ async def planner_dashboard(
             "now": now,
         },
     )
+
+
+@router.get("/api/planner/spaces", response_model=VaultSpacesResult)
+async def api_list_spaces(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Vault spaces a plan can be bound to; none when Vault is off."""
+    context = IntegrationContext(session=db, user=user, registry=module_registry, consumer_id="planner")
+    return await load_spaces(context) or VaultSpacesResult()
 
 
 @router.get("/api/planner/tasks", response_model=list[TaskResponse])

@@ -20,12 +20,10 @@ NetSanctum core
 ├── encrypted file storage
 ├── templates and localization
 └── module discovery
-    ├── AllLib
     ├── Music
     ├── Vault
-    ├── Tabletop Games
-    ├── Video Archiver
-    ├── YouTube
+    ├── Planner
+    ├── Search
     └── future independent modules
 ```
 
@@ -97,7 +95,23 @@ The owner-only `/dashboard` is the runtime control plane:
 - bounded, redacted web and worker logs retained in Redis
 - global, module, and user-scoped settings with typed and secret values
 
-The application does not mount the Docker socket. Container restart and host-level operations remain explicit deployment actions.
+The application does not mount the Docker socket. The Restart button ends the worker, after the tasks it is running, and the web process; Compose's restart policy brings both back. Host-level operations remain explicit deployment actions.
+
+### Modules from git
+
+A module can live in its own repository, whose root is the module folder: `module.py` and `__init__.py`, written exactly like one in `app/modules/`, optionally `requirements.txt` for Python libraries and `static/` for files its pages load. Name such repositories in `NETSANCTUM_EXTERNAL_MODULES`, separated by commas:
+
+```
+NETSANCTUM_EXTERNAL_MODULES=https://github.com/YatsenkoYura/netsanctum-youtube.git
+```
+
+The image build puts each into `app/modules/<id>`, installs its requirements, adds the system packages its manifest names, copies its static files and rebuilds the stylesheet with its templates. A build in which one of them does not load fails. Append `#<tag or commit>` to pin a version.
+
+#### From the Control Center
+
+With `FEATURE_BUILDER=1` in `.env`, `./start.sh up` also starts the `builder` service, and the Modules tab can add or remove a repository and rebuild with the newest commits. Adding asks for the access token, because a module runs with everything the application can read. The old version keeps serving while the new one is built; one that does not build, migrate or come up healthy is replaced by the one that was running. Removing a module keeps its tables.
+
+The application itself has no access to Docker: it only leaves the list of repositories for the builder, which checks it and runs fixed commands. The builder holds the Docker socket, which is root on the host unless Docker is rootless.
 
 External Python packages can register a trusted server-side module through an entry point:
 
@@ -108,7 +122,7 @@ example = "example_netsanctum.module:MODULE"
 
 Add a pure-Python package to a `pyproject.toml` optional extra whose name matches the module ID, update `uv.lock`, and build with `NETSANCTUM_EXTERNAL_MODULES=example`. The build installs that extra and records the ID in the image marker. Entry points absent from the marker are not imported, including when the marker itself is missing.
 
-External modules that require operating-system packages must provide a derived Dockerfile that installs them explicitly. NetSanctum intentionally does not install arbitrary system packages from third-party metadata and never runs `pip`, `uv`, or `apt` dynamically at application startup.
+External modules that require operating-system packages must provide a derived Dockerfile that installs them explicitly. NetSanctum intentionally does not install arbitrary system packages from third-party metadata, and never runs `pip`, `uv`, or `apt` dynamically at application startup.
 
 ## Shared Infrastructure
 
@@ -197,23 +211,25 @@ a description of what it has always been doing.
 
 ## Current Modules
 
-- **AllLib** downloads and reads novels, manga, and anime from supported Lib-network sources.
 - **Music** archives audio, organizes playlists, and serves a local player.
-- **Video Archiver** downloads and streams videos, subtitles, metadata, and comments.
-- **YouTube** provides keyless server-side browsing, optional isolated account login, streaming, and Video Archiver actions.
 - **Vault** stores notes, bookmarks, collections, ratings, and media progress.
-- **Tabletop Games** hosts token-scoped live game rooms with QR invites, Redis-backed WebSockets,
-  private roles, messaging, and game-specific GM tools. Each game lives in its own package under
-  `app/modules/tabletop_games/games/`.
 - **Storage Manager** displays storage usage and performs module-aware cleanup.
 - **Search** maintains a private cross-module metadata index for ranked local search, with a quick
   palette on every page (Ctrl+K or the header button) and a full results page at `/search`.
-- **ComputerCraft** runs the NetSanctumOS controller, monitor viewers, and speaker playback.
 - **Auth and Settings** provide internal platform services used by the other modules.
 - **Sharing** publishes an isolated, read-only module view with optional content selection, password, and expiry.
 
 The MIKU assistant (with its agent runtime and server-side voice) is frozen and no longer part of
 `main`. Its code is kept on branch `archive/miku` (tag `miku-archive-2026-12-03`).
+
+These live in their own repositories and are built in with `NETSANCTUM_EXTERNAL_MODULES`:
+
+- [AllLib](https://github.com/YatsenkoYura/netsanctum-alllib) downloads and reads novels, manga, and anime from supported Lib-network sources.
+- [Video Archiver](https://github.com/YatsenkoYura/netsanctum-video-archiver) downloads and streams videos, subtitles, metadata, and comments.
+- [YouTube](https://github.com/YatsenkoYura/netsanctum-youtube) provides keyless server-side browsing, optional isolated account login, streaming, and Video Archiver actions.
+- [Tabletop Games](https://github.com/YatsenkoYura/netsanctum-tabletop-games) hosts token-scoped live game rooms with QR invites and game-specific GM tools.
+- [Mail](https://github.com/YatsenkoYura/netsanctum-mail) is an IMAP/SMTP client.
+- [ComputerCraft](https://github.com/YatsenkoYura/netsanctum-computercraft) runs the NetSanctumOS controller, monitor viewers, and speaker playback.
 
 Cross-module behavior uses explicit capabilities registered through the module manifest.
 
@@ -241,11 +257,6 @@ No Chromium or Xvfb process runs while there are no live browser sessions.
 The browser sidecars are enabled by `start.sh` by default and can be omitted entirely with
 `./start.sh --no-browser-runtime`; the rest of NetSanctum continues to run and browser APIs report
 that the runtime is unavailable.
-
-The optional ComputerCraft module discovers every provider of the versioned `library.viewer.v1`
-contract. Its NetSanctumOS client uses the computer as a control panel and attached monitors and
-speakers for viewing and playback. Setup instructions live in
-[`clients/computercraft`](clients/computercraft/README.md).
 
 ### Module sharing
 

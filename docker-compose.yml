@@ -3,6 +3,7 @@ x-app-build: &app-build
   args:
     NETSANCTUM_MODULES: ${NETSANCTUM_MODULES:-default}
     NETSANCTUM_EXTERNAL_MODULES: ${NETSANCTUM_EXTERNAL_MODULES:-}
+    NETSANCTUM_EXTERNAL_REFRESH: ${NETSANCTUM_EXTERNAL_REFRESH:-}
     APP_UID: ${PUID:-1000}
     APP_GID: ${PGID:-1000}
 
@@ -318,6 +319,8 @@ services:
     volumes:
       - ./storage:/app/storage
       - encryption_key:/run/netsanctum-key:ro
+      - builder_requests:/app/builder/requests
+      - builder_status:/app/builder/status:ro
     networks:
       - default
       - backend
@@ -409,7 +412,37 @@ services:
       - umask 077 && python -c 'from app.core.config import validate_runtime_security; validate_runtime_security()' && exec celery -A app.core.scheduler:celery_app worker --loglevel=info --concurrency=2 --pool=prefork --max-tasks-per-child=20 --max-memory-per-child=1048576
     stop_grace_period: 10m
 
+  # ── Rebuilding from the Control Center (optional) ──────
+  # The only service with the Docker socket, which is as good as the account that
+  # runs Docker (root unless Docker is rootless). It has no port and shares no
+  # network with the application; all it takes from it is the list of module
+  # repositories. The network is for the registry tokens a build asks for.
+  builder:
+    profiles: ["builder"]
+    image: docker:29-cli@sha256:eade43d42d61395f3378ab33afb671f8f31cdc1429a525341911346348173c35
+    restart: unless-stopped
+    init: true
+    networks:
+      - builder-egress
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+      BROWSER_RUNTIME_ENABLED: ${BROWSER_RUNTIME_ENABLED:-1}
+    # Compose resolves the project's relative paths on the host, so the project
+    # is mounted at the same path it has there.
+    working_dir: ${PWD}
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${PWD}:${PWD}
+      - builder_requests:/requests:ro
+      - builder_status:/status
+    depends_on:
+      web:
+        condition: service_started
+    command: ["sh", "scripts/builder.sh"]
+
 volumes:
+  builder_requests:
+  builder_status:
   pg_data:
   redis_data:
   encryption_key:
@@ -423,3 +456,4 @@ networks:
   browser-proxy:
     internal: true
   browser-egress:
+  builder-egress:

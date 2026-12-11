@@ -2,7 +2,8 @@
 Centralized application configuration.
 
 All values are loaded from environment variables (or .env file).
-Modules MUST NOT define their own config — they read from this single source.
+Only what the core itself needs belongs here. A module or a library in
+``app.lib`` declares its own values as a ``ModuleSettings`` subclass.
 """
 
 import os
@@ -12,6 +13,12 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DOTENV_FILE = ".env" if os.getenv("NETSANCTUM_LOAD_DOTENV", "1") == "1" else None
+
+
+class ModuleSettings(BaseSettings):
+    """Base for the values a module or a shared library reads for itself."""
+
+    model_config = SettingsConfigDict(env_file=_DOTENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
 
 class Settings(BaseSettings):
@@ -55,20 +62,12 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"
 
-    # ── YouTube / yt-dlp ─────────────────────────────────
-    YTDLP_CACHE_DIR: str = "/app/storage/.cache/yt-dlp"
     # Browser egress has no deployment setting: each module declares its own
     # BrowserPolicySpec.allowed_hosts in its module.py, the client checks the
     # union of active policies (ModuleRegistry.egress_hosts) and the proxy
     # enforces the ceiling of every declared policy
     # (ModuleRegistry.declared_egress_hosts).
     BROWSER_RUNTIME_ENABLED: bool = True
-    YOUTUBE_POT_PROVIDER_URL: str = ""
-    YOUTUBE_YTDLP_PUBLIC_INTERVAL_SECONDS: float = 5.0
-    YOUTUBE_YTDLP_AUTH_INTERVAL_SECONDS: float = 10.0
-    YOUTUBE_YTDLP_REQUEST_INTERVAL_SECONDS: float = 1.0
-    YOUTUBE_YTDLP_BACKOFF_SECONDS: int = 3600
-
     # ── API Key ──────────────────────────────────────────
     MASTER_API_KEY: str = "dev-api-key-change-me"
 
@@ -97,22 +96,9 @@ class Settings(BaseSettings):
     ENCRYPTION_MIGRATION_INTERVAL_SECONDS: float = 5.0
     ENCRYPTION_MIGRATION_IDLE_SECONDS: float = 300.0
 
-    # ── Mail ─────────────────────────────────────────────
-    MAIL_SMTP_HOST: str = ""
-    MAIL_SMTP_PORT: int = 587
-    MAIL_SMTP_USERNAME: str = ""
-    MAIL_SMTP_PASSWORD: str = ""
-    MAIL_SMTP_USE_TLS: bool = True
-    MAIL_SENDER_NAME: str = ""
-
     # ── Storage ──────────────────────────────────────────
     STORAGE_BACKEND: str = "local"  # "local" | "s3"
     LOCAL_STORAGE_ROOT: str = "./storage"
-    VIDEO_COMPRESSION_WORKDIR: str = ""
-    # Ceiling for a Vault video, in bytes. A download is staged in the worker's
-    # /tmp before it is moved into storage, so the worker's tmpfs must be larger
-    # than this or a file at the limit dies with ENOSPC instead of a clear refusal.
-    VAULT_MAX_VIDEO_BYTES: int = 4 * 1024 * 1024 * 1024
     # Where plaintext exists on its way to becoming a sealed file: a downloaded
     # video, a spooled chunk envelope, a staged screenshot. It defaults to /tmp
     # because that is the one location a deployment can make a tmpfs, and because
@@ -125,18 +111,9 @@ class Settings(BaseSettings):
     STAGING_DIR: str = "/tmp/netsanctum-staging"
     STAGING_REQUIRE_TMPFS: bool = False
     # Orphans are files a crash left behind. Anything older than this cannot
-    # belong to a write in progress, since the largest download is bounded by
-    # VAULT_MAX_VIDEO_BYTES and runs in hours at most.
+    # belong to a write in progress, since the largest download is bounded and
+    # runs in hours at most.
     STAGING_ORPHAN_MINUTES: int = 60
-    # A sealed card whose video has not been downloaded — a capture from the
-    # extension, which holds no passphrase and cannot lend a worker a vault key.
-    # The download starts when the owner asks from an unlocked tab. Turning the
-    # ask into an automatic one is allowed and bounded: at most this many cards
-    # per unlock, never more, because an unlock is expected to be instant and
-    # local and a gigabyte download inside it is a surprise with a bandwidth
-    # bill. Off by default for that reason; the retry button works either way.
-    VAULT_PENDING_AUTOSTART: bool = False
-    VAULT_PENDING_AUTOSTART_LIMIT: int = 3
     # Ephemeral state: unlock sessions, download handoffs, unlock throttles and
     # the media epoch. All of it is worthless the moment the process restarts and
     # some of it is a secret — a session record holds the vault's data key, a

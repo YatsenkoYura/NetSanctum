@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -29,17 +30,25 @@ from app.core.packages_router import (
     nsp_cache_key,
     publish_cached_nsp,
 )
-from app.modules.alllib.capabilities import resolve_package_resources
-from app.modules.alllib.router import _package_media_id, get_media_sync_manifest
-from app.modules.video_archiver.capabilities import (
-    resolve_package_resources as resolve_video_package_resources,
-)
-from app.modules.video_archiver.module import MODULE as VIDEO_MODULE
-from app.modules.video_archiver.router import _video_resources
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.alllib.capabilities import resolve_package_resources
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.alllib.router import _package_media_id, get_media_sync_manifest
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.capabilities import (
+        resolve_package_resources as resolve_video_package_resources,
+    )
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.module import MODULE as VIDEO_MODULE
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.router import _video_resources
 
 ROOT = Path(__file__).resolve().parents[1]
 
 import zstandard as zstd
+
+from tests.module_requirements import requires_modules
 
 _ZSTD_DECOMPRESSOR = zstd.ZstdDecompressor()
 
@@ -241,6 +250,7 @@ class PackageContractTests(unittest.TestCase):
                 ],
             )
 
+    @requires_modules("video_archiver")
     def test_video_module_declares_package_provider(self):
         self.assertEqual(("video_playlist_", "video_"), VIDEO_MODULE.package_prefixes)
         self.assertEqual(
@@ -248,6 +258,7 @@ class PackageContractTests(unittest.TestCase):
             VIDEO_MODULE.package_resolver,
         )
 
+    @requires_modules("video_archiver")
     def test_video_manifest_resource_includes_known_media_identity(self):
         video = SimpleNamespace(
             id="video-id",
@@ -265,6 +276,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(123456, media["size"])
         self.assertEqual("a" * 64, media["sha256"])
 
+    @requires_modules("video_archiver")
     def test_legacy_video_manifest_resource_allows_missing_media_identity(self):
         video = SimpleNamespace(
             id="legacy",
@@ -283,6 +295,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("size", media)
         self.assertNotIn("sha256", media)
 
+    @requires_modules("alllib")
     def test_alllib_manifest_covers_package_runtime_urls(self):
         media = SimpleNamespace(
             id=7,
@@ -322,6 +335,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("/static/placeholder.svg", urls)
         self.assertEqual("/alllib/reader/7?package_id=novel_7", manifest["root_url"])
 
+    @requires_modules("alllib")
     def test_alllib_package_ids_are_strict(self):
         self.assertEqual(7, _package_media_id("novel_7"))
         self.assertIsNone(_package_media_id(None))
@@ -474,6 +488,7 @@ class PackageContractTests(unittest.TestCase):
         # Footer ends with MAGIC_FOOTER
         self.assertEqual(MAGIC_FOOTER, payload[len(payload) - 4 :])
 
+    @requires_modules("video_archiver")
     def test_offline_templates_only_request_packaged_vault_and_video_urls(self):
         vault = (ROOT / "app/modules/vault/templates/vault_dashboard.html").read_text()
         video = (ROOT / "app/modules/video_archiver/templates/video_dashboard.html").read_text()
@@ -483,6 +498,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("{% if package_scope != 'video' %}", video)
         self.assertIn("video.dataset.mediaId", video)
 
+    @requires_modules("alllib")
     def test_alllib_package_resolver_rejects_type_aliases(self):
         media = SimpleNamespace(id=7, media_type="novel", title="Example", cover_path=None)
 
@@ -531,6 +547,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(400, caught.exception.status_code)
         self.assertEqual("Invalid Vault package ID", caught.exception.detail)
 
+    @requires_modules("video_archiver")
     def test_video_package_resolver_rejects_malformed_ids(self):
         """Malformed video ids fail before any lookup, as 400 rather than 500."""
         for package_id in ("video_playlist_abc", "video_playlist_0", "video_", "song_1"):
@@ -538,6 +555,7 @@ class PackageContractTests(unittest.TestCase):
                 asyncio.run(resolve_video_package_resources(package_id, None))
             self.assertEqual(400, caught.exception.status_code)
 
+    @requires_modules("video_archiver")
     def test_video_package_resolver_enforces_package_identity(self):
         """A manifest that names another package is refused, not served."""
 
@@ -554,6 +572,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(400, caught.exception.status_code)
         self.assertEqual("Video package identity mismatch", caught.exception.detail)
 
+    @requires_modules("video_archiver")
     def test_video_package_resolver_returns_resources_for_a_valid_id(self):
         manifest = AsyncMock(
             return_value={"package_id": "video_abc", "resources": [{"url": "/x", "type": "json"}]}
@@ -564,6 +583,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual([{"url": "/x", "type": "json"}], resources)
         manifest.assert_awaited_once_with("abc", db=None, hybrid=False)
 
+    @requires_modules("video_archiver")
     def test_video_package_resolver_reads_the_v2_nested_identity(self):
         # The manifest builder nests the id under ``package.id``; reading only
         # the legacy flat key rejected every real package as a mismatch.

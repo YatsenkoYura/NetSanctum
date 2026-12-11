@@ -24,21 +24,29 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import builder
 from app.core.control_center import (
+    PROCESS_ID,
     cancel_tracked_task,
     clear_logs,
     format_timestamp,
     module_control_state,
     read_logs,
+    restart_application,
+    restart_available,
     runtime_overview,
     tasks_blocking_module_change,
     tracked_tasks,
 )
 from app.core.database import async_engine, get_db
-from app.core.module_config import reset_enabled_module_ids, save_enabled_module_ids
+from app.core.module_config import (
+    load_enabled_module_ids,
+    reset_enabled_module_ids,
+    save_enabled_module_ids,
+)
 from app.core.modules import module_registry
 from app.core.secret_values import decrypt_secret_value, encrypt_secret_value
-from app.core.security import get_current_user
+from app.core.security import get_current_user, verify_access_token
 from app.core.templates import templates
 from app.modules.system.settings import database_view, schemas, service
 from app.modules.system.settings.schemas import (
@@ -378,11 +386,24 @@ async def ui_clear_logs(request: Request, user=Depends(get_current_user)):
     )
 
 
+def _modules_page(request: Request, **context):
+    return templates.TemplateResponse(
+        request,
+        "control_modules.html",
+        {
+            "module_state": module_control_state(),
+            "restart_available": restart_available(),
+            "builder_available": builder.available(),
+            "build": builder.status(),
+            "building": builder.busy(),
+            **context,
+        },
+    )
+
+
 @router.get("/ui/modules", include_in_schema=False)
 async def ui_modules(request: Request, user=Depends(get_current_user)):
-    return templates.TemplateResponse(
-        request, "control_modules.html", {"module_state": module_control_state()}
-    )
+    return _modules_page(request)
 
 
 @router.post("/ui/modules", include_in_schema=False)
@@ -401,23 +422,15 @@ async def ui_save_modules(
         raise HTTPException(400, "Requested module is not installed or cannot be configured")
     blocked_modules = tasks_blocking_module_change(selected, await tracked_tasks())
     if blocked_modules:
-        return templates.TemplateResponse(
+        return _modules_page(
             request,
-            "control_modules.html",
-            {
-                "module_state": module_control_state(),
-                "save_error": "Stop active tasks before disabling: " + ", ".join(sorted(blocked_modules)),
-            },
+            save_error="Stop active tasks before disabling: " + ", ".join(sorted(blocked_modules)),
         )
     try:
         save_enabled_module_ids(selected)
     except RuntimeError as exc:
         raise HTTPException(409, str(exc))
-    return templates.TemplateResponse(
-        request,
-        "control_modules.html",
-        {"module_state": module_control_state(), "saved": True},
-    )
+    return _modules_page(request, saved=True)
 
 
 @router.delete("/ui/modules", include_in_schema=False)
@@ -426,11 +439,75 @@ async def ui_reset_modules(request: Request, user=Depends(get_current_user)):
         reset_enabled_module_ids()
     except RuntimeError as exc:
         raise HTTPException(409, str(exc))
-    return templates.TemplateResponse(
-        request,
-        "control_modules.html",
-        {"module_state": module_control_state(), "saved": True},
-    )
+    return _modules_page(request, saved=True)
+
+
+def _rebuild(request: Request, repositories: list[str], **context):
+    try:
+        builder.request(repositories)
+    except builder.BuilderError as exc:
+        return _modules_page(request, build_error=exc, **context)
+    return _modules_page(request)
+
+
+@router.post("/ui/modules/git", include_in_schema=False)
+async def ui_add_module_repository(
+    request: Request,
+    url: str = Form(..., max_length=500),
+    ref: str = Form("", max_length=100),
+    access_token: str = Form("", max_length=500),
+    user=Depends(get_current_user),
+):
+    form = {"url": url, "ref": ref}
+    # The code runs with everything the application can read, so a session alone,
+    # which a script on one of our pages could borrow, is not enough.
+    if not verify_access_token(access_token.strip()):
+        return _modules_page(request, build_error=builder.BuilderError("token"), git_form=form)
+    try:
+        added = builder.repository(url, ref)
+    except builder.BuilderError as exc:
+        return _modules_page(request, build_error=exc, git_form=form)
+    address = added.partition("#")[0]
+    kept = [item for item in builder.current() if item.partition("#")[0] != address]
+    # A module of the dashboard's explicit list that is new here has no id yet, so
+    # that list is dropped: a module just asked for must come up switched on.
+    if load_enabled_module_ids()[1] == "file":
+        reset_enabled_module_ids()
+    return _rebuild(request, [*kept, added], git_form=form)
+
+
+@router.post("/ui/modules/git/rebuild", include_in_schema=False)
+async def ui_rebuild(request: Request, user=Depends(get_current_user)):
+    """Build again with the same repositories, taking their newest commits."""
+    return _rebuild(request, builder.current())
+
+
+@router.delete("/ui/modules/git/{module_id}", include_in_schema=False)
+async def ui_remove_module_repository(module_id: str, request: Request, user=Depends(get_current_user)):
+    kept = [
+        builder.repository(module["url"], module["ref"])
+        for module in builder.installed()
+        if module["id"] != module_id
+    ]
+    return _rebuild(request, kept)
+
+
+@router.get("/control/build", include_in_schema=False)
+async def control_build(user=Depends(get_current_user)):
+    return {**builder.status(), "busy": builder.busy()}
+
+
+@router.post("/ui/restart", include_in_schema=False)
+async def ui_restart(request: Request, user=Depends(get_current_user)):
+    if not restart_available():
+        raise HTTPException(409, "Restart works only under Docker Compose")
+    await restart_application()
+    return _modules_page(request, restarting=PROCESS_ID)
+
+
+@router.get("/control/process", include_in_schema=False)
+async def control_process(user=Depends(get_current_user)):
+    return {"id": PROCESS_ID}
 
 
 @router.get("/control/snapshot")

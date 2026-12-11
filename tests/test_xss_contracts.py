@@ -1,6 +1,8 @@
 import unittest
 from pathlib import Path
 
+from tests.module_requirements import requires_modules
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -9,6 +11,7 @@ def read(relative_path: str) -> str:
 
 
 class XssContractTests(unittest.TestCase):
+    @requires_modules("alllib")
     def test_alllib_description_is_escaped_without_breaking_reader_routes(self):
         detail = read("app/modules/alllib/templates/alllib_detail.html")
         router = read("app/modules/alllib/router.py")
@@ -48,6 +51,7 @@ class XssContractTests(unittest.TestCase):
         self.assertNotIn("${node.text||''}", template)
         self.assertNotIn("'{{ c.name }}'", template)
 
+    @requires_modules("video_archiver")
     def test_video_dynamic_html_escapes_external_metadata_and_ids(self):
         template = read("app/modules/video_archiver/templates/video_dashboard.html")
 
@@ -82,9 +86,9 @@ class DashboardPolicyTests(unittest.TestCase):
     """
 
     def test_the_policy_is_applied_to_the_dashboard(self):
-        from app.core.http_security import DASHBOARD_CSP_PREFIXES
+        from app.core.http_security import is_nonce_page
 
-        self.assertIn("/vault/dashboard", DASHBOARD_CSP_PREFIXES)
+        self.assertTrue(is_nonce_page("/vault/dashboard"))
 
     def test_the_minimum_directives_are_all_present(self):
         from app.core.http_security import DASHBOARD_CONTENT_SECURITY_POLICY as CSP
@@ -118,5 +122,5 @@ class DashboardPolicyTests(unittest.TestCase):
         from app.core.http_security import security_headers_middleware
 
         source = Path(security_headers_middleware.__code__.co_filename).read_text()
-        block = source.split("DASHBOARD_CSP_PREFIXES):", 1)[1]
+        block = source.split("    if nonce_page:\n        # The dashboard", 1)[1]
         self.assertIn('"private, no-store"', block)

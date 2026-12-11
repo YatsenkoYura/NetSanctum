@@ -238,6 +238,7 @@ class StorageBrowserTemplateTests(unittest.TestCase):
             "is_readonly": False,
             "lang": "ru",
             "user": object(),
+            "ui_panels": lambda _slot: [],
             "_": lambda _module, key, **kwargs: key,
         }
         context.update(overrides)

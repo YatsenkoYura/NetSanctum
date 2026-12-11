@@ -142,6 +142,8 @@ def main(argv: list[str] | None = None) -> int:
             # handlers rode in from `base.html`.
             Path("app/core/templates/base.html"),
             Path("app/modules/vault/templates/vault_dashboard.html"),
+            # Rendered inside the dashboard through its `vault.space` slot.
+            Path("app/modules/planner/templates/planner_space_panel.html"),
         ],
     )
     parser.add_argument(

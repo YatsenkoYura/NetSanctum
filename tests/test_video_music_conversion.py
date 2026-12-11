@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import io
 import json
 import tempfile
@@ -12,8 +13,12 @@ from fastapi import HTTPException
 from app.core.module_types import IntegrationContext
 from app.modules.music import integrations, tasks
 from app.modules.music.router import get_conversion_status
-from app.modules.video_archiver.capabilities import resolve_entity
-from app.modules.video_archiver.router import convert_playlist_to_music
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.capabilities import resolve_entity
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.router import convert_playlist_to_music
+from tests.module_requirements import requires_modules
 
 
 class FakeStorage:
@@ -35,6 +40,7 @@ class FakeProcess:
 
 
 class VideoMusicConversionTests(unittest.TestCase):
+    @requires_modules("video_archiver")
     def test_video_entity_exposes_internal_archive_resource(self):
         video = SimpleNamespace(
             id="upload-1",
@@ -136,6 +142,7 @@ class VideoMusicConversionTests(unittest.TestCase):
             asyncio.run(get_conversion_status("../secret", user=object()))
         self.assertEqual(404, raised.exception.status_code)
 
+    @requires_modules("video_archiver")
     def test_playlist_conversion_queues_each_archived_file(self):
         playlist = SimpleNamespace(id=4)
         videos = [

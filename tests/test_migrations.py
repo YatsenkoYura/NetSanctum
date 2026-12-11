@@ -23,6 +23,7 @@ from app.core.migrations import (
 )
 from app.core.module_types import MigrationSpec, ModuleSpec
 from app.core.modules import ModuleRecord, ModuleRegistry, ModuleStatus
+from tests.module_requirements import requires_modules
 
 
 class ModuleMigrationTests(unittest.TestCase):
@@ -57,6 +58,7 @@ class ModuleMigrationTests(unittest.TestCase):
         self.assertNotIn("vault_items", tables)
         self.assertNotIn("archived_videos", tables)
 
+    @requires_modules("video_archiver", "alllib", "tabletop_games")
     def test_full_fresh_install_reaches_every_module_head(self):
         engine = self.make_engine()
         registry = ModuleRegistry.discover()
@@ -92,6 +94,7 @@ class ModuleMigrationTests(unittest.TestCase):
         with self.assertRaises(IntegrityError), engine.begin() as connection:
             connection.execute(insert_global)
 
+    @requires_modules("tabletop_games")
     def test_tabletop_unique_columns_do_not_create_duplicate_constraints(self):
         engine = self.make_engine()
         registry = ModuleRegistry.discover(installed_modules={"tabletop_games"})
@@ -240,20 +243,13 @@ class ModuleMigrationTests(unittest.TestCase):
 
         migrations = installed_migrations(registry)
 
-        self.assertEqual(
-            {
-                "alllib",
-                "music",
-                "planner",
-                "search",
-                "settings",
-                "sharing",
-                "tabletop_games",
-                "vault",
-                "video_archiver",
-            },
-            {migration.module_id for migration in migrations},
-        )
+        bundled = {"music", "planner", "search", "settings", "sharing", "vault"}
+        external = {
+            module_id
+            for module_id in ("alllib", "mail", "tabletop_games", "video_archiver")
+            if registry.is_active(module_id)
+        }
+        self.assertEqual(bundled | external, {migration.module_id for migration in migrations})
         for migration in migrations:
             self.assertTrue(migration.versions_path.is_dir())
             self.assertLessEqual(len(migration.version_table), 63)

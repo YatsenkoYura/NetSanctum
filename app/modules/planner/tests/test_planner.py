@@ -14,11 +14,10 @@ from app.contracts.search_documents_v1 import SearchDocumentsRequest
 from app.core.database import Base
 from app.core.module_types import IntegrationContext
 from app.modules.planner import services
-from app.modules.planner.models import PlannerEvent, PlannerTask
+from app.modules.planner.models import PlannerEvent
 from app.modules.planner.schemas import EventCreate, TaskCreate, TaskUpdate
 from app.modules.planner.search import search_documents
 from app.modules.planner.sweep import sweep_due_reminders
-from app.modules.search.models import SearchRefreshOutbox
 
 MSK = ZoneInfo("Europe/Moscow")
 
@@ -56,14 +55,7 @@ def aware(year, month, day, hour=0, minute=0):
 class PlannerServicesTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                PlannerTask.__table__,
-                PlannerEvent.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         self.db = PlannerSession(self.session)
         self.user_id = 7
@@ -250,17 +242,22 @@ class PlannerRangeParsingTests(unittest.TestCase):
         self.assertIsNone(_parse_range_bound("  ", is_end=True))
 
 
+class PlannerSpacesTests(unittest.TestCase):
+    def test_no_spaces_rather_than_an_error_when_nobody_offers_them(self):
+        from app.modules.planner.router import api_list_spaces
+
+        registry = SimpleNamespace(invoke_integration=unittest.mock.AsyncMock(side_effect=LookupError))
+        with patch("app.modules.planner.router.module_registry", registry):
+            result = asyncio.run(api_list_spaces(user=SimpleNamespace(id=1), db=None))
+
+        self.assertEqual([], result.spaces)
+        self.assertEqual("vault.spaces.v1", registry.invoke_integration.await_args.args[0])
+
+
 class PlannerSweepTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                PlannerTask.__table__,
-                PlannerEvent.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         self.db = PlannerSession(self.session)
         self.user_id = 7
@@ -362,14 +359,7 @@ class PlannerSweepTests(unittest.TestCase):
 class PlannerSearchDocumentsTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                PlannerTask.__table__,
-                PlannerEvent.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         self.context = IntegrationContext(
             session=PlannerSession(self.session),

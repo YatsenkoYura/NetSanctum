@@ -387,9 +387,11 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("style-src 'self' 'unsafe-inline'", DASHBOARD_CONTENT_SECURITY_POLICY)
 
     def test_the_policy_only_covers_the_dashboard(self):
-        from app.core.http_security import DASHBOARD_CSP_PREFIXES
+        from app.core.http_security import is_nonce_page
 
-        self.assertEqual(("/vault/dashboard",), DASHBOARD_CSP_PREFIXES)
+        self.assertTrue(is_nonce_page("/vault/dashboard"))
+        for path in ("/dashboard", "/music/dashboard", "/s/abc"):
+            self.assertFalse(is_nonce_page(path), path)
 
 
 class TemplateBoundaryTests(unittest.TestCase):

@@ -1,3 +1,4 @@
+import contextlib
 import inspect
 import os
 import unittest
@@ -5,7 +6,7 @@ from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import Mock, patch
 
-from app.core.ytdlp_pipeline import (
+from app.lib.ytdlp import (
     YtDlpErrorKind,
     YtDlpPipelineError,
     classify_ytdlp_error,
@@ -15,8 +16,12 @@ from app.core.ytdlp_pipeline import (
     youtube_options,
 )
 from app.modules.music import tasks as music_tasks
-from app.modules.video_archiver import tasks as video_tasks
-from app.modules.video_archiver.providers import YouTubeProvider
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver import tasks as video_tasks
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.providers import YouTubeProvider
+from tests.module_requirements import requires_modules
 
 
 class FakeYoutubeDL:
@@ -63,13 +68,13 @@ class YtDlpPipelineTests(unittest.TestCase):
     def run_extract(self, results, **kwargs):
         FakeYoutubeDL.results = list(results)
         with (
-            patch("app.core.ytdlp_pipeline.yt_dlp.YoutubeDL", FakeYoutubeDL),
-            patch("app.core.ytdlp_pipeline.get_settings", return_value=self.settings()),
+            patch("app.lib.ytdlp.yt_dlp.YoutubeDL", FakeYoutubeDL),
+            patch("app.lib.ytdlp.get_ytdlp_settings", return_value=self.settings()),
         ):
             return extract_info(self.redis, "https://www.youtube.com/watch?v=abcdefghijk", **kwargs)
 
     def test_defaults_use_upstream_clients_and_pot_provider(self):
-        with patch("app.core.ytdlp_pipeline.get_settings", return_value=self.settings()):
+        with patch("app.lib.ytdlp.get_ytdlp_settings", return_value=self.settings()):
             options = youtube_options({"format": "best"})
 
         self.assertNotIn("player_client", str(options))
@@ -136,7 +141,7 @@ class YtDlpPipelineTests(unittest.TestCase):
 
     def test_non_youtube_uses_provider_cookies_without_youtube_gate(self):
         FakeYoutubeDL.results = [{"id": "track"}]
-        with patch("app.core.ytdlp_pipeline.yt_dlp.YoutubeDL", FakeYoutubeDL):
+        with patch("app.lib.ytdlp.yt_dlp.YoutubeDL", FakeYoutubeDL):
             info = extract_info(
                 self.redis,
                 "https://soundcloud.com/artist/track",
@@ -171,6 +176,7 @@ class YtDlpPipelineTests(unittest.TestCase):
 
 
 class MediaTaskPipelineTests(unittest.TestCase):
+    @requires_modules("video_archiver")
     def test_youtube_video_id_is_available_before_metadata_extraction(self):
         self.assertEqual(
             "abcdefghijk",
@@ -185,6 +191,7 @@ class MediaTaskPipelineTests(unittest.TestCase):
             video_tasks._youtube_video_id("https://www.youtube.com/shorts/abcdefghijk"),
         )
 
+    @requires_modules("video_archiver")
     def test_single_video_dispatch_skips_resolver_extraction(self):
         dispatched = SimpleNamespace(id="download-task")
         with (
@@ -201,6 +208,7 @@ class MediaTaskPipelineTests(unittest.TestCase):
         extract.assert_not_called()
         dispatch.assert_called_once()
 
+    @requires_modules("video_archiver")
     def test_music_download_uses_one_extract_and_video_comments_are_separate(self):
         music_text = inspect.getsource(music_tasks.process_song_task.run)
         music_source = music_tasks.process_song_task.run.__code__
@@ -210,6 +218,7 @@ class MediaTaskPipelineTests(unittest.TestCase):
         self.assertNotIn("fetch_video_comments_task", music_source.co_names)
         self.assertIn("fetch_video_comments_task", video_source.co_names)
 
+    @requires_modules("video_archiver")
     def test_queued_video_checks_known_id_before_full_metadata_extraction(self):
         video_text = inspect.getsource(video_tasks.download_video_task.run)
 

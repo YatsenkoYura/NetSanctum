@@ -9,7 +9,6 @@ from app.contracts.undo_v1 import UndoRequest
 from app.contracts.vault_spaces_v1 import VaultSpacesRequest
 from app.core.database import Base
 from app.core.module_types import IntegrationContext
-from app.modules.search.models import SearchRefreshOutbox
 from app.modules.vault.integrations import capture_item, undo_capture
 from app.modules.vault.models import VaultCollection, VaultItem
 from app.modules.vault.spaces import list_spaces
@@ -46,14 +45,7 @@ class ExecuteOnlySession:
 class VaultSpacesIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                VaultCollection.__table__,
-                VaultItem.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         work = VaultCollection(name="Работа", color="blue", icon="briefcase")
         home = VaultCollection(name="Дом", color="orange", icon="house")
@@ -113,6 +105,15 @@ class VaultSpacesIntegrationTests(unittest.TestCase):
         kinds = [space.kind for space in result.spaces]
         self.assertLess(kinds.index("collection"), kinds.index("folder"))
 
+    def test_a_folder_made_on_the_page_is_a_space(self):
+        """The page sets the type and not the flag."""
+        self.session.add(VaultItem(title="Из интерфейса", node_type="folder", collection_id=self.home_id))
+        self.session.commit()
+
+        result = asyncio.run(list_spaces(VaultSpacesRequest(), self.context))
+
+        self.assertIn("Дом / Из интерфейса", {space.path for space in result.spaces})
+
     def test_archived_folders_opt_in(self):
         result = asyncio.run(list_spaces(VaultSpacesRequest(include_archived=True), self.context))
 
@@ -145,14 +146,7 @@ class VaultUndoTests(unittest.TestCase):
 
     def setUp(self):
         self.engine = create_engine("sqlite://")
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                VaultCollection.__table__,
-                VaultItem.__table__,
-                SearchRefreshOutbox.__table__,
-            ],
-        )
+        Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
         self.context = IntegrationContext(
             session=ExecuteOnlySession(self.session),

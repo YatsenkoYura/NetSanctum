@@ -52,7 +52,13 @@ async def search_api(
     return {
         "items": [hit.model_dump(mode="json") for hit in result.items],
         "modules": {
-            module_id: {"en": spec.title_en, "ru": spec.title_ru} for module_id, spec in sources.items()
+            module_id: {
+                "en": spec.title_en,
+                "ru": spec.title_ru,
+                "icon": spec.icon,
+                "player_catalog": spec.player_catalog_url,
+            }
+            for module_id, spec in sources.items()
         },
         "stale": result.stale,
     }

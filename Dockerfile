@@ -7,6 +7,37 @@ ARG INSTALL_BROWSER_RUNTIME=0
 
 FROM denoland/deno:bin-2.9.5@sha256:0d1262facd139e815217c001945eb822c7a78584cf660142c34a6b53effec1aa AS deno-bin
 
+# Modules named in NETSANCTUM_EXTERNAL_MODULES as git addresses. Docker caches
+# this stage, so pin a version with `#<commit>` (or build with --no-cache) to
+# pick up new commits.
+FROM ${PYTHON_IMAGE} AS external
+
+ARG NETSANCTUM_EXTERNAL_MODULES
+# A new value fetches the repositories again; the builder sets it on every run.
+ARG NETSANCTUM_EXTERNAL_REFRESH
+
+COPY scripts/module_build.py /tmp/module_build.py
+RUN set -eu; \
+    case "${NETSANCTUM_EXTERNAL_MODULES}" in \
+      *https://*) apt-get update; apt-get install -y --no-install-recommends git ca-certificates ;; \
+    esac; \
+    python /tmp/module_build.py fetch \
+      --external-modules "${NETSANCTUM_EXTERNAL_MODULES}" --target /external
+
+
+# Their templates use classes the committed stylesheet does not have.
+FROM node:24-slim AS css
+
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY tailwind.config.js ./
+COPY app app
+COPY static static
+COPY --from=external /external/modules app/modules
+RUN npm run build:css
+
+
 FROM ${PYTHON_IMAGE} AS dependencies
 
 ARG NETSANCTUM_MODULES
@@ -24,11 +55,13 @@ WORKDIR /build
 COPY pyproject.toml uv.lock module-build.json ./
 COPY scripts/module_build.py scripts/module_build.py
 COPY --from=deno-bin /deno /tmp/deno
+COPY --from=external /external /external
 
 RUN python scripts/module_build.py sync \
       --catalog module-build.json \
       --modules "${NETSANCTUM_MODULES}" \
       --external-modules "${NETSANCTUM_EXTERNAL_MODULES}" \
+      --fetched /external \
       --project /build \
       --environment /opt/venv \
       --marker /opt/netsanctum/installed-modules && \
@@ -37,7 +70,8 @@ RUN python scripts/module_build.py sync \
     fi && \
     system_packages="$(python scripts/module_build.py system \
       --catalog module-build.json \
-      --modules "${NETSANCTUM_MODULES}")" && \
+      --modules "${NETSANCTUM_MODULES}" \
+      --fetched /external)" && \
     case " ${system_packages} " in \
       *" deno "*) mkdir -p /opt/netsanctum/bin && install -m 0755 /tmp/deno /opt/netsanctum/bin/deno ;; \
     esac && \
@@ -62,11 +96,13 @@ WORKDIR /app
 
 COPY module-build.json /tmp/netsanctum-build/module-build.json
 COPY scripts/module_build.py /tmp/netsanctum-build/module_build.py
+COPY --from=external /external/ids /external/system /tmp/netsanctum-build/external/
 
 RUN set -eu; \
     system_packages="$(python /tmp/netsanctum-build/module_build.py system \
       --catalog /tmp/netsanctum-build/module-build.json \
-      --modules "${NETSANCTUM_MODULES}")"; \
+      --modules "${NETSANCTUM_MODULES}" \
+      --fetched /tmp/netsanctum-build/external)"; \
     apt_packages=""; \
     case " ${system_packages} " in *" ffmpeg "*) apt_packages="${apt_packages} ffmpeg" ;; esac; \
     case " ${system_packages} " in *" chromium "*) apt_packages="${apt_packages} chromium" ;; esac; \
@@ -83,12 +119,15 @@ COPY --from=dependencies /opt/venv /opt/venv
 COPY --from=dependencies /opt/netsanctum /opt/netsanctum
 
 COPY . .
+COPY --from=external /external/modules app/modules
+COPY --from=external /external/static static
+COPY --from=css /build/static/tailwind.css static/tailwind.css
 
-RUN mkdir -p /app/storage && \
-    python -c "from app.core.modules import module_registry; print(module_registry.diagnostics())" && \
+RUN mkdir -p /app/storage /app/builder/requests /app/builder/status && \
+    python scripts/module_build.py verify && \
     groupadd --gid "${APP_GID}" netsanctum && \
     useradd --uid "${APP_UID}" --gid "${APP_GID}" --home-dir /app --shell /usr/sbin/nologin netsanctum && \
-    chown -R netsanctum:netsanctum /app/storage
+    chown -R netsanctum:netsanctum /app/storage /app/builder/requests
 
 USER netsanctum
 

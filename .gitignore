@@ -146,6 +146,8 @@ access_token.hash
 app/modules/torrent/
 app/modules/pianoboost/
 app/modules/drive/
+# Private compose additions for those modules (the torrent sidecar).
+docker-compose.override.yml
 
 # The owner's own Vault card types. Deliberately not in the repository: this is
 # where site-specific captures keep their own card types, and the whole directory

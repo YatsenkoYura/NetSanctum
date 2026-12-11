@@ -393,18 +393,12 @@
     });
   }
 
-  function fetchCollections() {
-    return fetch('/api/vault/collections').then(function (r) {
+  /** Spaces a plan can be bound to; empty when no module offers any. */
+  function fetchSpaces() {
+    return fetch('/api/planner/spaces').then(function (r) {
       if (!r.ok) throw new Error('Пространства: HTTP ' + r.status);
       return r.json();
-    }).catch(function () { return []; });
-  }
-
-  function fetchFolders() {
-    return fetch('/api/vault/items?node_type=folder&limit=500').then(function (r) {
-      if (!r.ok) throw new Error('Папки: HTTP ' + r.status);
-      return r.json();
-    }).catch(function () { return []; });
+    }).then(function (payload) { return payload.spaces; }).catch(function () { return []; });
   }
 
   function collectionsMap(collections) {
@@ -444,8 +438,7 @@
     rangeOfDays: rangeOfDays,
     fetchCalendar: fetchCalendar,
     apiCall: apiCall,
-    fetchCollections: fetchCollections,
-    fetchFolders: fetchFolders,
+    fetchSpaces: fetchSpaces,
     collectionsMap: collectionsMap,
   };
 })();

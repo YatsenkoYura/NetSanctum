@@ -60,7 +60,7 @@ def _space_label(kind: str, name: str | None) -> str:
     return name
 
 
-async def _load_spaces(context: IntegrationContext) -> VaultSpacesResult | None:
+async def load_spaces(context: IntegrationContext) -> VaultSpacesResult | None:
     try:
         result = await context.registry.invoke_integration(
             "vault.spaces.v1",
@@ -142,7 +142,7 @@ async def create_task(
         )
     space_kind, space_id, space_name = "none", None, None
     if request.space:
-        spaces = await _load_spaces(context)
+        spaces = await load_spaces(context)
         if spaces is None:
             return PlannerCreateTaskResult(
                 status="invalid",
@@ -187,7 +187,7 @@ async def list_tasks(
     user_id = context.user.id
     space_kind = space_id = None
     if request.space:
-        spaces = await _load_spaces(context)
+        spaces = await load_spaces(context)
         if spaces is None:
             return PlannerListTasksResult(status="invalid", message="Vault spaces are unavailable right now.")
         space_kind, space_id, _, candidates = _resolve_space(spaces, request.space)
@@ -293,7 +293,7 @@ async def create_event(
         )
     space_kind, space_id, space_name = "none", None, None
     if request.space:
-        spaces = await _load_spaces(context)
+        spaces = await load_spaces(context)
         if spaces is None:
             return PlannerCreateEventResult(
                 status="invalid",
@@ -337,7 +337,7 @@ async def list_events(
     user_id = context.user.id
     space_kind = space_id = None
     if request.space:
-        spaces = await _load_spaces(context)
+        spaces = await load_spaces(context)
         if spaces is None:
             return PlannerListEventsResult(
                 status="invalid", message="Vault spaces are unavailable right now."
@@ -401,7 +401,7 @@ async def resolve_space(
     request: PlannerResolveSpaceRequest,
     context: IntegrationContext,
 ) -> PlannerResolveSpaceResult:
-    spaces = await _load_spaces(context)
+    spaces = await load_spaces(context)
     if spaces is None:
         return PlannerResolveSpaceResult(status="invalid", message="Vault spaces are unavailable right now.")
     kind, space_id, name, candidates = _resolve_space(spaces, request.name)

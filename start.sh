@@ -234,6 +234,7 @@ pause_return() {
 # so they survive the next run. Empty keeps the historical defaults; CLI flags
 # below still override everything for a single run.
 FEATURE_VAL="$(env_get FEATURE_BROWSER_RUNTIME)"; BROWSER_RUNTIME="${FEATURE_VAL:-1}"
+BUILDER="$(env_get FEATURE_BUILDER)"
 
 usage() {
     cat <<'USAGE'
@@ -311,18 +312,23 @@ done
 
 compose_files_args() {
     COMPOSE_FILES=(-f docker-compose.yml)
+    # An explicit -f stops compose from reading the override file on its own, and
+    # `up --remove-orphans` would then take down every service it defines.
+    if [ -f docker-compose.override.yml ]; then
+        COMPOSE_FILES+=(-f docker-compose.override.yml)
+    fi
 }
 
 do_down() {
     echo "Stopping NetSanctum containers..."
     # --remove-orphans also takes down containers of services this compose file
     # no longer has (the retired MIKU stack: agent-runtime, miku-llm, ...).
-    docker compose --profile browser down --remove-orphans
+    docker compose --profile browser --profile builder down --remove-orphans
     echo "NetSanctum stopped."
 }
 
 do_logs() {
-    docker compose --profile browser logs -f --tail=100
+    docker compose --profile browser --profile builder logs -f --tail=100
 }
 
 do_chown_abort() {
@@ -421,6 +427,14 @@ do_up() {
     else
         docker compose "${COMPOSE_FILES[@]}" --profile browser stop browser-runtime browser-proxy >/dev/null 2>&1 || true
         docker compose "${COMPOSE_FILES[@]}" --profile browser rm -f browser-runtime browser-proxy >/dev/null 2>&1 || true
+    fi
+    if [ "$BUILDER" = "1" ]; then
+        PROFILE_ARGS+=(--profile builder)
+        # Rootless Docker has its socket elsewhere than /var/run.
+        DOCKER_SOCKET="${DOCKER_SOCKET:-$(docker context inspect -f '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's#^unix://##p')}"
+        export DOCKER_SOCKET
+    else
+        docker compose "${COMPOSE_FILES[@]}" --profile builder rm -sf builder >/dev/null 2>&1 || true
     fi
     BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" build
     BROWSER_RUNTIME_ENABLED="$BROWSER_RUNTIME" docker compose "${COMPOSE_FILES[@]}" "${PROFILE_ARGS[@]}" up -d --remove-orphans "${RECREATE_ARGS[@]}"

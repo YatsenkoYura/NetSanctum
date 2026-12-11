@@ -17,7 +17,8 @@ Only modules tracked in git appear here. Excluded on purpose:
 | `app/modules/vault/local_types/` | listed in `.gitignore` |
 
 `module-build.json` is the source of truth for what an image can contain: thirteen bundled
-modules, ten of them in `default_modules`, with `auth`, `settings`, and `sharing` `required`.
+modules, nine of them in `default_modules`, with `auth`, `settings`, `sharing`, and `storage`
+`required`.
 `mail` is tracked but declares `bundled=False`, so it is not in the catalog.
 
 > **MIKU is frozen (2026-12).** The assistant module, the agent runtime (`app/core/agent*`), the
@@ -406,8 +407,12 @@ flowchart TB
 - `web` and `worker` set `STAGING_REQUIRE_TMPFS=1` and `VAULT_STATE_REQUIRE_EPHEMERAL=1`. Both
   refuse to start rather than silently write plaintext or snapshot a data key to disk
   (`app/core/staging.py`, `app/core/state_store.py`).
-- The Docker socket is deliberately not mounted; container restarts stay an explicit operator
-  action.
+- `web` and `worker` never get the Docker socket. The Control Center's Restart button only ends
+  their processes; `restart: unless-stopped` starts them again.
+- The optional `builder` service (`FEATURE_BUILDER=1`) is the one holder of the socket. It has no
+  port and no network in common with the application. The web process writes the module repositories it wants to a volume the builder
+  mounts read-only (`app/core/builder.py`); `scripts/builder.sh` validates them, builds, migrates,
+  replaces `web` and `worker`, and restores the previous image if a step fails.
 - The plain `Dockerfile` `CMD` runs migrations then uvicorn, but compose overrides it with a
   dedicated `migrate` service so web never races the schema.
 - `./start.sh` writes `.env`, generates secrets, and may rewrite `HOST_PORT`. It is not a
@@ -436,7 +441,7 @@ flowchart LR
 
     subgraph Discovery["Discovery and lifecycle - modules.py"]
         D1["pkgutil over app.modules<br/>and app.modules.system"]
-        D2["REQUIRED_MODULE_IDS<br/>auth, settings, sharing"]
+        D2["REQUIRED_MODULE_IDS<br/>auth, settings, sharing, storage"]
         D3["entry_points netsanctum.modules<br/>external packages"]
         D4["marker gate<br/>INSTALLED_MODULES_FILE<br/>REQUIRE_INSTALLED_MODULES_MARKER"]
         D5["import_models, run_startup_hooks,<br/>run_shutdown_hooks"]
@@ -466,7 +471,7 @@ flowchart LR
         S3["realtime.py - Redis pub/sub<br/>WebSocket hub"]
         S4["observability.py<br/>redacted bounded Redis logs"]
         S5["notifications.py"]
-        S6["ytdlp_pipeline.py"]
+        S6["../lib/ytdlp.py"]
         S7["remote_fetch.py"]
         S8["i18n.py + templates.py"]
         S9["http_security.py + responses.py<br/>text_match.py"]
@@ -743,6 +748,24 @@ not a module-local variant.
 is recomputed per call from active modules only. A provider that is installed but disabled
 disappears from the group without any configuration change.
 
+### Dependencies that leave no import
+
+A module may still depend on another by spelling its address or its table. Everything of that
+kind is declared in the manifest instead, and whoever needs it asks the registry:
+
+| Field of `ModuleSpec` | Read by | Instead of |
+| --- | --- | --- |
+| `http_paths` | `app/core/http_security.py` | module addresses in the cross-site, extension and CSP rules |
+| `cors_hosts` | `app/core/http_security.py` | a list of sites in `app/main.py` |
+| `in_place_paths` | `base.html` | a list of module pages in the layout |
+| `ui_panels` | a page with a slot, e.g. `vault.space` | one module's widget in another module's template |
+| `icon`, `player_catalog_url` | the search palette | module ids and addresses in `static/search-palette.js` |
+| `IntegrationSpec.source_tables` | `app/modules/search/events.py` | other modules' table names in the search index |
+
+`scripts/module_graph.py` lists what is left, and `tests/test_module_contracts.py` requires the
+list to be empty. It sees literal addresses, SQL text and foreign keys; it does not see a name
+assembled at run time. A reference that has to stay goes into `EXPLAINED_REFERENCES` with a reason.
+
 ### Effect policy
 
 `IntegrationEffects` is machine-readable metadata, not a permission. Consumers are expected to
@@ -843,7 +866,7 @@ flowchart LR
 ## 8. Media download pipeline
 
 The same shape serves all four downloaders: video_archiver, vault, music, alllib. All of them go
-through `app/core/ytdlp_pipeline.py` and write plaintext only into the tmpfs staging window.
+through `app/lib/ytdlp.py` and write plaintext only into the tmpfs staging window.
 
 ```mermaid
 sequenceDiagram
@@ -852,7 +875,7 @@ sequenceDiagram
     participant D as dispatch_tracked_sync
     participant R as Redis tracker
     participant W as Celery worker
-    participant YP as ytdlp_pipeline
+    participant YP as app.lib.ytdlp
     participant POT as youtube-pot
     participant ST as StagingDir<br/>tmpfs 0700
     participant SP as Storage

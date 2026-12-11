@@ -17,6 +17,7 @@ and failed in the image built from a clean one.
 
 import importlib
 import unittest
+from importlib.util import find_spec
 
 DISPATCHED = {
     "app.modules.alllib.tasks": ["download_lib_task"],
@@ -29,6 +30,10 @@ DISPATCHED = {
         "sync_all_videos_task",
         "youtube_oauth2_task",
     ],
+}
+# A module kept in its own repository is only checked in a tree that has it.
+DISPATCHED = {
+    name: tasks for name, tasks in DISPATCHED.items() if find_spec(name.rsplit(".", 1)[0]) is not None
 }
 
 

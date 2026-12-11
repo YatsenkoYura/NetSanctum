@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import hashlib
 import io
 import os
@@ -27,11 +28,17 @@ from app.core.secret_values import (
 )
 from app.core.security import create_api_session, get_current_user
 from app.core.storage import ENCRYPTED_FILE_MAGIC, LocalStorage
-from app.modules.alllib.api import LibParser
-from app.modules.alllib.router import _create_pairing_code, _is_allowed_lib_url, _verify_pairing_code
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.alllib.api import LibParser
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.alllib.router import _create_pairing_code, _is_allowed_lib_url, _verify_pairing_code
 from app.modules.music.security import validate_music_url
 from app.modules.vault.services import _is_public_http_url
-from app.modules.video_archiver.providers import GenericProvider, PlatformRegistry
+
+with contextlib.suppress(ModuleNotFoundError):
+    from app.modules.video_archiver.providers import GenericProvider, PlatformRegistry
+from tests.module_requirements import requires_modules
 
 
 class AttributeCollector(HTMLParser):
@@ -47,6 +54,7 @@ class LibParserSecurityTests(unittest.TestCase):
     def setUp(self):
         self.parser = LibParser()
 
+    @requires_modules("alllib")
     def test_text_and_link_attributes_are_escaped(self):
         content = [
             {
@@ -62,6 +70,7 @@ class LibParserSecurityTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", rendered)
         self.assertIn("href='#'", rendered)
 
+    @requires_modules("alllib")
     def test_image_drops_untrusted_attributes(self):
         content = [
             {
@@ -83,6 +92,7 @@ class LibParserSecurityTests(unittest.TestCase):
 
 
 class ExternalFetchSecurityTests(unittest.IsolatedAsyncioTestCase):
+    @requires_modules("alllib")
     def test_image_proxy_only_accepts_known_https_hosts(self):
         self.assertTrue(_is_allowed_lib_url("https://img.cdnlibs.org/page.jpg"))
         self.assertTrue(_is_allowed_lib_url("https://ranobelib.me/uploads/page.jpg"))
@@ -94,6 +104,7 @@ class ExternalFetchSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(_is_allowed_lib_url("https://cdnlibs.org.example.com/page.jpg"))
         self.assertFalse(_is_allowed_lib_url("https://127.0.0.1/admin"))
 
+    @requires_modules("alllib")
     async def test_pairing_code_is_short_lived_and_single_use(self):
         with patch("app.modules.alllib.router.redis_client") as redis_client:
             redis_client.setex = AsyncMock()
@@ -116,6 +127,7 @@ class ExternalFetchSecurityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RemoteFetchError):
             validate_remote_url("https://127.0.0.1/private", resolve=True)
 
+    @requires_modules("video_archiver")
     def test_downloaders_reject_unknown_hosts(self):
         self.assertIsInstance(PlatformRegistry.get_provider("https://example.com/video"), GenericProvider)
         with self.assertRaises(ValueError):
@@ -123,6 +135,7 @@ class ExternalFetchSecurityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             validate_music_url("https://soundcloud.com.evil.example/track", resolve=False)
 
+    @requires_modules("video_archiver")
     def test_typed_entry_points_stay_strict_while_a_clicked_url_does_not(self):
         # A pasted URL can be a typo or a look-alike host, so the whitelist that
         # guards it must keep refusing unknown hosts.
@@ -178,6 +191,9 @@ class CoreBoundarySecurityTests(unittest.TestCase):
         )
         capability_request.scope["path"] = "/s/example/access"
         self.assertFalse(is_cross_site_request(capability_request))
+
+    @requires_modules("tabletop_games")
+    def test_an_invited_player_may_join_from_another_site(self):
         join_request = self.request(
             "POST",
             "sanctum.example",
@@ -249,6 +265,7 @@ class CoreBoundarySecurityTests(unittest.TestCase):
         self.assertNotIn("/access/{secret}", router)
         self.assertIn("window.location.hash.slice(1)", bootstrap)
 
+    @requires_modules("alllib")
     def test_lib_token_is_not_sent_in_query_string(self):
         root = Path(__file__).resolve().parents[1]
         dashboard = (root / "app/modules/alllib/templates/alllib_dashboard.html").read_text()
@@ -256,6 +273,7 @@ class CoreBoundarySecurityTests(unittest.TestCase):
         self.assertNotIn("&token=${encodeURIComponent(tokenVal)}", dashboard)
         self.assertIn("body: JSON.stringify({url, token: tokenVal || null})", dashboard)
 
+    @requires_modules("alllib")
     def test_sensitive_routes_require_owner_auth(self):
         root = Path(__file__).resolve().parents[1]
         alllib = (root / "app/modules/alllib/router.py").read_text()

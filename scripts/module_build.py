@@ -2,13 +2,16 @@
 """Resolve reproducible image dependencies from a selected module set."""
 
 import argparse
+import ast
 import importlib
 import json
 import os
 import pkgutil
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -18,6 +21,11 @@ def load_catalog(path: Path) -> dict:
     if catalog.get("format_version") != 1 or not isinstance(catalog.get("modules"), dict):
         raise SystemExit(f"Unsupported module catalog: {path}")
     return catalog
+
+
+# Written into a module folder that came from its own repository. The committed
+# catalog describes this repository, so such a module is not part of it.
+EXTERNAL_MARKER = ".external"
 
 
 def generate_catalog(project: Path) -> dict:
@@ -34,7 +42,8 @@ def generate_catalog(project: Path) -> dict:
         if not is_package or package == "app.modules.system":
             continue
         spec = importlib.import_module(f"{package}.module").MODULE
-        if spec.bundled:
+        folder = Path(importlib.import_module(package).__file__).parent
+        if spec.bundled and not (folder / EXTERNAL_MARKER).is_file():
             specs.append(spec)
     # System group lives one level deeper; ids are unchanged.
     try:
@@ -74,6 +83,23 @@ def generate_catalog(project: Path) -> dict:
     }
 
 
+def verify(project: Path) -> None:
+    """Fail the image build when a module from a repository does not load."""
+    sys.path.insert(0, str(project))
+    from app.core.modules import module_registry
+
+    external = {marker.parent.name for marker in (project / "app/modules").glob(f"*/{EXTERNAL_MARKER}")}
+    print(module_registry.diagnostics())
+    failed = [
+        f"{record.id}: {record.error}"
+        for record in module_registry.records
+        if record.id in external and record.error
+    ]
+    missing = external - {record.id for record in module_registry.records}
+    if failed or missing:
+        raise SystemExit(f"External modules do not load: {'; '.join([*failed, *sorted(missing)])}")
+
+
 def write_catalog(path: Path, catalog: dict) -> None:
     path.write_text(json.dumps(catalog, indent=2, ensure_ascii=True) + "\n")
 
@@ -84,7 +110,7 @@ def write_catalog(path: Path, catalog: dict) -> None:
 RETIRED_MODULES = frozenset({"miku"})
 
 
-def resolve_modules(catalog: dict, selection: str) -> list[str]:
+def resolve_modules(catalog: dict, selection: str, external: frozenset[str] = frozenset()) -> list[str]:
     available = catalog["modules"]
     requested = selection.strip()
     if requested in {"", "default"}:
@@ -97,6 +123,8 @@ def resolve_modules(catalog: dict, selection: str) -> list[str]:
         if retired:
             print(f"Skipping retired modules: {', '.join(sorted(retired))}", file=sys.stderr)
             selected -= retired
+        # A module that moved to its own repository may still be named here.
+        selected -= external
 
     selected.update(module_id for module_id, data in available.items() if data.get("required"))
     unknown = selected - set(available)
@@ -154,14 +182,101 @@ def parse_external_modules(selection: str) -> list[tuple[str, str]]:
     return parsed
 
 
+def is_repository(item: str) -> bool:
+    """A bare git address: a module folder, as opposed to a pip requirement."""
+    return item.startswith("https://")
+
+
+def split_external(selection: str) -> tuple[list[str], str]:
+    """Separate module repositories from the pip requirements."""
+    items = [item.strip() for item in selection.split(",") if item.strip()]
+    return [item for item in items if is_repository(item)], ",".join(
+        item for item in items if not is_repository(item)
+    )
+
+
+def read_manifest(path: Path) -> dict:
+    """The literal fields of ``MODULE = ModuleSpec(...)``, read without running it."""
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
+            continue
+        if not any(isinstance(target, ast.Name) and target.id == "MODULE" for target in node.targets):
+            continue
+        fields = {}
+        for keyword in node.value.keywords:
+            if keyword.arg in {"id", "system_packages"}:
+                fields[keyword.arg] = ast.literal_eval(keyword.value)
+        return fields
+    return {}
+
+
+def clone(url: str, ref: str, target: Path) -> None:
+    git = ["git", "-C", str(target)]
+    subprocess.run(["git", "init", "--quiet", str(target)], check=True)
+    subprocess.run([*git, "fetch", "--quiet", "--depth", "1", url, ref or "HEAD"], check=True)
+    subprocess.run([*git, "checkout", "--quiet", "FETCH_HEAD"], check=True)
+
+
+def fetch_modules(selection: str, target: Path) -> list[str]:
+    """Download module repositories into ``target`` for the image build.
+
+    A repository is a module folder: ``module.py`` at its root, optionally
+    ``requirements.txt`` for Python libraries and ``static/`` for files the
+    module's pages load. Append ``#<branch, tag or commit>`` to pin a version.
+    """
+    repositories, _requirements = split_external(selection)
+    for name in ("modules", "static"):
+        (target / name).mkdir(parents=True, exist_ok=True)
+    ids: list[str] = []
+    requirements: list[str] = []
+    packages: set[str] = set()
+    for item in repositories:
+        url, _, ref = item.partition("#")
+        with tempfile.TemporaryDirectory() as work:
+            checkout = Path(work) / "checkout"
+            clone(url, ref, checkout)
+            shutil.rmtree(checkout / ".git", ignore_errors=True)
+            if any(path.is_symlink() for path in checkout.rglob("*")):
+                raise SystemExit(f"Module repository contains a symbolic link: {url}")
+            manifest = read_manifest(checkout / "module.py") if (checkout / "module.py").is_file() else {}
+            module_id = manifest.get("id", "")
+            if not _MODULE_ID_PATTERN.fullmatch(module_id) or not (checkout / "__init__.py").is_file():
+                raise SystemExit(f"Not a module repository: {url}")
+            if module_id in ids:
+                raise SystemExit(f"Duplicate external module: {module_id!r}")
+            ids.append(module_id)
+            packages.update(manifest.get("system_packages", ()))
+            if (checkout / "requirements.txt").is_file():
+                requirements.extend((checkout / "requirements.txt").read_text().splitlines())
+            for asset in sorted((checkout / "static").glob("*")):
+                if (target / "static" / asset.name).exists():
+                    raise SystemExit(f"Two modules ship the static file {asset.name!r}")
+                shutil.copy(asset, target / "static" / asset.name)
+            shutil.copytree(checkout, target / "modules" / module_id)
+            (target / "modules" / module_id / EXTERNAL_MARKER).write_text(item + "\n")
+    (target / "ids").write_text(",".join(ids) + "\n")
+    (target / "system").write_text(" ".join(sorted(packages)) + "\n")
+    (target / "requirements.txt").write_text("".join(f"{line}\n" for line in requirements))
+    return ids
+
+
+def fetched_ids(fetched: Path | None) -> list[str]:
+    if fetched is None:
+        return []
+    return [item for item in (fetched / "ids").read_text().strip().split(",") if item]
+
+
 def resolve_external_modules(project: Path, selection: str) -> list[str]:
     del project  # kept for call-site compatibility; externals no longer need main pyproject extras
     return sorted(module_id for module_id, _spec in parse_external_modules(selection))
 
 
 def sync_dependencies(args, catalog: dict, modules: list[str]) -> None:
-    externals = parse_external_modules(args.external_modules or "")
-    external_modules = sorted(module_id for module_id, _spec in externals)
+    externals = parse_external_modules(split_external(args.external_modules or "")[1])
+    fetched = fetched_ids(args.fetched)
+    external_modules = sorted([*(module_id for module_id, _spec in externals), *fetched])
+    if len(external_modules) != len(set(external_modules)):
+        raise SystemExit("An external module is named twice")
     overlap = set(external_modules) & set(catalog["modules"])
     if overlap:
         raise SystemExit("External module IDs conflict with bundled modules: " + ", ".join(sorted(overlap)))
@@ -188,6 +303,20 @@ def sync_dependencies(args, catalog: dict, modules: list[str]) -> None:
             *[spec for _module_id, spec in externals],
         ]
         subprocess.run(pip_command, env=environment, check=True)
+    if fetched and (args.fetched / "requirements.txt").read_text().strip():
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--python",
+                str(Path(args.environment) / "bin" / "python"),
+                "--requirement",
+                str(args.fetched / "requirements.txt"),
+            ],
+            env=environment,
+            check=True,
+        )
     args.marker.parent.mkdir(parents=True, exist_ok=True)
     args.marker.write_text(",".join([*modules, *external_modules]) + "\n")
 
@@ -196,7 +325,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=("catalog", "check", "modules", "extras", "system", "sync"),
+        choices=("catalog", "check", "modules", "extras", "system", "sync", "fetch", "verify"),
     )
     parser.add_argument("--catalog", type=Path, default=Path("module-build.json"))
     parser.add_argument("--modules", default="default")
@@ -208,7 +337,16 @@ def main() -> None:
         type=Path,
         default=Path("/opt/netsanctum/installed-modules"),
     )
+    parser.add_argument("--target", type=Path, help="where fetch puts module repositories")
+    parser.add_argument("--fetched", type=Path, help="a directory written by fetch")
     args = parser.parse_args()
+
+    if args.command == "fetch":
+        fetch_modules(args.external_modules, args.target)
+        return
+    if args.command == "verify":
+        verify(args.project)
+        return
 
     if args.command in {"catalog", "check"}:
         generated = generate_catalog(args.project)
@@ -219,13 +357,15 @@ def main() -> None:
         return
 
     catalog = load_catalog(args.catalog)
-    modules = resolve_modules(catalog, args.modules)
+    external = frozenset(fetched_ids(args.fetched))
+    modules = resolve_modules(catalog, args.modules, external)
     if args.command == "modules":
         print(",".join(modules))
     elif args.command == "extras":
         print(",".join(dependency_extras(catalog, modules)))
     elif args.command == "system":
-        print(" ".join(system_packages(catalog, modules)))
+        extra = (args.fetched / "system").read_text().split() if args.fetched else []
+        print(" ".join(sorted({*system_packages(catalog, modules), *extra})))
     else:
         sync_dependencies(args, catalog, modules)
 

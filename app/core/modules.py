@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.module_config import load_enabled_module_ids
 from app.core.module_types import (
     MODULE_API_VERSION,
+    HttpPathSpec,
     IntegrationContext,
     IntegrationNotFoundError,
     IntegrationRejectedError,
@@ -29,7 +30,7 @@ from app.core.module_types import (
 
 logger = logging.getLogger(__name__)
 
-REQUIRED_MODULE_IDS = frozenset({"auth", "settings", "sharing"})
+REQUIRED_MODULE_IDS = frozenset({"auth", "settings", "sharing", "storage"})
 # Modules taken out of the codebase but possibly still named in an operator's
 # NETSANCTUM_MODULES, ENABLED_MODULES or persisted enabled-modules.json. They are
 # dropped with a warning instead of refusing to start. Their tables stay in the
@@ -384,10 +385,37 @@ class ModuleRegistry:
                 "title_ru": record.spec.title_ru,
                 "dashboard_url": record.spec.dashboard_url,
                 "order": record.spec.order,
+                "in_place_paths": record.spec.in_place_paths,
             }
             for record in self.active_records()
-            if record.spec and record.spec.dashboard_url
+            if record.spec and record.spec.dashboard_url and record.spec.menu
         ]
+
+    def package_headers(self) -> list[str]:
+        return [
+            header
+            for record in self.active_records()
+            if record.spec
+            for header in record.spec.package_headers
+        ]
+
+    def ui_panels(self, slot: str) -> list[str]:
+        """Templates the active modules put into a page's slot, in order."""
+        panels = [
+            (panel.order, record.id, panel.template)
+            for record in self.active_records()
+            if record.spec
+            for panel in record.spec.ui_panels
+            if panel.slot == slot
+        ]
+        return [template for _, _, template in sorted(panels)]
+
+    def http_paths(self) -> list[HttpPathSpec]:
+        """Addresses whose HTTP treatment an active module declared."""
+        return [path for record in self.active_records() if record.spec for path in record.spec.http_paths]
+
+    def cors_hosts(self) -> list[str]:
+        return [host for record in self.active_records() if record.spec for host in record.spec.cors_hosts]
 
     def load_routers(self) -> list[tuple[str, Any]]:
         routers = []
@@ -937,10 +965,6 @@ class ModuleRegistry:
         logger.error("Module %s %s capability failed: %s", record.id, component, exc)
 
 
-def _configured_module_ids() -> set[str] | None:
-    return load_enabled_module_ids()[0]
-
-
 def _installed_module_ids() -> set[str] | None:
     settings = get_settings()
     configured = settings.INSTALLED_MODULES.strip()
@@ -957,9 +981,12 @@ def _installed_module_ids() -> set[str] | None:
     return {module_id.strip() for module_id in configured.split(",") if module_id.strip()}
 
 
+_enabled_module_ids, _enabled_source = load_enabled_module_ids()
 module_registry = ModuleRegistry.discover(
-    _configured_module_ids(),
+    _enabled_module_ids,
     _installed_module_ids(),
-    strict_enabled=True,
+    # A wrong ENABLED_MODULES is an operator's mistake to fix. The dashboard's own
+    # list may outlive a module removed there, and must not lock the owner out.
+    strict_enabled=_enabled_source == "environment",
     strict_installed=True,
 )

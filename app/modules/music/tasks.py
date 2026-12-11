@@ -25,7 +25,7 @@ from app.core.scheduler import celery_app
 from app.core.secret_values import decrypt_secret_value
 from app.core.storage import file_size_sha256, get_storage
 from app.core.task_dispatch import dispatch_tracked_sync
-from app.core.ytdlp_pipeline import (
+from app.lib.ytdlp import (
     YtDlpPipelineError,
     error_status,
     extract_info,

@@ -1,6 +1,6 @@
 """Where open pages collect the owner's background notices.
 
-Workers queue notices in Redis (see `app.core.notifications`): planner
+Workers queue notices in Redis (see `app.core.notifications`): calendar
 reminders today. Every page polls this endpoint and shows what it gets, so a
 reminder reaches the owner whichever module is on screen.
 """

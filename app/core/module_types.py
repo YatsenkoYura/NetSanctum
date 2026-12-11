@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import asdict, dataclass
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
@@ -64,6 +65,10 @@ class IntegrationSpec:
     resource_handler: str | None = None
     resource_request_model: str | None = None
     effects: IntegrationEffects = IntegrationEffects()
+    # Tables of the provider this answer is built from. A consumer that keeps a
+    # copy (the search index) refreshes it when one of them changes, and learns
+    # the names from here instead of knowing another module's schema.
+    source_tables: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not INTEGRATION_ID_PATTERN.fullmatch(self.id):
@@ -104,6 +109,73 @@ class UiActionSpec:
             raise ValueError(f"Invalid UI action integration id: {self.integration!r}")
         if not self.label_en.strip() or not self.label_ru.strip():
             raise ValueError(f"UI action {self.id!r} must declare English and Russian labels")
+
+
+@dataclass(frozen=True, slots=True)
+class UiPanelSpec:
+    """A template a module puts on another module's page.
+
+    The page offers a named slot and knows nothing of who fills it: the panel's
+    module depends on the page, never the other way round. A missing module is an
+    empty slot.
+    """
+
+    slot: str
+    template: str
+    order: int = 100
+
+    def __post_init__(self) -> None:
+        if not UI_EXTENSION_ID_PATTERN.fullmatch(self.slot):
+            raise ValueError(f"Invalid UI panel slot: {self.slot!r}")
+        if not self.template.endswith(".html") or ".." in self.template or self.template.startswith("/"):
+            raise ValueError(f"UI panel template must be package-relative: {self.template!r}")
+
+
+HTTP_PATH_PATTERN = re.compile(r"/[A-Za-z0-9_./{}-]*\*?(?:/[A-Za-z0-9_./{}-]*)?")
+
+
+@lru_cache(maxsize=256)
+def _compiled_http_path(path: str) -> re.Pattern[str]:
+    parts = re.split(r"(\{[a-z_]+\}|\*)", path)
+    return re.compile(
+        "".join(
+            ".*" if part == "*" else "[A-Za-z0-9_-]+" if part.startswith("{") else re.escape(part)
+            for part in parts
+        ),
+        re.DOTALL,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class HttpPathSpec:
+    """How the core's HTTP guard treats one of the module's own addresses.
+
+    The guard knows no module address itself. ``{name}`` stands for one path
+    segment and ``*`` for any run of characters. Every flag but ``private_page``
+    and ``nonce_page`` loosens a check, so each belongs only on a route that
+    authenticates on something a foreign page cannot send by itself.
+    """
+
+    path: str
+    # A mutation from another site is let in: the request carries its own token.
+    cross_site: bool = False
+    # A packaged browser extension's origin is let in.
+    extension: bool = False
+    # ... but only with a bearer header, because the route also accepts a cookie.
+    extension_needs_bearer: bool = False
+    # Opened by whoever holds the link: not cached, not indexed, strict policy.
+    private_page: bool = False
+    # Served with the per-response script nonce policy.
+    nonce_page: bool = False
+
+    def __post_init__(self) -> None:
+        if not HTTP_PATH_PATTERN.fullmatch(self.path) or self.path.strip("/*") == "":
+            raise ValueError(f"Invalid HTTP path: {self.path!r}")
+        if self.extension_needs_bearer and not self.extension:
+            raise ValueError(f"HTTP path {self.path!r} asks extensions for a bearer but accepts none")
+
+    def matches(self, path: str) -> bool:
+        return _compiled_http_path(self.path).fullmatch(path) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -439,8 +511,23 @@ class ModuleSpec:
     uses_integrations: tuple[str, ...] = ()
     uses_integration_contracts: tuple[str, ...] = ()
     ui_actions: tuple[UiActionSpec, ...] = ()
+    ui_panels: tuple[UiPanelSpec, ...] = ()
     browser_policies: tuple[BrowserPolicySpec, ...] = ()
+    http_paths: tuple[HttpPathSpec, ...] = ()
+    # Sites whose pages may read this module's API (CORS), subdomains included.
+    cors_hosts: tuple[str, ...] = ()
+    # Pages the layout may swap in without a full load; ``{name}`` is one segment.
+    in_place_paths: tuple[str, ...] = ()
+    # One character shown next to the module's search results.
+    icon: str | None = None
+    # JSON list of tracks a player can queue, keyed by ``id``.
+    player_catalog_url: str | None = None
     progress_key_patterns: tuple[str, ...] = ()
+    # Request headers the package builder passes on when it fetches this module's
+    # addresses on the owner's behalf.
+    package_headers: tuple[str, ...] = ()
+    # Whether the dashboard is listed in the module menu.
+    menu: bool = True
     dependency_extra: str | None = None
     system_packages: tuple[str, ...] = ()
     bundled: bool = True
@@ -455,6 +542,8 @@ class ModuleSpec:
             raise ValueError(f"Module {self.id!r} must declare a version")
         if self.dashboard_url and not self.dashboard_url.startswith("/"):
             raise ValueError(f"Module {self.id!r} dashboard_url must start with '/'")
+        if any(not re.fullmatch(r"x-[a-z0-9-]+", header) for header in self.package_headers):
+            raise ValueError(f"Module {self.id!r} package headers must be lowercase x- headers")
         if bool(self.package_prefixes) != bool(self.package_resolver):
             raise ValueError(
                 f"Module {self.id!r} must declare package_prefixes and package_resolver together"
@@ -482,6 +571,20 @@ class ModuleSpec:
                 raise ValueError(f"Invalid used integration contract: {contract!r}")
         if len(self.uses_integration_contracts) != len(set(self.uses_integration_contracts)):
             raise ValueError(f"Module {self.id!r} declares duplicate integration contract uses")
+        known_tables = set(self.migrations.tables) if self.migrations else set()
+        for integration in self.integrations:
+            foreign = set(integration.source_tables) - known_tables
+            if foreign:
+                raise ValueError(
+                    f"Integration {integration.id!r} names tables the module does not own: "
+                    + ", ".join(sorted(foreign))
+                )
+        for host in self.cors_hosts:
+            if not HOST_PATTERN.fullmatch(host):
+                raise ValueError(f"Module {self.id!r} declares an invalid CORS host: {host!r}")
+        for path in (*self.in_place_paths, *filter(None, (self.player_catalog_url,))):
+            if not path.startswith("/") or path.startswith("//"):
+                raise ValueError(f"Module {self.id!r} declares a non-local path: {path!r}")
         action_ids = [action.id for action in self.ui_actions]
         if len(action_ids) != len(set(action_ids)):
             raise ValueError(f"Module {self.id!r} declares duplicate UI actions")

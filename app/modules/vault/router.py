@@ -22,6 +22,7 @@ from app.core.storage import get_storage
 from app.core.templates import templates
 from app.modules.vault.capabilities import VAULT_PACKAGE_ID
 from app.modules.vault.capture_rules import public_shape, rules
+from app.modules.vault.config import get_vault_settings
 from app.modules.vault.crypto import (
     VaultUnlockError,
     WeakPassphraseError,
@@ -491,7 +492,7 @@ async def upload_item(
     stream = file.file
     try:
         kind = classify_upload(await anyio.to_thread.run_sync(read_head, stream), file.content_type)
-        limit = MAX_IMAGE_BYTES if kind.is_image else get_settings().VAULT_MAX_VIDEO_BYTES
+        limit = MAX_IMAGE_BYTES if kind.is_image else get_vault_settings().VAULT_MAX_VIDEO_BYTES
         size = await anyio.to_thread.run_sync(stream_length, stream, limit)
     except UploadRejectedError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -630,7 +631,7 @@ async def upload_piece(
         if offset == 0:
             await anyio.to_thread.run_sync(sweep_staging)
         received = await anyio.to_thread.run_sync(
-            append_chunk, upload_id, offset, data, get_settings().VAULT_MAX_VIDEO_BYTES
+            append_chunk, upload_id, offset, data, get_vault_settings().VAULT_MAX_VIDEO_BYTES
         )
     except ChunkOffsetError as exc:
         return JSONResponse(

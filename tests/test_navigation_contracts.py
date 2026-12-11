@@ -77,15 +77,15 @@ class NavigationContractTests(unittest.TestCase):
 
         self.assertIn("if (event.detail.failed)", handler)
         self.assertIn("history.pushState({htmx: true}, '', target)", handler)
-        self.assertIn("/^\\/youtube\\/watch\\/[^/]+$/", base)
-        self.assertIn("'/alllib/dashboard'", base)
+        self.assertIn("{% for path in mod.in_place_paths %}", base)
 
     def test_the_vault_is_only_ever_loaded_whole(self):
         # Its policy belongs to the document: swapped in, the Vault runs without
         # it; swapped out, the next module is refused its own scripts.
         base = (ROOT / "app/core/templates/base.html").read_text()
+        # tests/test_module_contracts.py checks the paths the modules declare.
         paths = base.split("const navigationPaths = [", 1)[1].split("]", 1)[0]
-        self.assertNotIn("/vault/dashboard", paths)
+        self.assertNotIn("vault", paths)
         self.assertIn("const strictDocument = {{ 'true' if csp_nonce() else 'false' }};", base)
         self.assertIn("if (strictDocument ||", base)
 

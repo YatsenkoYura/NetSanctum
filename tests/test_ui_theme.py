@@ -1,4 +1,5 @@
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -70,6 +71,7 @@ class ThemeStylesheetContractTests(unittest.TestCase):
         # On :root, so a page that names no theme still gets the default.
         self.assertRegex(brutal, r":root,\s*\[data-theme=\"brutal\"\]")
 
+    @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_brutal_palette_is_exactly_tailwinds(self):
         # The default theme must render what the raw classes rendered before
         # themes existed; drift here is a visible regression for every page.
@@ -123,6 +125,8 @@ class ThemeStylesheetContractTests(unittest.TestCase):
             "app/modules/tabletop_games/templates/tabletop_join.html",
             "app/modules/tabletop_games/templates/tabletop_player.html",
         ):
+            if not (ROOT / template).is_file():
+                continue  # a module kept in its own repository
             with self.subTest(template=template):
                 self.assertIn(
                     "data-theme=\"{{ ui_theme|default('brutal') }}\"", (ROOT / template).read_text()
@@ -137,6 +141,7 @@ class ThemeStylesheetContractTests(unittest.TestCase):
             with self.subTest(template=template):
                 self.assertNotIn("'JetBrains Mono'", (ROOT / template).read_text())
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_templates_use_the_themed_label_sizes(self):
         tracked = subprocess.run(
             ["git", "ls-files", "app/*.html", "app/*.py", "static/*.js"],
@@ -149,7 +154,9 @@ class ThemeStylesheetContractTests(unittest.TestCase):
         offenders = [
             path
             for path in tracked.stdout.split()
-            if "/tests/" not in path and re.search(r"text-\[(7|8|9|10|11)px\]", (ROOT / path).read_text())
+            if "/tests/" not in path
+            and (ROOT / path).is_file()
+            and re.search(r"text-\[(7|8|9|10|11)px\]", (ROOT / path).read_text())
         ]
         self.assertEqual([], offenders, "use text-ui-<n>, which the theme can resize")
 

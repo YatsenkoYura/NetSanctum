@@ -34,7 +34,6 @@ SPACE_PACKAGE_PREFIX = "vault_space_"
 PACKAGE_STATIC_ASSETS: tuple[tuple[str, str, str], ...] = (
     ("tailwind.css", "css", "text/css"),
     ("htmx.min.js", "js", "application/javascript"),
-    ("netsanctum-calendar.js", "js", "application/javascript"),
 )
 
 

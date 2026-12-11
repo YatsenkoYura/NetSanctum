@@ -3,34 +3,14 @@
   "default_modules": [
     "search",
     "music",
-    "video_archiver",
-    "youtube",
     "vault",
-    "planner",
-    "alllib",
-    "tabletop_games",
-    "computercraft",
-    "storage"
+    "planner"
   ],
   "modules": {
-    "alllib": {
-      "required": false,
-      "extra": "alllib",
-      "system_packages": [
-        "ffmpeg"
-      ]
-    },
     "auth": {
       "required": true,
       "extra": null,
       "system_packages": []
-    },
-    "computercraft": {
-      "required": false,
-      "extra": null,
-      "system_packages": [
-        "ffmpeg"
-      ]
     },
     "music": {
       "required": false,
@@ -61,34 +41,14 @@
       "system_packages": []
     },
     "storage": {
-      "required": false,
+      "required": true,
       "extra": null,
-      "system_packages": []
-    },
-    "tabletop_games": {
-      "required": false,
-      "extra": "tabletop_games",
       "system_packages": []
     },
     "vault": {
       "required": false,
       "extra": null,
       "system_packages": []
-    },
-    "video_archiver": {
-      "required": false,
-      "extra": "video_archiver",
-      "system_packages": [
-        "deno",
-        "ffmpeg"
-      ]
-    },
-    "youtube": {
-      "required": false,
-      "extra": "youtube",
-      "system_packages": [
-        "deno"
-      ]
     }
   }
 }

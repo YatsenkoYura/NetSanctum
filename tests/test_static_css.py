@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tests.module_requirements import requires_modules
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,6 +48,7 @@ class StaticCssContractTests(unittest.TestCase):
         for token in ("panel", "surface", "muted", "accent", "line"):
             self.assertIn(token, config)
 
+    @requires_modules("video_archiver")
     def test_video_dashboard_avoids_missing_avatar_requests_and_redeclared_globals(self):
         dashboard = (ROOT / "app/modules/video_archiver/templates/video_dashboard.html").read_text()
 
