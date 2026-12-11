@@ -331,8 +331,8 @@ class StorageInterface(ABC):
         Retrieve the encrypted file, decrypt it using AES-256-GCM, and return a readable stream.
         """
         if self.is_seekable_encrypted(path):
-            # Callers such as alllib and computercraft reach the file through this
-            # one method, so it has to speak both envelopes.
+            # Callers reach the file through this one method, so it has to speak
+            # both envelopes.
             total = self.get_seekable_plaintext_size(path)
             return io.BytesIO(b"".join(self.read_seekable_range(path, 0, total, key=key)))
 

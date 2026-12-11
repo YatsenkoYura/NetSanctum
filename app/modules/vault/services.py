@@ -1185,7 +1185,7 @@ async def resolve_soft_entity_info(
 ) -> dict[str, Any] | None:
     """
     Soft integration helper:
-    Safely query titles/thumbnails from other modules (Video Archiver, AllLib, Music, Torrent)
+    Safely query titles/thumbnails from whichever module owns the entity,
     WITHOUT hard dependency imports. If module is absent, fails silently.
     """
     if not entity_type or not entity_id:

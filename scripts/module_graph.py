@@ -124,13 +124,8 @@ def isolation_violations(root: Path = PROJECT_ROOT) -> list[Violation]:
 
 # A script in `static/` written for one module; any other file there is the core's.
 STATIC_OWNERS = {"search-palette.js": "search", "netsanctum-calendar.js": "planner"}
-# References that stay, each with the reason.
-EXPLAINED_REFERENCES = {
-    ("app/modules/alllib/ranobehub.py", "/api/search"): "an address on somebody else's server",
-    ("app/modules/video_archiver/router.py", "/api/computercraft"): (
-        "redirects ComputerCraft clients installed before that module existed"
-    ),
-}
+# A line that has to keep such a reference says so itself, followed by the reason.
+ALLOW_MARKER = "module-graph: allow"
 SQL_TABLE_PATTERN = re.compile(
     r"\b(?:from|join|into|update|table)\s+[\"'`]?([a-z_][a-z0-9_]*)", re.IGNORECASE
 )
@@ -215,13 +210,14 @@ def hidden_references(
             continue
         relative = str(path.relative_to(root))
         text = path.read_text()
+        lines = text.splitlines()
         references = [(line, name, addresses[name]) for line, name in _address_references(text, addresses)]
         if path.suffix == ".py":
             references += [(line, name, tables[name]) for line, name in _table_references(text, tables)]
         found += [
             Violation(relative, line, source, target, name)
             for line, name, target in references
-            if target != source and (relative, name) not in EXPLAINED_REFERENCES
+            if target != source and ALLOW_MARKER not in lines[line - 1]
         ]
     return found
 

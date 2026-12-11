@@ -45,7 +45,7 @@ class ModuleOwnedPathError(PermissionError):
     look but not take.
 
     A module namespace is where that module keeps its own bookkeeping — the Vault
-    its cards and their media, Alllib its books. Those bytes are reachable through
+    its cards and their media, say. Those bytes are reachable through
     the module's own endpoints, which know what the owner is allowed to see and
     which files a locked vault is still allowed to serve.
 
