@@ -383,12 +383,14 @@ class PostgresMigrationSmokeTests(unittest.TestCase):
                 "music_0004",
                 connection.execute(text("SELECT version_num FROM alembic_version_music")).scalar_one(),
             )
-            self.assertEqual(
-                "video_0005",
-                connection.execute(
-                    text("SELECT version_num FROM alembic_version_video_archiver")
-                ).scalar_one(),
-            )
+            # Its own repository: only an image built with it adopts those tables.
+            if registry.is_active("video_archiver"):
+                self.assertEqual(
+                    "video_0005",
+                    connection.execute(
+                        text("SELECT version_num FROM alembic_version_video_archiver")
+                    ).scalar_one(),
+                )
             for table in ("songs", "lib_media", "archived_videos", "vault_items"):
                 self.assertEqual(
                     1,
