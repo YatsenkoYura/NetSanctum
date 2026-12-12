@@ -12,14 +12,23 @@ from unittest.mock import patch
 from app.core import builder
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/builder.sh"
-# Records what it was asked to do; fails the step named in FAIL_ON.
+# Records what it was asked to do; fails the step named in FAIL_ON. The SQL it is given
+# is recorded as well, and a copy of the database exists from CREATE to the rename.
 FAKE_DOCKER = """#!/bin/sh
 echo "$* [${NETSANCTUM_EXTERNAL_MODULES:-}]" >> "$CALLS"
 case "$*" in
+    *"$FAIL_ON"*) exit 1 ;;
+    "compose exec"*)
+        sql="$(cat)"
+        echo "sql: $sql" >> "$CALLS"
+        case "$sql" in
+            *"SELECT 1 FROM"*) [ ! -f "$CALLS.copy" ] || echo 1 ;;
+            *"CREATE DATABASE"*) touch "$CALLS.copy" ;;
+            *RENAME*|*"DROP DATABASE"*) rm -f "$CALLS.copy" ;;
+        esac ;;
     "compose ps -q web") echo web-container ;;
     *".Config.Image"*) echo app-image ;;
     *".Image}}"*) echo sha256:running ;;
-    *"$FAIL_ON"*) exit 1 ;;
 esac
 """
 
@@ -66,6 +75,23 @@ class BuilderRequestTests(unittest.TestCase):
         self.assertEqual("unavailable", refused.exception.code)
 
 
+class InstalledModulesTests(unittest.TestCase):
+    def test_the_commit_is_read_when_the_image_recorded_one(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            for name, text in (
+                ("new", "https://a.example/b/c#v1\nabc123\n"),
+                ("old", "https://a.example/d/e\n"),
+            ):
+                (Path(temporary) / name).mkdir()
+                (Path(temporary) / name / builder.MARKER).write_text(text)
+            with patch.object(builder, "MODULES_DIR", Path(temporary)):
+                new, old = builder.installed()
+                self.assertEqual(["https://a.example/b/c#v1", "https://a.example/d/e"], builder.current())
+
+        self.assertEqual(("https://a.example/b/c", "v1", "abc123"), (new["url"], new["ref"], new["commit"]))
+        self.assertEqual("", old["commit"])
+
+
 @unittest.skipUnless(shutil.which("awk") and shutil.which("paste"), "runs the builder script")
 class BuilderScriptTests(unittest.TestCase):
     def setUp(self):
@@ -80,7 +106,8 @@ class BuilderScriptTests(unittest.TestCase):
         self.env_file.write_text("A=1\nNETSANCTUM_EXTERNAL_MODULES=mine,https://old.example/x/y\nB=2\n")
 
     def run_request(self, *lines, fail_on="never"):
-        (self.root / "requests/request").write_text("".join(f"{line}\n" for line in lines))
+        if lines:
+            (self.root / "requests/request").write_text("".join(f"{line}\n" for line in lines))
         process = subprocess.Popen(
             ["sh", str(SCRIPT)],
             cwd=self.root / "project",
@@ -90,6 +117,7 @@ class BuilderScriptTests(unittest.TestCase):
                 "BUILDER_STATUS": str(self.root / "status"),
                 "CALLS": str(self.root / "calls"),
                 "FAIL_ON": fail_on,
+                "BUILDER_RESTORE_TRIES": "1",
             },
             start_new_session=True,
         )
@@ -111,29 +139,78 @@ class BuilderScriptTests(unittest.TestCase):
         self.assertIn("phase=done", state)
         self.assertIn("compose build web [https://example.com/me/mod#v1,mine]", calls)
         self.assertIn("image tag sha256:running app-image:previous ", calls)
-        self.assertIn("compose up -d --no-deps --force-recreate --wait", calls)
+        steps = (
+            "DROP DATABASE IF EXISTS",
+            "compose build web",
+            "compose stop worker",
+            "compose stop web",
+            "CREATE DATABASE",
+            "compose run --rm --name netsanctum-builder-migrate --no-deps -T migrate",
+            "--wait --wait-timeout 180 web",
+            "--wait --wait-timeout 180 worker",
+        )
+        self.assertEqual(sorted(map(calls.index, steps)), list(map(calls.index, steps)))
+        self.assertNotIn("RENAME", calls)
+        self.assertFalse((self.root / "status/rollback").exists())
         env = self.env_file.read_text()
         self.assertIn("A=1\nNETSANCTUM_EXTERNAL_MODULES=https://example.com/me/mod#v1,mine\nB=2\n", env)
 
-    def test_a_failed_step_changes_nothing(self):
+    def forget(self):
+        for leftover in ("status/state", "status/last_id", "status/rollback", "calls", "calls.copy"):
+            (self.root / leftover).unlink(missing_ok=True)
+
+    def test_a_failed_step_brings_back_the_image_and_the_database(self):
         before = self.env_file.read_text()
-        for fail_on, restores in (("compose build", False), ("compose run", True), ("--wait", True)):
+        for fail_on, error, stopped, copied in (
+            ("compose build", "build", False, False),
+            ("compose stop web", "database copy", True, False),
+            ("compose run", "migration", True, True),
+            ("180 web", "start", True, True),
+            ("180 worker", "start", True, True),
+        ):
             with self.subTest(fail_on=fail_on):
-                for leftover in ("status/state", "status/last_id", "calls"):
-                    (self.root / leftover).unlink(missing_ok=True)
+                self.forget()
                 state, calls = self.run_request(
                     "id=" + "b" * 16, "module=https://a.example/b/c", fail_on=fail_on
                 )
 
-                self.assertIn("phase=failed", state)
-                self.assertEqual(restores, "image tag app-image:previous app-image " in calls)
+                self.assertIn(f"phase=failed\nerror={error}\n", state)
+                self.assertEqual(stopped, "image tag app-image:previous app-image " in calls)
+                self.assertEqual(stopped, "compose up -d --no-deps --force-recreate web worker" in calls)
+                self.assertEqual(copied, 'ALTER DATABASE :"copy" RENAME TO :"db"' in calls)
+                self.assertFalse((self.root / "status/rollback").exists())
                 self.assertEqual(before, self.env_file.read_text())
+
+    def test_an_interrupted_update_is_undone_when_the_builder_returns(self):
+        (self.root / "status/state").write_text("id=" + "d" * 16 + "\nphase=migrating\nerror=\n")
+        (self.root / "status/rollback").write_text("app-image\ninterrupted\n")
+        (self.root / "calls.copy").touch()
+
+        state, calls = self.run_request()
+
+        self.assertIn("phase=failed\nerror=interrupted\n", state)
+        self.assertLess(calls.index("rm -f netsanctum-builder-migrate"), calls.index("RENAME"))
+        self.assertIn('ALTER DATABASE :"copy" RENAME TO :"db"', calls)
+        self.assertIn("compose up -d --no-deps --force-recreate web worker", calls)
+        self.assertFalse((self.root / "status/rollback").exists())
+
+    def test_a_way_back_that_fails_is_kept_for_another_try(self):
+        (self.root / "status/state").write_text("id=" + "e" * 16 + "\nphase=restarting\nerror=\n")
+        (self.root / "status/rollback").write_text("app-image\nstart\n")
+
+        # A new request waits: building would drop the copy the way back needs.
+        state, calls = self.run_request(
+            "id=" + "f" * 16, "module=https://a.example/b/c", fail_on="compose exec"
+        )
+
+        self.assertIn("error=start; the previous version is not restored yet", state)
+        self.assertNotIn("compose build", calls)
+        self.assertTrue((self.root / "status/rollback").is_file())
 
     def test_a_request_cannot_carry_anything_else(self):
         for line in ("module=https://a.example/b$(touch pwned)", "NETSANCTUM_MODULES=core", "module=--help"):
             with self.subTest(line=line):
-                (self.root / "status/last_id").unlink(missing_ok=True)
-                (self.root / "status/state").unlink(missing_ok=True)
+                self.forget()
 
                 state, calls = self.run_request("id=" + "c" * 16, line)
 

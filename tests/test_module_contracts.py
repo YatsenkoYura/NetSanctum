@@ -258,12 +258,14 @@ class ModuleManifestTests(unittest.TestCase):
             with patch("scripts.module_build.subprocess.run", side_effect=fake_run):
                 sync_dependencies(args, catalog, ["auth"])
 
-            self.assertEqual(2, len(calls))
+            self.assertEqual(3, len(calls))
             self.assertNotIn("--extra", calls[0])
             self.assertNotIn("my_mod", calls[0])
-            # Second call is `uv pip install`, first is `uv sync`
-            self.assertEqual("pip", calls[1][1])
-            self.assertIn("my_mod @ git+https://example.com/my_mod.git", calls[1])
+            # `uv sync`, then what it installed is held in place for `uv pip install`.
+            self.assertEqual(["uv", "pip", "freeze"], calls[1][:3])
+            self.assertEqual(["uv", "pip", "install"], calls[2][:3])
+            self.assertIn("--constraint", calls[2])
+            self.assertIn("my_mod @ git+https://example.com/my_mod.git", calls[2])
             self.assertEqual("auth,my_mod\n", (Path(tmp) / "marker").read_text())
 
     def test_unbundled_module_requires_explicit_installed_marker(self):

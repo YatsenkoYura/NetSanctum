@@ -414,8 +414,13 @@ flowchart TB
   their processes; `restart: unless-stopped` starts them again.
 - The optional `builder` service (`FEATURE_BUILDER=1`) is the one holder of the socket. It has no
   port and no network in common with the application. The web process writes the module repositories it wants to a volume the builder
-  mounts read-only (`app/core/builder.py`); `scripts/builder.sh` validates them, builds, migrates,
-  replaces `web` and `worker`, and restores the previous image if a step fails.
+  mounts read-only (`app/core/builder.py`); `scripts/builder.sh` validates them, builds, stops
+  `web` and `worker`, copies the database (`<name>_previous`, inside PostgreSQL), migrates, and starts
+  them. If a step fails it restores the previous image together with the copy, since an old version
+  cannot migrate a newer schema. `/status/rollback` exists from the stop until the new version is
+  healthy; a builder that finds it on start undoes the update.
+- The healthchecks of `web` and `worker` are what tells the builder that a version started. Without
+  one, `docker compose up --wait` is content with a container that crashes a second later.
 - The plain `Dockerfile` `CMD` runs migrations then uvicorn, but compose overrides it with a
   dedicated `migrate` service so web never races the schema.
 - `./start.sh` writes `.env`, generates secrets, and may rewrite `HOST_PORT`. It is not a

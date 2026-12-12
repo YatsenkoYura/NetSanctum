@@ -57,8 +57,10 @@ def installed() -> list[dict[str, str]]:
     """Modules of the running image that came from their own repository."""
     found = []
     for marker in sorted(MODULES_DIR.glob(f"*/{MARKER}")):
-        url, _, ref = marker.read_text().strip().partition("#")
-        found.append({"id": marker.parent.name, "url": url, "ref": ref})
+        # An image built before commits were recorded has the first line only.
+        item, _, commit = marker.read_text().strip().partition("\n")
+        url, _, ref = item.partition("#")
+        found.append({"id": marker.parent.name, "url": url, "ref": ref, "commit": commit})
     return found
 
 

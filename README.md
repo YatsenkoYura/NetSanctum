@@ -105,11 +105,19 @@ A module can live in its own repository, whose root is the module folder: `modul
 NETSANCTUM_EXTERNAL_MODULES=https://github.com/YatsenkoYura/netsanctum-youtube.git
 ```
 
-The image build puts each into `app/modules/<id>`, installs its requirements, adds the system packages its manifest names, copies its static files and rebuilds the stylesheet with its templates. A build in which one of them does not load fails. Append `#<tag or commit>` to pin a version.
+The image build puts each into `app/modules/<id>`, installs its requirements, adds the system packages its manifest names, copies its static files and rebuilds the stylesheet with its templates. Append `#<tag or commit>` to pin a version; the Modules tab shows the commit each one was built from.
+
+The build fails, and nothing is replaced, when one of them:
+
+- does not load: every object its manifest names is imported, not only the manifest;
+- imports another module or spells its address or table instead of using a contract;
+- needs another version of a library than the one `uv.lock` holds for NetSanctum.
 
 #### From the Control Center
 
-With `FEATURE_BUILDER=1` in `.env`, `./start.sh up` also starts the `builder` service, and the Modules tab can add or remove a repository and rebuild with the newest commits. Adding asks for the access token, because a module runs with everything the application can read. The old version keeps serving while the new one is built; one that does not build, migrate or come up healthy is replaced by the one that was running. Removing a module keeps its tables.
+With `FEATURE_BUILDER=1` in `.env`, `./start.sh up` also starts the `builder` service, and the Modules tab can add or remove a repository and rebuild with the newest commits. Adding asks for the access token, because a module runs with everything the application can read. Removing a module keeps its tables.
+
+The old version keeps serving while the new one is built. Then the worker finishes its tasks, the application stops, and the builder copies the database inside PostgreSQL, migrates it and starts the new version. If it does not migrate or come up healthy, the builder brings back both the previous image and the database as it was; an interrupted update is undone when the builder starts again. The copy needs as much free disk space as the database and is dropped after a successful update, so it is not a backup. Files in `storage/` are not copied. `./start.sh` does none of this: it builds and starts, without a way back.
 
 The application itself has no access to Docker: it only leaves the list of repositories for the builder, which checks it and runs fixed commands. The builder holds the Docker socket, which is root on the host unless Docker is rootless.
 
