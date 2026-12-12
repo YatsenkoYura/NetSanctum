@@ -1,0 +1,80 @@
+/* Nord — the well-known arctic palette (nordtheme.com).
+ *
+ * Surfaces are Nord's Polar Night, text its Snow Storm, the accent its Frost
+ * cyan. Two departures: the page sits one step below nord0, so that panels on
+ * it can be nord0 itself, and the muted text steps (zinc-400…700) are lighter
+ * than nord3, Nord's own comment colour, which is unreadable at label size.
+ *
+ * `:root` is repeated in the selector on purpose. A module may ship its own
+ * compiled stylesheet, which carries brutal's values on a bare `:root` and
+ * loads after this one; at equal weight it would take the page back to brutal.
+ */
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --ns-color-scheme: dark;
+
+  --ns-black: 36 41 51;
+  --ns-white: 236 239 244; /* nord6 */
+  --ns-zinc-50: 236 239 244; /* nord6 */
+  --ns-zinc-100: 229 233 240; /* nord5 */
+  --ns-zinc-200: 216 222 233; /* nord4 */
+  --ns-zinc-300: 199 207 221;
+  --ns-zinc-400: 178 188 205;
+  --ns-zinc-500: 158 169 189;
+  --ns-zinc-600: 130 142 164;
+  --ns-zinc-700: 97 110 136; /* #616e88, the brighter nord3 of Nord's editor ports */
+  --ns-zinc-800: 67 76 94; /* nord2 */
+  --ns-zinc-900: 59 66 82; /* nord1 */
+  --ns-zinc-950: 46 52 64; /* nord0 */
+  --ns-teal-50: 236 245 248;
+  --ns-teal-100: 216 235 240;
+  --ns-teal-200: 190 221 230;
+  --ns-teal-300: 163 207 219;
+  --ns-teal-400: 136 192 208; /* nord8 */
+  --ns-teal-500: 129 161 193; /* nord9 */
+  --ns-teal-600: 94 129 172; /* nord10 */
+  --ns-teal-700: 80 109 146;
+  --ns-teal-800: 67 90 120;
+  --ns-teal-900: 57 75 99;
+  --ns-teal-950: 49 62 80;
+
+  --ns-font-sans: "Inter", system-ui, sans-serif;
+  --ns-font-mono: "Inter", system-ui, sans-serif;
+  --ns-font-code: "JetBrains Mono", "Fira Code", monospace;
+  --ns-font-system-sans: "Inter", system-ui, sans-serif;
+  --ns-font-system-mono: "Inter", system-ui, sans-serif;
+  --ns-numeric: tabular-nums;
+
+  --ns-text-7: 10px;
+  --ns-text-8: 11px;
+  --ns-text-9: 11.5px;
+  --ns-text-10: 12px;
+  --ns-text-11: 12.5px;
+
+  --ns-uppercase: none;
+  --ns-weight-black: 700;
+  --ns-tracking-wide: 0em;
+  --ns-tracking-wider: 0.01em;
+  --ns-tracking-widest: 0.02em;
+  --ns-tracking-scale: 0;
+
+  --ns-border-2: 1px;
+  --ns-radius-none: 6px;
+  --ns-radius: 8px;
+}
+
+/* Rounded corners and sentence-case labels: see calm.css, which explains both. */
+[data-theme="nord"] :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    .border,
+    .border-2
+  ) {
+  border-radius: var(--ns-radius);
+}
+
+[data-theme="nord"] .uppercase::first-letter {
+  text-transform: uppercase;
+}

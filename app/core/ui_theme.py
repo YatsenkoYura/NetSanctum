@@ -33,6 +33,7 @@ class Theme:
 THEMES: tuple[Theme, ...] = (
     Theme("brutal", "Brutal", "Брутальная"),
     Theme("calm", "Calm", "Спокойная"),
+    Theme("nord", "Nord", "Nord"),
 )
 DEFAULT_THEME = "brutal"
 THEME_IDS = frozenset(theme.id for theme in THEMES)
