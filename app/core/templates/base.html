@@ -13,7 +13,7 @@
     <!-- Google Fonts (Asynchronous fallback to prevent offline blocking) -->
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
-        media="print" data-net-action="setPrintMedia">
+        media="print" id="web-fonts">
 
     <!-- HTMX (Local for Offline/Self-Hosted usage) -->
     <script src="/static/htmx.min.js"></script>
@@ -116,7 +116,6 @@
       // Registered here rather than inline because each one reaches through a
       // `window` property that only exists on some pages.
       stopPropagation: function () { window.netSanctumEvent.stopPropagation(); },
-      setPrintMedia: function () { this.media = 'all'; },
       submitLanguageForm: function () { this.form.requestSubmit(); },
       submitForm: function () { this.form.requestSubmit(); },
       navigateSelect: function () {
@@ -125,6 +124,17 @@
       },
       persistentPlayerClose: function () { window.persistentVideoPlayer.close(); },
     });
+
+    // The web fonts load as a print stylesheet so an unreachable host cannot
+    // hold up the page, and apply once they arrive. `load` is not an event the
+    // dispatcher handles, and a cached sheet may have loaded before this runs:
+    // `sheet` is set by then.
+    (function () {
+      const fonts = document.getElementById('web-fonts');
+      const apply = function () { fonts.media = 'all'; };
+      if (fonts.sheet) apply();
+      else fonts.addEventListener('load', apply, { once: true });
+    })();
     </script>
 
     {% set navigation_modules = active_modules() %}
