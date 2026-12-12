@@ -23,8 +23,9 @@ def load_catalog(path: Path) -> dict:
     return catalog
 
 
-# Written into a module folder that came from its own repository. The committed
-# catalog describes this repository, so such a module is not part of it.
+# Written into a module folder that came from its own repository: the address it was
+# asked for by, then the commit that was fetched. The committed catalog describes
+# this repository, so such a module is not part of it.
 EXTERNAL_MARKER = ".external"
 
 
@@ -83,8 +84,60 @@ def generate_catalog(project: Path) -> dict:
     }
 
 
+def component_errors(registry, record) -> list[str]:
+    """Everything a manifest names, loaded; a manifest alone proves nothing of it."""
+    spec = record.spec
+    objects = [
+        spec.router,
+        spec.startup,
+        spec.shutdown,
+        spec.file_cleanup,
+        spec.module_cleanup,
+        spec.package_resolver,
+        spec.entity_resolver,
+        spec.share.provider if spec.share else None,
+    ]
+    for integration in spec.integrations:
+        objects += [
+            integration.handler,
+            integration.request_model,
+            integration.result_model,
+            integration.resource_handler,
+            integration.resource_request_model,
+        ]
+    errors = []
+    for path in dict.fromkeys(filter(None, [spec.models, spec.tasks, spec.i18n, *objects])):
+        try:
+            if ":" in path:
+                registry._load_object(path)
+            else:
+                importlib.import_module(path)
+        except Exception as exc:
+            errors.append(f"{path}: {type(exc).__name__}: {exc}")
+    if spec.templates:
+        folder = Path(importlib.import_module(record.package).__file__).parent / spec.templates
+        if not folder.is_dir():
+            errors.append(f"no such folder: {spec.templates}")
+    return errors
+
+
+def boundary_errors(registry, module_ids: set[str], project: Path) -> list[str]:
+    """Where one of these modules reaches into another one past the contracts."""
+    from scripts.module_graph import address_owners, hidden_references, isolation_violations, table_owners
+
+    found = [
+        *isolation_violations(project),
+        *hidden_references(address_owners(registry), table_owners(registry), project),
+    ]
+    return [
+        f"{item.path}:{item.line} uses {item.target} directly ({item.reference})"
+        for item in found
+        if item.source in module_ids
+    ]
+
+
 def verify(project: Path) -> None:
-    """Fail the image build when a module from a repository does not load."""
+    """Fail the image build when a module from a repository cannot replace a working one."""
     sys.path.insert(0, str(project))
     from app.core.modules import module_registry
 
@@ -98,6 +151,17 @@ def verify(project: Path) -> None:
     missing = external - {record.id for record in module_registry.records}
     if failed or missing:
         raise SystemExit(f"External modules do not load: {'; '.join([*failed, *sorted(missing)])}")
+    broken = [
+        f"{record.id}: {error}"
+        for record in module_registry.records
+        if record.id in external
+        for error in component_errors(module_registry, record)
+    ]
+    if broken:
+        raise SystemExit("External modules do not load:\n  " + "\n  ".join(broken))
+    crossed = boundary_errors(module_registry, external, project)
+    if crossed:
+        raise SystemExit("External modules cross a module boundary:\n  " + "\n  ".join(crossed))
 
 
 def write_catalog(path: Path, catalog: dict) -> None:
@@ -210,11 +274,14 @@ def read_manifest(path: Path) -> dict:
     return {}
 
 
-def clone(url: str, ref: str, target: Path) -> None:
+def clone(url: str, ref: str, target: Path) -> str:
+    """Fetch one version of a repository and return its commit."""
     git = ["git", "-C", str(target)]
     subprocess.run(["git", "init", "--quiet", str(target)], check=True)
     subprocess.run([*git, "fetch", "--quiet", "--depth", "1", url, ref or "HEAD"], check=True)
     subprocess.run([*git, "checkout", "--quiet", "FETCH_HEAD"], check=True)
+    head = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True)
+    return head.stdout.strip()
 
 
 def fetch_modules(selection: str, target: Path) -> list[str]:
@@ -234,7 +301,7 @@ def fetch_modules(selection: str, target: Path) -> list[str]:
         url, _, ref = item.partition("#")
         with tempfile.TemporaryDirectory() as work:
             checkout = Path(work) / "checkout"
-            clone(url, ref, checkout)
+            commit = clone(url, ref, checkout)
             shutil.rmtree(checkout / ".git", ignore_errors=True)
             if any(path.is_symlink() for path in checkout.rglob("*")):
                 raise SystemExit(f"Module repository contains a symbolic link: {url}")
@@ -253,7 +320,7 @@ def fetch_modules(selection: str, target: Path) -> list[str]:
                     raise SystemExit(f"Two modules ship the static file {asset.name!r}")
                 shutil.copy(asset, target / "static" / asset.name)
             shutil.copytree(checkout, target / "modules" / module_id)
-            (target / "modules" / module_id / EXTERNAL_MARKER).write_text(item + "\n")
+            (target / "modules" / module_id / EXTERNAL_MARKER).write_text(f"{item}\n{commit}\n")
     (target / "ids").write_text(",".join(ids) + "\n")
     (target / "system").write_text(" ".join(sorted(packages)) + "\n")
     (target / "requirements.txt").write_text("".join(f"{line}\n" for line in requirements))
@@ -269,6 +336,25 @@ def fetched_ids(fetched: Path | None) -> list[str]:
 def resolve_external_modules(project: Path, selection: str) -> list[str]:
     del project  # kept for call-site compatibility; externals no longer need main pyproject extras
     return sorted(module_id for module_id, _spec in parse_external_modules(selection))
+
+
+def install_external(environment: Path, requirements: list[str], env: dict[str, str]) -> None:
+    """Add external modules' libraries without moving any version already installed.
+
+    What is there came from ``uv.lock`` and the core runs on it. A module that needs
+    another version of the same library fails the build instead of replacing it.
+    """
+    python = ["--python", str(environment / "bin" / "python")]
+    with tempfile.TemporaryDirectory() as work:
+        constraints = Path(work) / "locked.txt"
+        with constraints.open("w") as output:
+            subprocess.run(["uv", "pip", "freeze", *python], env=env, check=True, stdout=output)
+        command = ["uv", "pip", "install", *python, "--constraint", str(constraints), *requirements]
+        if subprocess.run(command, env=env).returncode:
+            raise SystemExit(
+                "Cannot install the external modules' libraries. If uv names a conflict above, "
+                "a module asks for a version other than the one NetSanctum is locked to."
+            )
 
 
 def sync_dependencies(args, catalog: dict, modules: list[str]) -> None:
@@ -293,30 +379,11 @@ def sync_dependencies(args, catalog: dict, modules: list[str]) -> None:
     environment = os.environ.copy()
     environment["UV_PROJECT_ENVIRONMENT"] = str(args.environment)
     subprocess.run(command, cwd=args.project, env=environment, check=True)
-    if externals:
-        pip_command = [
-            "uv",
-            "pip",
-            "install",
-            "--python",
-            str(Path(args.environment) / "bin" / "python"),
-            *[spec for _module_id, spec in externals],
-        ]
-        subprocess.run(pip_command, env=environment, check=True)
+    requirements = [spec for _module_id, spec in externals]
     if fetched and (args.fetched / "requirements.txt").read_text().strip():
-        subprocess.run(
-            [
-                "uv",
-                "pip",
-                "install",
-                "--python",
-                str(Path(args.environment) / "bin" / "python"),
-                "--requirement",
-                str(args.fetched / "requirements.txt"),
-            ],
-            env=environment,
-            check=True,
-        )
+        requirements += ["--requirement", str(args.fetched / "requirements.txt")]
+    if requirements:
+        install_external(Path(args.environment), requirements, environment)
     args.marker.parent.mkdir(parents=True, exist_ok=True)
     args.marker.write_text(",".join([*modules, *external_modules]) + "\n")
 

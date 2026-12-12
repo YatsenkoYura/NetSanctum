@@ -124,7 +124,7 @@
                     <span class="font-mono text-xs font-black uppercase text-zinc-200">{{ mod.id }}</span>
                     <span class="font-mono text-ui-9 uppercase {% if mod.status == 'active' %}text-emerald-400{% elif mod.status == 'failed' %}text-red-400{% else %}text-amber-400{% endif %}">{{ mod.status }}</span>
                 </div>
-                <p class="mt-2 break-words font-mono text-ui-9 text-zinc-600">v{{ mod.version }}{% if mod.ref %} / {{ mod.ref }}{% endif %} / {{ mod.url }}</p>
+                <p class="mt-2 break-words font-mono text-ui-9 text-zinc-600">v{{ mod.version }}{% if mod.ref %} / {{ mod.ref }}{% endif %}{% if mod.commit %} / <span title="{{ mod.commit }}">{{ mod.commit[:10] }}</span>{% endif %} / {{ mod.url }}</p>
                 {% if mod.error %}<p class="mt-2 break-words font-mono text-ui-9 text-red-400">{{ mod.error }}</p>{% endif %}
             </div>
             {% if builder_available and not building %}

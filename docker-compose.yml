@@ -353,6 +353,23 @@ services:
       - sh
       - -c
       - umask 077 && python -c 'from app.core.config import validate_runtime_security; validate_runtime_security()' && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="$${NETSANCTUM_TRUSTED_PROXY_IPS:-}"
+    # The builder keeps the previous version until this passes. Any answer below 500
+    # will do: TRUSTED_HOSTS may not list 127.0.0.1, and then the answer is a 400.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client, sys
+          connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=5)
+          connection.request("GET", "/health")
+          sys.exit(connection.getresponse().status >= 500)
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      # Failures do not count while the application is still loading.
+      start_period: 120s
 
   # ── Celery Worker ──────────────────────────────────────
   worker:
@@ -410,6 +427,23 @@ services:
       - sh
       - -c
       - umask 077 && python -c 'from app.core.config import validate_runtime_security; validate_runtime_security()' && exec celery -A app.core.scheduler:celery_app worker --loglevel=info --concurrency=2 --pool=prefork --max-tasks-per-child=20 --max-memory-per-child=1048576
+    # Asks this worker alone, over the broker. Loads Celery but not the application,
+    # so the check costs little next to the worker's memory limit.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, socket, sys
+          from celery import Celery
+          app = Celery(broker=os.environ["CELERY_BROKER_URL"])
+          sys.exit(not app.control.ping([f"celery@{socket.gethostname()}"], timeout=5))
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      # Failures do not count while the application is still loading.
+      start_period: 120s
     stop_grace_period: 10m
 
   # ── Rebuilding from the Control Center (optional) ──────
