@@ -109,7 +109,7 @@ The image build puts each into `app/modules/<id>`, installs its requirements, ad
 
 The build fails, and nothing is replaced, when one of them:
 
-- does not load: every object its manifest names is imported, not only the manifest;
+- does not load: every object its manifest names is imported, not only the manifest (the bundled modules are checked this way too);
 - imports another module or spells its address or table instead of using a contract;
 - needs another version of a library than the one `uv.lock` holds for NetSanctum.
 

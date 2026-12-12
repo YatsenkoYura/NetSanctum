@@ -137,7 +137,11 @@ def boundary_errors(registry, module_ids: set[str], project: Path) -> list[str]:
 
 
 def verify(project: Path) -> None:
-    """Fail the image build when a module from a repository cannot replace a working one."""
+    """Fail the image build when an installed module cannot work in it.
+
+    A library that only another module declares is missing here as soon as that
+    module is left out, so the bundled modules are loaded as well.
+    """
     sys.path.insert(0, str(project))
     from app.core.modules import module_registry
 
@@ -153,12 +157,11 @@ def verify(project: Path) -> None:
         raise SystemExit(f"External modules do not load: {'; '.join([*failed, *sorted(missing)])}")
     broken = [
         f"{record.id}: {error}"
-        for record in module_registry.records
-        if record.id in external
+        for record in module_registry.installed_records()
         for error in component_errors(module_registry, record)
     ]
     if broken:
-        raise SystemExit("External modules do not load:\n  " + "\n  ".join(broken))
+        raise SystemExit("Modules do not load:\n  " + "\n  ".join(broken))
     crossed = boundary_errors(module_registry, external, project)
     if crossed:
         raise SystemExit("External modules cross a module boundary:\n  " + "\n  ".join(crossed))
