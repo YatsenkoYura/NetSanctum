@@ -2,6 +2,7 @@
  * :root, so it is the default for any page that names no theme. */
 @import "./themes/brutal.css";
 @import "./themes/calm.css";
+@import "./themes/nord.css";
 
 @tailwind base;
 @tailwind components;
