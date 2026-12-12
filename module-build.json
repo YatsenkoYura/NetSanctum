@@ -47,8 +47,11 @@
     },
     "vault": {
       "required": false,
-      "extra": null,
-      "system_packages": []
+      "extra": "vault",
+      "system_packages": [
+        "deno",
+        "ffmpeg"
+      ]
     }
   }
 }

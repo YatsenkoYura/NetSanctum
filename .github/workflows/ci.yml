@@ -103,6 +103,32 @@ jobs:
         assert importlib.util.find_spec('openai') is None;
         assert importlib.util.find_spec('requests') is None"
 
+  single-module-build:
+    # The build loads everything a module names, so it fails when a module lives on
+    # a library or a program that only another one declares.
+    name: Build With One Module
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [music, planner, search, vault]
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Build Docker Image
+      run: docker build --build-arg NETSANCTUM_MODULES=${{ matrix.module }} --tag netsanctum:${{ matrix.module }} .
+
+    - name: Load the Application and Its Tasks
+      run: >-
+        docker run --rm netsanctum:${{ matrix.module }} python -c
+        "import app.main;
+        from app.core.modules import module_registry;
+        from app.core.scheduler import celery_app;
+        celery_app.loader.import_default_modules();
+        assert module_registry.is_active('${{ matrix.module }}')"
+
   migration-compatibility:
     name: Migration Compatibility
     runs-on: ubuntu-latest

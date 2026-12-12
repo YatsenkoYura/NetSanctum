@@ -131,7 +131,7 @@ class ModuleManifestTests(unittest.TestCase):
         project = tomllib.loads((root / "pyproject.toml").read_text())
         catalog = json.loads((root / "module-build.json").read_text())
 
-        for module_id in ("music",):
+        for module_id in ("music", "vault"):
             dependencies = project["project"]["optional-dependencies"][module_id]
             self.assertTrue(
                 any(dependency.startswith("yt-dlp[curl-cffi,default]") for dependency in dependencies)

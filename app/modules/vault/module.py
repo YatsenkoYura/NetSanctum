@@ -109,4 +109,8 @@ MODULE = ModuleSpec(
             effects=IntegrationEffects(effect=IntegrationEffect.READ, idempotent=True),
         ),
     ),
+    # Videos are captured with yt-dlp: ffmpeg joins their streams, deno runs the
+    # player code of YouTube.
+    dependency_extra="vault",
+    system_packages=("deno", "ffmpeg"),
 )

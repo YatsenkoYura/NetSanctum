@@ -741,6 +741,11 @@ music = [
     { name = "requests" },
     { name = "yt-dlp", extra = ["curl-cffi", "default"] },
 ]
+vault = [
+    { name = "bgutil-ytdlp-pot-provider" },
+    { name = "requests" },
+    { name = "yt-dlp", extra = ["curl-cffi", "default"] },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -755,6 +760,7 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.30.0" },
     { name = "bcrypt", specifier = "==4.3.0" },
     { name = "bgutil-ytdlp-pot-provider", marker = "extra == 'music'", specifier = "==1.3.1" },
+    { name = "bgutil-ytdlp-pot-provider", marker = "extra == 'vault'", specifier = "==1.3.1" },
     { name = "boto3", specifier = "==1.38.29" },
     { name = "celery", specifier = "==5.5.2" },
     { name = "cryptography", specifier = "==50.0.0" },
@@ -773,13 +779,15 @@ requires-dist = [
     { name = "redis", specifier = "==8.1.0" },
     { name = "requests", marker = "extra == 'archiver'", specifier = "==2.33.0" },
     { name = "requests", marker = "extra == 'music'", specifier = "==2.33.0" },
+    { name = "requests", marker = "extra == 'vault'", specifier = "==2.33.0" },
     { name = "sqlalchemy", specifier = "==2.0.41" },
     { name = "telethon", marker = "extra == 'archiver'", specifier = "==1.45.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.34.3" },
     { name = "yt-dlp", extras = ["curl-cffi", "default"], marker = "extra == 'music'", specifier = "==2026.8.18.122307.dev0" },
+    { name = "yt-dlp", extras = ["curl-cffi", "default"], marker = "extra == 'vault'", specifier = "==2026.8.18.122307.dev0" },
     { name = "zstandard", specifier = "==0.23.0" },
 ]
-provides-extras = ["music", "archiver", "browser-runtime"]
+provides-extras = ["music", "vault", "archiver", "browser-runtime"]
 
 [package.metadata.requires-dev]
 dev = [
