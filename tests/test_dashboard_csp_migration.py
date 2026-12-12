@@ -258,6 +258,17 @@ class FontPolicyTests(unittest.TestCase):
     def test_the_page_actually_asks_for_those_fonts(self):
         self.assertIn("fonts.googleapis.com", layout_source())
 
+    def test_the_fonts_leave_print_media_once_loaded(self):
+        """The dispatcher does not handle `load`, so an action name on the link
+        would leave it a print stylesheet forever."""
+        layout = layout_source()
+        link = re.search(r"<link[^>]*fonts\.googleapis\.com[^>]*>", layout).group()
+
+        self.assertIn('media="print" id="web-fonts"', link)
+        self.assertNotIn("data-net-action", link)
+        self.assertIn("getElementById('web-fonts')", layout)
+        self.assertIn("fonts.media = 'all'", layout)
+
 
 class OrderingTests(unittest.TestCase):
     """The dispatcher has to be defined before anything that uses it.
