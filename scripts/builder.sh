@@ -11,6 +11,8 @@ set -u
 REQUESTS="${BUILDER_REQUESTS:-/requests}"
 STATUS="${BUILDER_STATUS:-/status}"
 SERVICES="web worker"
+# The egress proxy reads its allowlist from the modules in the same image.
+[ "${BROWSER_RUNTIME_ENABLED:-1}" != 1 ] || SERVICES="$SERVICES browser-proxy"
 MIGRATION="${COMPOSE_PROJECT_NAME:-netsanctum}-builder-migrate"
 RESTORE_TRIES="${BUILDER_RESTORE_TRIES:-20}"
 PATTERN='^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)+(#[A-Za-z0-9._/-]+)?$'

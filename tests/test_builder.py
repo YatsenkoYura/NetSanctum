@@ -105,7 +105,7 @@ class BuilderScriptTests(unittest.TestCase):
         self.env_file = self.root / "project/.env"
         self.env_file.write_text("A=1\nNETSANCTUM_EXTERNAL_MODULES=mine,https://old.example/x/y\nB=2\n")
 
-    def run_request(self, *lines, fail_on="never"):
+    def run_request(self, *lines, fail_on="never", browser="1"):
         if lines:
             (self.root / "requests/request").write_text("".join(f"{line}\n" for line in lines))
         process = subprocess.Popen(
@@ -118,6 +118,7 @@ class BuilderScriptTests(unittest.TestCase):
                 "CALLS": str(self.root / "calls"),
                 "FAIL_ON": fail_on,
                 "BUILDER_RESTORE_TRIES": "1",
+                "BROWSER_RUNTIME_ENABLED": browser,
             },
             start_new_session=True,
         )
@@ -148,12 +149,19 @@ class BuilderScriptTests(unittest.TestCase):
             "compose run --rm --name netsanctum-builder-migrate --no-deps -T migrate",
             "--wait --wait-timeout 180 web",
             "--wait --wait-timeout 180 worker",
+            "--wait --wait-timeout 180 browser-proxy",
         )
         self.assertEqual(sorted(map(calls.index, steps)), list(map(calls.index, steps)))
         self.assertNotIn("RENAME", calls)
         self.assertFalse((self.root / "status/rollback").exists())
         env = self.env_file.read_text()
         self.assertIn("A=1\nNETSANCTUM_EXTERNAL_MODULES=https://example.com/me/mod#v1,mine\nB=2\n", env)
+
+    def test_the_proxy_is_left_alone_without_the_browser_runtime(self):
+        state, calls = self.run_request("id=" + "a" * 16, "module=https://a.example/b/c", browser="0")
+
+        self.assertIn("phase=done", state)
+        self.assertNotIn("browser-proxy", calls)
 
     def forget(self):
         for leftover in ("status/state", "status/last_id", "status/rollback", "calls", "calls.copy"):
@@ -167,6 +175,7 @@ class BuilderScriptTests(unittest.TestCase):
             ("compose run", "migration", True, True),
             ("180 web", "start", True, True),
             ("180 worker", "start", True, True),
+            ("180 browser-proxy", "start", True, True),
         ):
             with self.subTest(fail_on=fail_on):
                 self.forget()
@@ -176,7 +185,9 @@ class BuilderScriptTests(unittest.TestCase):
 
                 self.assertIn(f"phase=failed\nerror={error}\n", state)
                 self.assertEqual(stopped, "image tag app-image:previous app-image " in calls)
-                self.assertEqual(stopped, "compose up -d --no-deps --force-recreate web worker" in calls)
+                self.assertEqual(
+                    stopped, "compose up -d --no-deps --force-recreate web worker browser-proxy" in calls
+                )
                 self.assertEqual(copied, 'ALTER DATABASE :"copy" RENAME TO :"db"' in calls)
                 self.assertFalse((self.root / "status/rollback").exists())
                 self.assertEqual(before, self.env_file.read_text())
@@ -191,7 +202,7 @@ class BuilderScriptTests(unittest.TestCase):
         self.assertIn("phase=failed\nerror=interrupted\n", state)
         self.assertLess(calls.index("rm -f netsanctum-builder-migrate"), calls.index("RENAME"))
         self.assertIn('ALTER DATABASE :"copy" RENAME TO :"db"', calls)
-        self.assertIn("compose up -d --no-deps --force-recreate web worker", calls)
+        self.assertIn("compose up -d --no-deps --force-recreate web worker browser-proxy", calls)
         self.assertFalse((self.root / "status/rollback").exists())
 
     def test_a_way_back_that_fails_is_kept_for_another_try(self):

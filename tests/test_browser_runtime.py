@@ -174,6 +174,27 @@ class BrowserRuntimeContractTests(unittest.TestCase):
             if "SECTION_KEYS" in line:
                 self.assertNotIn("BROWSER_EGRESS_HOSTS", line)
 
+    def test_egress_proxy_sees_the_modules_the_application_has(self):
+        services = yaml.safe_load(Path("docker-compose.yml").read_text())["services"]
+
+        self.assertEqual(services["web"]["image"], services["browser-proxy"]["image"])
+        self.assertEqual(services["web"]["build"], services["browser-proxy"]["build"])
+
+    def test_egress_proxy_without_policies_runs_and_refuses(self):
+        async def scenario():
+            with (
+                patch.object(browser_egress_proxy, "ALLOWED_HOSTS", frozenset()),
+                patch.object(asyncio.Server, "serve_forever") as serve,
+                patch.object(asyncio, "start_server", wraps=asyncio.start_server) as start,
+                self.assertLogs(level="WARNING"),
+            ):
+                await browser_egress_proxy.main()
+            serve.assert_awaited_once()
+            start.assert_awaited_once()
+            self.assertFalse(browser_egress_proxy._host_allowed("youtube.com"))
+
+        asyncio.run(scenario())
+
     def test_encrypted_snapshot_round_trip_survives_new_store_instance(self):
         state = {
             "cookies": [

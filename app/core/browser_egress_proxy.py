@@ -1,5 +1,6 @@
 import asyncio
 import ipaddress
+import logging
 import socket
 from urllib.parse import urlsplit
 
@@ -7,11 +8,9 @@ MAX_HEADER_BYTES = 64 * 1024
 
 
 def _derived_allowed_hosts() -> frozenset[str]:
-    # The proxy is built with the core-only module set, so the process-wide
-    # registry (bound to the installed-modules marker) would report no
-    # browser policies at all. Discover without marker constraints instead:
-    # every manifest present in the image's source tree declares its own
-    # allowed hosts, and the union is the network ceiling. Authorization
+    # The process-wide registry is bound to the installed-modules marker.
+    # Discover without marker constraints instead: every manifest present in
+    # the image's source tree declares its own allowed hosts, and the union is the network ceiling. Authorization
     # stays with the browser client, which checks only active policies.
     from app.core.modules import ModuleRegistry
 
@@ -105,7 +104,8 @@ async def handle_proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWrite
 
 async def main() -> None:
     if not ALLOWED_HOSTS:
-        raise RuntimeError("No browser policy declares egress hosts")
+        # A set without such a module is a valid one: every CONNECT gets 403.
+        logging.warning("No browser policy declares egress hosts; all requests will be refused")
     server = await asyncio.start_server(handle_proxy, "0.0.0.0", 8888)
     async with server:
         await server.serve_forever()

@@ -353,7 +353,7 @@ flowchart TB
 
     subgraph browser["profile: browser"]
         BRW["browser-runtime<br/>app.core.browser_worker:app<br/>seccomp profile, mem 1g,<br/>BROWSER_PROXY_URL"]
-        BPR["browser-proxy<br/>app.core.browser_egress_proxy<br/>BROWSER_EGRESS_HOSTS allowlist"]
+        BPR["browser-proxy<br/>app.core.browser_egress_proxy<br/>allowlist from module manifests"]
     end
 
     subgraph agent["profile: agent"]

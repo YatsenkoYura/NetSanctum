@@ -153,13 +153,10 @@ services:
   # ── Domain-restricted browser egress ───────────────────
   browser-proxy:
     profiles: ["browser"]
-    build:
-      context: .
-      args:
-        NETSANCTUM_MODULES: core
-        NETSANCTUM_EXTERNAL_MODULES: ""
-        APP_UID: ${PUID:-1000}
-        APP_GID: ${PGID:-1000}
+    # The application's image: its allowlist comes from the installed modules'
+    # manifests, external ones included.
+    image: netsanctum-app
+    build: *app-build
     restart: unless-stopped
     init: true
     environment:
