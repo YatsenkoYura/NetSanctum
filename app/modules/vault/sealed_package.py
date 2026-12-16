@@ -425,6 +425,7 @@ def _decrypts(path: str, file_key: bytes) -> bool:
         else:
             storage.get_file_decrypted(path, key=file_key)
     except Exception:
+        logger.debug("sealed package: %s does not open under its key", path, exc_info=True)
         return False
     return True
 

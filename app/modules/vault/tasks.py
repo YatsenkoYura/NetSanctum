@@ -645,6 +645,7 @@ def _finalize_blind_thumbnail(
         with storage.get_file_stream_decrypted(old_thumb, key=blind_key) as stream:
             content = stream.read()
     except Exception:
+        logger.debug("could not read the blind poster for item %s", item_id, exc_info=True)
         return None
     stem = str(old_thumb).rsplit("/", 1)[-1].rsplit(".", 2)
     suffix = f"{stem[1]}.enc" if len(stem) == 3 and stem[2] == "enc" and stem[1] else "jpg.enc"
@@ -652,6 +653,7 @@ def _finalize_blind_thumbnail(
     try:
         storage.save_file_encrypted(content, relative, key=file_key)
     except Exception:
+        logger.debug("could not seal the poster for item %s", item_id, exc_info=True)
         return None
     try:
         storage.delete_file(old_thumb)

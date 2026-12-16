@@ -34,6 +34,8 @@ SPACE_PACKAGE_PREFIX = "vault_space_"
 PACKAGE_STATIC_ASSETS: tuple[tuple[str, str, str], ...] = (
     ("tailwind.css", "css", "text/css"),
     ("htmx.min.js", "js", "application/javascript"),
+    ("vault-grid.js", "js", "application/javascript"),
+    ("vault-viewer.js", "js", "application/javascript"),
 )
 
 

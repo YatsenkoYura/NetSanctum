@@ -1251,10 +1251,13 @@ async def _renumber(session: AsyncSession, collection_id: int | None) -> None:
         .where(VaultItem.collection_id == collection_id)
         .order_by(VaultItem.created_at.asc(), VaultItem.id.asc())
     )
-    for index, (item_id, _created, _id) in enumerate(rows.all()):
-        await session.execute(
-            update(VaultItem).where(VaultItem.id == item_id).values(position=float(index) * POSITION_STEP)
-        )
+    # One statement for the whole space: a bulk update by primary key.
+    fresh = [
+        {"id": item_id, "position": float(index) * POSITION_STEP}
+        for index, (item_id, _created, _id) in enumerate(rows.all())
+    ]
+    if fresh:
+        await session.execute(update(VaultItem), fresh)
 
 
 async def reorder_card(
@@ -1440,12 +1443,12 @@ async def _renumber_spaces(session: AsyncSession, parent_id: int | None) -> None
         )
         .order_by(VaultCollection.position.asc().nullslast(), VaultCollection.name.asc())
     )
-    for index, (collection_id,) in enumerate(rows.all()):
-        await session.execute(
-            update(VaultCollection)
-            .where(VaultCollection.id == collection_id)
-            .values(position=float(index) * POSITION_STEP)
-        )
+    fresh = [
+        {"id": collection_id, "position": float(index) * POSITION_STEP}
+        for index, (collection_id,) in enumerate(rows.all())
+    ]
+    if fresh:
+        await session.execute(update(VaultCollection), fresh)
 
 
 async def dissolve_space(session: AsyncSession, collection_id: int) -> dict[str, int]:
@@ -1525,11 +1528,13 @@ async def dissolve_space(session: AsyncSession, collection_id: int) -> dict[str,
 
     order = [sid for sid, _pos in siblings if sid != collection_id]
     order[folder_index:folder_index] = [sid for (sid,) in inner]
-    for position, space_id in enumerate(order):
+    if order:
         await session.execute(
-            update(VaultCollection)
-            .where(VaultCollection.id == space_id)
-            .values(position=float(position) * POSITION_STEP)
+            update(VaultCollection),
+            [
+                {"id": space_id, "position": float(position) * POSITION_STEP}
+                for position, space_id in enumerate(order)
+            ],
         )
     await session.commit()
 

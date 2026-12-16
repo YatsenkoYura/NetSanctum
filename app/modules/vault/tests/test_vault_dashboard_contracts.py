@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import ClassVar
 
 TEMPLATE = Path("app/modules/vault/templates/vault_dashboard.html").read_text()
+VIEWER = Path("static/vault-viewer.js").read_text()
 
 
 def script_blocks() -> list[str]:
@@ -24,32 +25,30 @@ def script_blocks() -> list[str]:
 
 
 class ReadingOrderContractTests(unittest.TestCase):
-    def test_the_four_views_each_publish_the_strip_state(self):
-        """A view that forgets to sync leaves the strips on top of the grid."""
-        for name in ("openEditorView", "openSheetView", "openWhiteboardView", "openMediaView"):
-            body = TEMPLATE.split(f"function {name}(item) {{", 1)[1].split("\n}", 1)[0]
-            self.assertIn("syncEdgeStrips();", body, name)
-
-    def test_closing_a_view_hides_the_strips(self):
-        # Every close funnels through hideViews, so that is the one place to check.
-        self.assertIn("syncEdgeStrips();", TEMPLATE.split("function hideViews() {", 1)[1].split("\n}", 1)[0])
-
     def test_the_arrow_keys_page_between_notes(self):
         keydown = TEMPLATE.split("function __vaultBindReadingOrder() {", 1)[1]
         self.assertIn("e.key === 'ArrowLeft'", keydown)
         self.assertIn("e.key === 'ArrowRight'", keydown)
 
-    def test_the_strips_exist_for_touch_and_carry_labels(self):
-        self.assertIn('id="vault-edge-strips"', TEMPLATE)
-        # Invisible is fine; unlabelled is not.
-        for edge in ('data-vault-edge="-1"', 'data-vault-edge="1"'):
-            self.assertIn(edge, TEMPLATE)
-        self.assertEqual(2, TEMPLATE.count('class="vault-edge vault-edge-'))
+    def test_there_are_no_tap_strips(self):
+        self.assertNotIn("vault-edge", TEMPLATE)
+        self.assertNotIn("syncEdgeStrips", TEMPLATE)
 
-    def test_the_strips_only_take_taps_on_a_touch_pointer(self):
-        """On a mouse they would eat clicks over the margins for nothing."""
-        self.assertIn("vault-edges-touch .vault-edge", TEMPLATE)
-        self.assertIn("(pointer: coarse)", TEMPLATE)
+    def test_every_view_header_has_visible_labelled_pager_buttons(self):
+        self.assertEqual(4, TEMPLATE.count('class="vault-pager hidden'))
+        self.assertEqual(4, TEMPLATE.count('aria-label="Предыдущая карточка"'))
+        self.assertEqual(4, TEMPLATE.count('aria-label="Следующая карточка"'))
+        self.assertIn("vaultGoNeighbour: netLazy('vaultGoNeighbour')", TEMPLATE)
+
+    def test_the_four_views_publish_the_pager_state(self):
+        for name in ("openEditorView", "openSheetView", "openWhiteboardView", "openMediaView"):
+            body = TEMPLATE.split(f"function {name}(item) {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn("vaultSyncPager();", body, name)
+
+    def test_the_grid_is_laid_out_into_the_shortest_column(self):
+        self.assertIn("function vaultLayoutGrid()", TEMPLATE)
+        self.assertNotIn("sm:col-span-2 lg:col-span-2", TEMPLATE)
+        self.assertNotIn("resizeGridItem", TEMPLATE)
 
     def test_typing_in_a_field_is_not_taken_as_paging(self):
         keydown = TEMPLATE.split("function __vaultBindReadingOrder() {", 1)[1]
@@ -87,9 +86,10 @@ class SelectionContractTests(unittest.TestCase):
         self.assertIn('data-net-action="openMoveSelectedMenu"', TEMPLATE)
 
     def test_a_picture_in_a_card_opens_in_the_viewer(self):
-        self.assertIn("function openVaultLightbox(source)", TEMPLATE)
-        self.assertIn("function openVaultViewer(entries, start)", TEMPLATE)
-        self.assertIn("#editor-image-container img", TEMPLATE)
+        self.assertIn("function openVaultLightbox(source)", VIEWER)
+        self.assertIn("function openVaultViewer(entries, start)", VIEWER)
+        self.assertIn("#editor-image-container img", VIEWER)
+        self.assertIn("/static/vault-viewer.js", TEMPLATE)
 
 
 class StackContractTests(unittest.TestCase):
@@ -150,7 +150,7 @@ class GalleryContractTests(unittest.TestCase):
         self.assertIn("closest('.gal-item')", reorder.split("dragover", 1)[0])
 
     def test_the_viewer_shows_the_cards_text_beside_the_picture(self):
-        viewer = TEMPLATE.split("function openVaultViewer(", 1)[1].split("// The pictures that open", 1)[0]
+        viewer = VIEWER.split("function openVaultViewer(", 1)[1].split("// The pictures that open", 1)[0]
         self.assertIn("vlb-side", viewer)
         self.assertIn("card.content", viewer)
         # A clip plays in the player instead of being zoomed.
@@ -841,7 +841,6 @@ class ScopeContractTests(unittest.TestCase):
     CALLED_FROM_BOOT = (
         "function __vaultBindReorder(",
         "function __vaultBindReadingOrder(",
-        "function syncEdgeStrips(",
         "var vaultReorder",
     )
 
@@ -894,7 +893,7 @@ class BootContractTests(unittest.TestCase):
     def test_the_new_bindings_run_on_every_visit(self):
         """htmx navigation does not re-fire DOMContentLoaded, so boot must bind."""
         boot = TEMPLATE.split("function __vaultBoot() {", 1)[1].split("\n}", 1)[0]
-        for binding in ("__vaultBindReorder()", "__vaultBindReadingOrder()", "syncEdgeStrips()"):
+        for binding in ("__vaultBindReorder()", "__vaultBindReadingOrder()"):
             self.assertIn(binding, boot)
 
     def test_every_script_block_parses_as_javascript(self):

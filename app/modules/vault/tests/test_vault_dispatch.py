@@ -261,11 +261,10 @@ console.log(JSON.stringify(outcome));
     def test_the_page_resolves_everything_lazily(self):
         """A single eager entry left in a registry block is a broken button.
 
-        Every block, not the first: the calendar block is a second one, and it is
-        where the remaining bare references were hiding.
+        Every block there is, so a block added later is held to the same rule.
         """
         blocks = allowlist_blocks(PAGE.read_text())
-        self.assertGreaterEqual(len(blocks), 2, "the page registers from more than one script block")
+        self.assertGreaterEqual(len(blocks), 1, "the page registers its actions")
 
         for index, block in enumerate(blocks):
             bare = registry_entries_without_a_value(block)

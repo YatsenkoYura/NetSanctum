@@ -43,12 +43,12 @@
 #vault-child-spaces { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px; margin-bottom:12px; }
 .ws-item[draggable="true"]:active { cursor:grabbing; }
 
-/* Tetris-Dense Masonry Grid (plain row flow: visual order always matches DOM) */
+/* Masonry grid. vaultLayoutGrid() puts every card, in DOM order, into the
+   shortest column; a wide card (.vault-wide) takes two columns where there are two. */
 #tiles-grid {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
   grid-auto-rows: 8px;
-  grid-auto-flow: row;
   gap: 12px;
 }
 @media (min-width: 640px) { #tiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -61,6 +61,7 @@
 /* Dragging the tile body to reorder it: the card lifts out of the flow visually
    and the drop line says where it will land. The grip keeps the stack gesture. */
 .tile-card.vault-dragging { opacity:.35; }
+.vault-drop-line.vault-drop-end { left:auto; right:0; }
 .vault-drop-line { position:absolute; left:0; top:0; bottom:0; width:2px; background:rgb(var(--ns-teal-400)); box-shadow:0 0 6px rgb(var(--ns-teal-400) / .7); z-index:6; pointer-events:none; }
 .tile-card.vault-drop-before { border-color:rgb(var(--ns-teal-400)); }
 /* The handle at the bottom of a card is the only part that drags or selects;
@@ -169,16 +170,9 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
 #vault-selection-bar button.danger { color:#f87171; border-color:#7f1d1d; }
 #vault-selection-bar button.danger:hover { background:color-mix(in srgb, rgb(var(--ns-zinc-900)) 70%, rgb(var(--ns-zinc-800))); }
 
-/* Reading strips. Invisible on purpose. On a touch pointer they are the only way
-   to page between notes, so they take taps; with a mouse they would just eat
-   clicks over the margins, so they stay inert until focused by keyboard. */
-.vault-edges { position:absolute; inset:0; z-index:20; pointer-events:none; }
-.vault-edge { position:absolute; top:0; bottom:0; width:18%; min-width:44px; background:transparent; border:0; padding:0; opacity:0; cursor:pointer; pointer-events:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-.vault-edge-left { left:0; }
-.vault-edge-right { right:0; }
-.vault-edges-touch .vault-edge, .vault-edge:focus { pointer-events:auto; opacity:1; }
-.vault-edge:focus-visible { outline:2px solid rgb(var(--ns-teal-400)); outline-offset:-2px; }
-
+.vault-pager-btn { min-width:36px; height:30px; border:1px solid rgb(var(--ns-zinc-800)); background:rgb(var(--ns-zinc-950)); color:rgb(var(--ns-zinc-400)); font-size:18px; line-height:1; cursor:pointer; }
+.vault-pager-btn:hover, .vault-pager-btn:focus-visible { color:rgb(var(--ns-teal-400)); border-color:rgb(var(--ns-teal-400)); outline:none; }
+@media (pointer: coarse) { .vault-pager-btn { min-width:44px; height:44px; } }
 
 .drag-over-active { border:2px dashed rgb(var(--ns-teal-400)) !important; background:rgb(var(--ns-teal-400) / .05) !important; }
 
@@ -543,6 +537,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="view-editor-container" class="hidden max-w-3xl mx-auto space-y-4 py-2">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeEditorView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
+          <span class="vault-pager hidden flex items-center gap-1" role="group" aria-label="Переход между карточками">
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[-1]' class="vault-pager-btn" aria-label="Предыдущая карточка" title="Предыдущая карточка (←)">‹</button>
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[1]' class="vault-pager-btn" aria-label="Следующая карточка" title="Следующая карточка (→)">›</button>
+          </span>
           <div class="flex items-center gap-3">
             {% if not is_readonly %}<button type="button" data-net-action="pickEditorImage" data-net-args='[]'
                     class="text-ui-10 text-zinc-500 hover:text-teal-400 uppercase font-bold"
@@ -571,6 +569,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="view-media-container" class="hidden max-w-4xl mx-auto space-y-3 py-2">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeMediaView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад</button>
+          <span class="vault-pager hidden flex items-center gap-1" role="group" aria-label="Переход между карточками">
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[-1]' class="vault-pager-btn" aria-label="Предыдущая карточка" title="Предыдущая карточка (←)">‹</button>
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[1]' class="vault-pager-btn" aria-label="Следующая карточка" title="Следующая карточка (→)">›</button>
+          </span>
           <div class="flex items-center gap-3">
             <span class="text-ui-10 text-teal-400 uppercase font-bold" id="media-save-status"></span>
             {% if not is_readonly %}
@@ -596,6 +598,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="view-sheet-container" class="hidden max-w-5xl mx-auto space-y-3 py-2">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeSheetView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
+          <span class="vault-pager hidden flex items-center gap-1" role="group" aria-label="Переход между карточками">
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[-1]' class="vault-pager-btn" aria-label="Предыдущая карточка" title="Предыдущая карточка (←)">‹</button>
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[1]' class="vault-pager-btn" aria-label="Следующая карточка" title="Следующая карточка (→)">›</button>
+          </span>
           <span class="text-ui-10 text-teal-400 uppercase font-bold" id="sheet-save-status">Сохранено</span>
         </div>
         <input type="hidden" id="sheet-id">
@@ -631,6 +637,10 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
       <div id="view-whiteboard-container" class="hidden space-y-3 py-1">
         <div class="vault-view-header flex items-center justify-between border-b border-zinc-800 pb-2">
           <button data-net-action="closeWhiteboardView" data-net-args='[]' class="text-xs text-zinc-500 hover:text-white uppercase font-bold">← Назад в Воркспейс</button>
+          <span class="vault-pager hidden flex items-center gap-1" role="group" aria-label="Переход между карточками">
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[-1]' class="vault-pager-btn" aria-label="Предыдущая карточка" title="Предыдущая карточка (←)">‹</button>
+            <button type="button" data-net-action="vaultGoNeighbour" data-net-args='[1]' class="vault-pager-btn" aria-label="Следующая карточка" title="Следующая карточка (→)">›</button>
+          </span>
 
           <div class="wb-toolbar flex items-center gap-2">
             <div class="flex border border-zinc-800 p-0.5 bg-black">
@@ -683,16 +693,6 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
 
     </div>
 
-    <!-- Previous/next strips for reading on a phone: there are no arrow keys
-         there, so the same two moves live as invisible targets down the sides.
-         Real buttons with labels, so they are announced and reachable by
-         keyboard. `hidden` until a card is open and there is somewhere to go. -->
-    <div id="vault-edge-strips" class="hidden vault-edges relative" aria-label="Переход между карточками">
-      <button type="button" data-vault-edge="-1" class="vault-edge vault-edge-left"
-              aria-label="Предыдущая карточка" title="Предыдущая карточка (←)"></button>
-      <button type="button" data-vault-edge="1" class="vault-edge vault-edge-right"
-              aria-label="Следующая карточка" title="Следующая карточка (→)"></button>
-    </div>
   </div>
 </div>
 
@@ -871,6 +871,8 @@ body.vault-selection-mode .tile-card * { cursor:pointer; }
 </div>
 {% endif %}
 
+<script src="/static/vault-grid.js?v=1" {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}></script>
+<script src="/static/vault-viewer.js?v=1" {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}></script>
 <script {% if csp_nonce() %}nonce="{{ csp_nonce() }}"{% endif %}>
 // NOTE: `var`, not `const`/`let`: this dashboard is swapped into the live page
 // via htmx (navigate() in base.html), so the script re-executes in the same
@@ -2539,7 +2541,6 @@ function openMediaView(item) {
   const card = window._vaultCache[item.id];
   if (!card) return;
   activeView = 'media';
-  syncEdgeStrips();
   document.getElementById('media-id').value = item.id;
   document.getElementById('media-title').value = card.title || '';
   document.getElementById('media-content').value = card.content || '';
@@ -2627,6 +2628,7 @@ function openMediaView(item) {
   document.getElementById('view-media-container').classList.remove('hidden');
   bindVaultFileImages(stage);
   syncVaultHash();
+  vaultSyncPager();
 }
 
 /* Re-queue a video from an unlocked tab, so the worker stores under the file
@@ -2811,7 +2813,7 @@ function mediaTileHtml(item, itemId, displayImg, openAction) {
   }
 
     return `
-    <div class="tile-card sm:col-span-2 lg:col-span-2 ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}">
+    <div class="tile-card vault-wide ${item.is_pinned ? 'pinned' : ''}" data-tile-id="${itemId}">
     <div class="bg-zinc-950 border-b border-zinc-800 cursor-pointer overflow-hidden flex items-center justify-center relative"
          style="min-height: 120px" data-net-action="${openAction}" data-net-args='[${itemId}]'>
       ${displayImg
@@ -2832,8 +2834,6 @@ function hideViews() {
     const node = document.getElementById(`view-${name}-container`);
     if (node) node.classList.add('hidden');
   });
-  // Every close funnels through here, so the reading strips go with them.
-  syncEdgeStrips();
 }
 
 async function closeMediaView() {
@@ -2917,7 +2917,6 @@ async function saveMediaCaption(request = {}) {
 
 function openEditorView(item) {
   activeView = 'editor';
-  syncEdgeStrips();
   document.getElementById('vault-empty').classList.add('hidden');
   document.getElementById('editor-id').value = item.id;
   document.getElementById('editor-title').value = item.title || '';
@@ -2944,6 +2943,7 @@ function openEditorView(item) {
   const attachments = document.getElementById('editor-attachments');
   if (attachments) { stopNotePlayers(); attachments.replaceChildren(); attachments.classList.add('hidden'); }
   renderNoteAttachments(item.id);
+  vaultSyncPager();
 }
 
 async function closeEditorView() {
@@ -2989,7 +2989,6 @@ async function saveCurrentEditorData(request = {}) {
 
 function openSheetView(item) {
   activeView = 'sheet';
-  syncEdgeStrips();
   document.getElementById('vault-empty').classList.add('hidden');
   document.getElementById('sheet-id').value = item.id;
   document.getElementById('sheet-title').value = item.title || '';
@@ -3006,6 +3005,7 @@ function openSheetView(item) {
   document.getElementById('view-whiteboard-container').classList.add('hidden');
   document.getElementById('view-sheet-container').classList.remove('hidden');
   syncVaultHash();
+  vaultSyncPager();
 }
 
 async function closeSheetView() {
@@ -3170,7 +3170,6 @@ async function saveCurrentSheetData(request = {}) {
 // ── WHITEBOARD VIEW ────────────────────────────────────────────────────────
 function openWhiteboardView(item) {
   activeView = 'whiteboard';
-  syncEdgeStrips();
   document.getElementById('vault-empty').classList.add('hidden');
   document.getElementById('wb-id').value = item.id;
   document.getElementById('wb-title').value = item.title || '';
@@ -3185,6 +3184,7 @@ function openWhiteboardView(item) {
 
   initWbCanvas();
   syncVaultHash();
+  vaultSyncPager();
 }
 
 async function closeWhiteboardView() {
@@ -3840,281 +3840,7 @@ function vaultInStackZone(event, tile) {
   return dx > 0.25 && dx < 0.75 && dy > 0.2 && dy < 0.8;
 }
 
-// ── PICTURE VIEWER ───────────────────────────────────────────────────
-/* Full-screen viewing for a picture, or for a stack's gallery. A picture zooms by
-   wheel or pinch, pans by drag and toggles on double tap; a clip plays in the
-   player; arrows or the side buttons walk the gallery; and the card's own text
-   sits beside it. It shows the blob the card already decoded, so a sealed
-   picture needs no second fetch. */
-var vaultViewer = null;
-
-function closeVaultLightbox() {
-  if (vaultViewer) vaultViewer.destroy();
-}
-
-function openVaultLightbox(source) {
-  if (source) openVaultViewer([{ src: source }], 0);
-}
-
-function openVaultViewer(entries, start) {
-  if (!entries || !entries.length || vaultViewer) return;
-  let index = Math.min(Math.max(start || 0, 0), entries.length - 1);
-  const withText = entries.some(entry => entry.card);
-  const root = document.createElement('div');
-  root.id = 'vault-lightbox';
-  root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Просмотр');
-  const stage = document.createElement('div');
-  stage.className = 'vlb-stage';
-  const side = document.createElement('div');
-  side.className = 'vlb-side';
-  const bar = document.createElement('div');
-  bar.className = 'vlb-bar';
-  const count = document.createElement('div');
-  count.className = 'vlb-count';
-  const button = (label, title, handler, className) => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.textContent = label;
-    el.title = title;
-    el.setAttribute('aria-label', title);
-    if (className) el.className = className;
-    el.addEventListener('click', (event) => { event.stopPropagation(); handler(); });
-    el.addEventListener('pointerdown', (event) => event.stopPropagation());
-    return el;
-  };
-
-  let scale = 1, x = 0, y = 0, base = 1;
-  let img = null;
-  let player = null;
-  let isClip = false;
-  const apply = () => { if (img) img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
-  const size = () => ({ w: stage.clientWidth, h: stage.clientHeight });
-  const fit = () => {
-    if (!img) return;
-    const { w, h } = size();
-    const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
-    base = Math.min(w / nw, h / nh, 1);
-    scale = base;
-    x = (w - nw * scale) / 2;
-    y = (h - nh * scale) / 2;
-    apply();
-  };
-  const zoomAt = (factor, cx, cy) => {
-    if (!img) return;
-    const next = Math.min(Math.max(scale * factor, base * 0.5), 12);
-    const k = next / scale;
-    x = cx - (cx - x) * k;
-    y = cy - (cy - y) * k;
-    scale = next;
-    apply();
-  };
-  const zoomBy = (factor) => { const { w, h } = size(); zoomAt(factor, w / 2, h / 2); };
-
-  const zoomButtons = [
-    button('+', 'Приблизить', () => zoomBy(1.4)),
-    button('−', 'Отдалить', () => zoomBy(1 / 1.4)),
-    button('1:1', 'Реальный размер', () => { const { w, h } = size(); zoomAt(1 / scale, w / 2, h / 2); }),
-    button('⤢', 'Вписать в экран', fit),
-  ];
-  bar.append(...zoomButtons, button('✕', 'Закрыть', () => viewer.destroy()));
-  stage.append(bar);
-  if (entries.length > 1) {
-    stage.append(
-      count,
-      button('‹', 'Предыдущая', () => go(-1), 'vlb-nav vlb-prev'),
-      button('›', 'Следующая', () => go(1), 'vlb-nav vlb-next'),
-    );
-  }
-  root.append(stage);
-  if (withText) root.append(side);
-
-  const clearStage = () => {
-    if (player && player.stop) player.stop();
-    player = null;
-    stage.querySelectorAll('.vlb-img, .vlb-media, .vlb-state').forEach(node => node.remove());
-    img = null;
-  };
-
-  const showSide = (entry) => {
-    side.replaceChildren();
-    const card = entry.card;
-    if (!card) return;
-    const title = String(card.title || card.og_title || '').trim();
-    const text = String(card.content || '').trim();
-    const head = document.createElement('div');
-    head.className = 'vlb-title';
-    head.textContent = title || `Карточка #${card.id}`;
-    side.append(head);
-    const body = document.createElement('div');
-    body.className = text ? 'vlb-text' : 'vlb-empty';
-    body.textContent = text || 'Текста у этой карточки нет.';
-    side.append(body);
-    if (card.created_at) {
-      const meta = document.createElement('div');
-      meta.className = 'vlb-meta';
-      meta.textContent = new Date(card.created_at).toLocaleString('ru-RU');
-      side.append(meta);
-    }
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'vlb-open';
-    open.textContent = 'Открыть карточку';
-    open.addEventListener('click', () => { viewer.destroy(); openVaultItemView(window._vaultCache[card.id] || card); });
-    side.append(open);
-  };
-
-  const show = (next) => {
-    index = (next + entries.length) % entries.length;
-    const entry = entries[index];
-    clearStage();
-    count.textContent = `${index + 1} / ${entries.length}`;
-    const card = entry.card;
-    isClip = !!card && isVideoCard(card);
-    zoomButtons.forEach(el => { el.style.display = isClip ? 'none' : ''; });
-    stage.classList.remove('panning');
-    if (isClip) {
-      const playable = card.has_media && card.media_status !== 'blind';
-      if (playable) {
-        const poster = safeImageUrl(card.og_image);
-        const posterAttr = poster && !isVaultFileUrl(poster) ? poster : '';
-        const wrap = document.createElement('div');
-        wrap.className = 'vlb-media';
-        wrap.innerHTML = vaultPlayerHtml(card, 'video', posterAttr);
-        stage.append(wrap);
-        player = bindVaultPlayer(wrap.querySelector('[data-vp-root]'), card, 'video');
-      } else {
-        const note = document.createElement('div');
-        note.className = 'vlb-state';
-        note.textContent = card.is_locked ? 'Зашифровано' : statusLabel(card.media_status);
-        stage.append(note);
-      }
-    } else {
-      const url = entry.src || (card ? (safeImageUrl(card.og_image) || itemImageUrl(card)) : '');
-      if (!url) {
-        const note = document.createElement('div');
-        note.className = 'vlb-state';
-        note.textContent = 'Изображение недоступно';
-        stage.append(note);
-      } else {
-        const holder = document.createElement('div');
-        holder.innerHTML = (!entry.src && card) ? vaultImgTag(card, url, 'vlb-img') : '';
-        img = holder.firstElementChild || document.createElement('img');
-        img.className = 'vlb-img';
-        img.alt = '';
-        img.draggable = false;
-        img.addEventListener('load', fit, { once: true });
-        stage.append(img);
-        if (entry.src || !card) img.src = url;
-        else bindVaultFileImages(stage);
-        if (img.complete && img.naturalWidth) fit();
-      }
-    }
-    showSide(entry);
-  };
-
-  const go = (step) => { if (entries.length > 1) show(index + step); };
-
-  // Pointers: one pans, two pinch.
-  const pointers = new Map();
-  let pinch = null, moved = false, downAt = null;
-  stage.addEventListener('pointerdown', (event) => {
-    if (isClip || event.target.closest('.vlb-bar, .vlb-nav')) return;
-    stage.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    moved = false;
-    downAt = { x: event.clientX, y: event.clientY, onImage: event.target === img };
-    if (pointers.size === 2) {
-      const [a, b] = Array.from(pointers.values());
-      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-    }
-    stage.classList.add('panning');
-  });
-  stage.addEventListener('pointermove', (event) => {
-    const last = pointers.get(event.pointerId);
-    if (!last) return;
-    const now = { x: event.clientX, y: event.clientY };
-    pointers.set(event.pointerId, now);
-    if (pointers.size === 2 && pinch) {
-      const [a, b] = Array.from(pointers.values());
-      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      const box = stage.getBoundingClientRect();
-      zoomAt(dist / pinch.dist, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top);
-      pinch.dist = dist;
-      moved = true;
-      return;
-    }
-    if (pointers.size === 1 && downAt) {
-      if (Math.abs(now.x - downAt.x) + Math.abs(now.y - downAt.y) > 6) moved = true;
-      x += now.x - last.x;
-      y += now.y - last.y;
-      apply();
-    }
-  });
-  const release = (event) => {
-    pointers.delete(event.pointerId);
-    if (pointers.size < 2) pinch = null;
-    if (!pointers.size) stage.classList.remove('panning');
-  };
-  stage.addEventListener('pointerup', (event) => {
-    const wasTap = !moved && pointers.size === 1;
-    release(event);
-    // A bare picture closes on a tap on the dark; a gallery keeps its place.
-    if (wasTap && !withText && downAt && !downAt.onImage && !event.target.closest('.vlb-bar, .vlb-nav')) viewer.destroy();
-  });
-  stage.addEventListener('pointercancel', release);
-  stage.addEventListener('wheel', (event) => {
-    if (isClip) return;
-    event.preventDefault();
-    const box = stage.getBoundingClientRect();
-    zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - box.left, event.clientY - box.top);
-  }, { passive: false });
-  stage.addEventListener('dblclick', (event) => {
-    if (isClip || event.target.closest('.vlb-bar, .vlb-nav')) return;
-    const box = stage.getBoundingClientRect();
-    if (scale > base * 1.05) fit(); else zoomAt(2.5 / (scale / base), event.clientX - box.left, event.clientY - box.top);
-  });
-
-  const onKey = (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); viewer.destroy(); return; }
-    if (event.target && event.target.closest && event.target.closest('input, textarea')) return;
-    // Arrows walk the gallery here and must not also walk the page's reading order.
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      if (isClip && event.target && event.target.closest && event.target.closest('.vp-seek')) return;
-      event.preventDefault(); event.stopPropagation();
-      go(event.key === 'ArrowLeft' ? -1 : 1);
-    } else if (!isClip && (event.key === '+' || event.key === '=')) zoomBy(1.25);
-    else if (!isClip && event.key === '-') zoomBy(0.8);
-    else if (!isClip && event.key === '0') fit();
-  };
-
-  const viewer = {
-    destroy() {
-      clearStage();
-      root.remove();
-      document.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('resize', fit);
-      vaultViewer = null;
-    },
-  };
-  vaultViewer = viewer;
-  document.body.appendChild(root);
-  document.addEventListener('keydown', onKey, true);
-  window.addEventListener('resize', fit);
-  show(index);
-}
-
-// The pictures that open: the note's own, a note's media, the media view. Not a
-// grid tile (that opens the card) and not a video poster (that plays).
-if (!window.__vaultLightboxBound) document.addEventListener('click', (event) => {
-  const img = event.target instanceof Element ? event.target.closest('#editor-image-container img, #editor-attachments .na-body img, #media-stage img') : null;
-  if (!img || img.closest('[data-vp-root]')) return;
-  const source = img.currentSrc || img.src;
-  if (!source) return;
-  event.preventDefault();
-  openVaultLightbox(source);
-});
-window.__vaultLightboxBound = true;
+// The picture viewer lives in /static/vault-viewer.js.
 
 // ── STACK GALLERY ────────────────────────────────────────────────────
 /* A stack of pictures and clips is a gallery: they show one under another, can be
@@ -5412,32 +5138,50 @@ function loadMoreVault() {
   loadWorkspace({append: !retry});
 }
 
-// ── TETRIS MASONRY RESIZING ──────────────────────────────────────────────────
-// Row spans track live content height via ResizeObserver: late images,
-// broken-image hides, font swaps and edits re-span their own card instead of
-// clipping it or leaving a hole. The grid keeps plain row flow (no `dense`
-// backfill), so visual order always matches the sorted DOM order and cards
-// never jump around after load.
+// ── MASONRY LAYOUT ───────────────────────────────────────────────────────────
+// Cards are placed in DOM order, each into the shortest column (a .vault-wide
+// card into the lowest pair of neighbouring columns), so no column ends up
+// hanging and no hole is left under a short card. Heights are measured, never
+// guessed: a ResizeObserver re-lays the grid when a late image, a font or an
+// edit changes a card. Cards are height:fit-content, so placing one never
+// changes its own height and the layout settles after one pass.
 var vaultGridRO = null;
+var vaultLayoutQueued = false;
 
-function resizeGridItem(item) {
-  const rowHeight = 8;
-  const rowGap = 12;
-  item.style.gridRowEnd = 'none';
-  const contentHeight = item.getBoundingClientRect().height;
-  const rowSpan = Math.max(1, Math.ceil((contentHeight + rowGap) / (rowHeight + rowGap)));
-  item.style.gridRowEnd = `span ${rowSpan}`;
+function vaultGridColumns(grid) {
+  const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
+  return Math.max(1, tracks.length);
+}
+
+function vaultLayoutGrid() {
+  vaultLayoutQueued = false;
+  const grid = document.getElementById('tiles-grid');
+  if (!grid) return;
+  // The CSS owns the sizes (grid-auto-rows, gap); the layout only reads them.
+  const style = getComputedStyle(grid);
+  const rowHeight = parseFloat(style.gridAutoRows) || 8;
+  const rowGap = parseFloat(style.rowGap) || 12;
+  const columns = vaultGridColumns(grid);
+  // Read every height first, write every position after: interleaving the two
+  // would make the browser re-lay the whole grid once per card.
+  const cards = Array.from(grid.querySelectorAll(':scope > .tile-card'));
+  const heights = cards.map(card => card.getBoundingClientRect().height);
+  const wide = cards.map(card => card.classList.contains('vault-wide'));
+  window.vaultPlaceCards(heights, wide, columns, rowHeight, rowGap).forEach((place, index) => {
+    cards[index].style.gridColumn = `${place.column} / span ${place.width}`;
+    cards[index].style.gridRow = `${place.row} / span ${place.rows}`;
+  });
+}
+
+function vaultQueueLayout() {
+  if (vaultLayoutQueued) return;
+  vaultLayoutQueued = true;
+  requestAnimationFrame(vaultLayoutGrid);
 }
 
 function vaultObserveTile(card) {
-  if (!('ResizeObserver' in window)) { resizeGridItem(card); return; }
-  if (!vaultGridRO) {
-    // Cards are height:fit-content, so re-spanning never changes the card's
-    // own size: the observer converges after one pass, no feedback loop.
-    vaultGridRO = new ResizeObserver(entries => {
-      entries.forEach(entry => resizeGridItem(entry.target));
-    });
-  }
+  if (!('ResizeObserver' in window)) return;
+  if (!vaultGridRO) vaultGridRO = new ResizeObserver(vaultQueueLayout);
   vaultGridRO.observe(card);
 }
 
@@ -5445,14 +5189,9 @@ function vaultUnobserveTiles() {
   if (vaultGridRO) vaultGridRO.disconnect();
 }
 
-function resizeAllGridItems() {
-  const allItems = document.querySelectorAll('.tile-card');
-  allItems.forEach(item => resizeGridItem(item));
-}
-
 if (!window.__vaultResizeBound) {
   window.__vaultResizeBound = true;
-  window.addEventListener('resize', resizeAllGridItems);
+  window.addEventListener('resize', vaultQueueLayout);
 }
 
 // ── MASONRY TILE RENDERING (UNCROPPED IMAGES & FULL PREVIEWS) ────────────────
@@ -5501,7 +5240,7 @@ function renderTiles(items) {
     const wbDrawingPreview = isWb && item.canvas_data?.drawing && item.canvas_data.drawing.length > 100 ? item.canvas_data.drawing : null;
     const displayImg = safeImageUrl(item.og_image) || itemImageUrl(item) || safeImageUrl(wbDrawingPreview);
 
-    let itemColSpan = displayImg || isWb ? 'sm:col-span-2 lg:col-span-2' : '';
+    let itemColSpan = displayImg || isWb ? 'vault-wide' : '';
 
     // A delegated action takes a name and arguments, so the tile builders carry
     // the name and the item id. Building a call expression instead would put
@@ -5533,7 +5272,7 @@ function renderTiles(items) {
       const displayHeaders = validColIndices.map(i => origHeaders[i]);
       const displayRows = (nonArrRows.length > 0 ? nonArrRows : origRows.slice(0, 1)).map(r => validColIndices.map(i => r[i] || ''));
 
-      if (displayHeaders.length > 2) itemColSpan = 'sm:col-span-2 lg:col-span-2';
+      if (displayHeaders.length > 2) itemColSpan = 'vault-wide';
 
       miniTableHtml = `<div class="mini-sheet-container">
         <table class="mini-sheet-table">
@@ -5593,9 +5332,9 @@ function renderTiles(items) {
     if (tile) tile.insertBefore(buildStackBar(byId.get(Number(pid)), kidsByParent[pid], searchActive), tile.querySelector('.tile-grip-row'));
   });
   grid.querySelectorAll('.tile-card').forEach(card => {
-    resizeGridItem(card);
     vaultObserveTile(card);
   });
+  vaultQueueLayout();
   // Sealed pictures arrive through the authorized fetch; the rest already have
   // a `src` and are untouched by the binder.
   bindVaultFileImages(grid);
@@ -5802,6 +5541,7 @@ function saveVaultPackage() {
 Object.assign(window.netSanctumActions, {
   sendToOutpost: netLazy('sendToOutpost'),
   saveVaultPackage: netLazy('saveVaultPackage'),
+  vaultGoNeighbour: netLazy('vaultGoNeighbour'),
   // The one call site that reached into the DOM itself. `this`, not a first
   // argument: the dispatcher calls actions with the element as the receiver,
   // which is what `this` meant in the attribute this replaced.
@@ -5874,83 +5614,6 @@ Object.assign(window.netSanctumActions, {
   },
 });
 
-// Every action the dashboard delegates to, registered into the shared registry
-// the layout set up. Listed rather than looked up on `window`: a name that is not
-// here is a name that does not run. `sendToOutpost` is the one that arrives from
-// the layout, whose script runs after this block, so it is resolved at click
-// time — capturing `window.sendToOutpost` here would register `undefined` and
-// the button would silently do nothing.
-Object.assign(window.netSanctumActions, {
-  sendToOutpost: netLazy('sendToOutpost'),
-  saveVaultPackage: netLazy('saveVaultPackage'),
-  // The one call site that reached into the DOM itself. `this`, not a first
-  // argument: the dispatcher calls actions with the element as the receiver,
-  // which is what `this` meant in the attribute this replaced.
-  selectWorkspaceRow: function (id) {
-    selectWorkspace(id, this.querySelector('[data-workspace-name]').textContent);
-  },
-  addSheetColumn: netLazy('addSheetColumn'), addSheetRow: netLazy('addSheetRow'), addWhiteboardNode: netLazy('addWhiteboardNode'), changeBrushSize: netLazy('changeBrushSize'), changeCellFontSize: netLazy('changeCellFontSize'),
-  cleanEmptySheetRows: netLazy('cleanEmptySheetRows'), clearSheetTable: netLazy('clearSheetTable'), clearWbCanvas: netLazy('clearWbCanvas'), closeEditorView: netLazy('closeEditorView'), closeLinkModal: netLazy('closeLinkModal'),
-  closeMediaView: netLazy('closeMediaView'), closeSheetView: netLazy('closeSheetView'), closeSidebar: netLazy('closeSidebar'), closeUnlockModal: netLazy('closeUnlockModal'),
-  closeWhiteboardView: netLazy('closeWhiteboardView'), closeWorkspaceModal: netLazy('closeWorkspaceModal'), debounceSearch: netLazy('debounceSearch'), deleteItem: netLazy('deleteItem'), deleteRow: netLazy('deleteRow'),
-  deleteColumn: netLazy('deleteColumn'), deleteSelected: netLazy('deleteSelected'), deleteWbNode: netLazy('deleteWbNode'), deselectAllTiles: netLazy('deselectAllTiles'), exportItems: netLazy('exportItems'),
-  formatCell: netLazy('formatCell'), saveMediaCaption: netLazy('saveMediaCaption'), updateHeader: netLazy('updateHeader'), updateWbNodeText: netLazy('updateWbNodeText'), handleCellInput: netLazy('handleCellInput'), instantCreate: netLazy('instantCreate'), selectAllTiles: netLazy('selectAllTiles'),
-  loadMoreVault: netLazy('loadMoreVault'), openEditorView: netLazy('openEditorView'), openLinkModal: netLazy('openLinkModal'), openSheetView: netLazy('openSheetView'), openWorkspaceModal: netLazy('openWorkspaceModal'),
-  resetWbZoom: netLazy('resetWbZoom'), retryVideoDownload: netLazy('retryVideoDownload'), selectWorkspace: netLazy('selectWorkspace'), setWbMode: netLazy('setWbMode'),
-  submitGateUnlock: netLazy('submitGateUnlock'), submitLink: netLazy('submitLink'), submitUnlock: netLazy('submitUnlock'), submitWorkspace: netLazy('submitWorkspace'),
-  triggerAutoSave: netLazy('triggerAutoSave'), triggerSheetAutoSave: netLazy('triggerSheetAutoSave'), triggerWbAutoSave: netLazy('triggerWbAutoSave'), toggleExportMenu: netLazy('toggleExportMenu'),
-  togglePin: netLazy('togglePin'), togglePlusDropdown: netLazy('togglePlusDropdown'), toggleSealedFields: netLazy('toggleSealedFields'), toggleSidebar: netLazy('toggleSidebar'), validateBrushSize: netLazy('validateBrushSize'),
-  vaultMoveCardToSpace: netLazy('vaultMoveCardToSpace'), vaultMoveSelectedToSpace: netLazy('vaultMoveSelectedToSpace'), vaultStackSelected: netLazy('vaultStackSelected'), vaultMoveTo: netLazy('vaultMoveTo'), vaultNestInto: netLazy('vaultNestInto'), zoomWb: netLazy('zoomWb'),
-
-  // The four Enter keys. A wrapper per modal rather than a condition in the
-  // attribute: `if (event.key === 'Enter')` is exactly the kind of thing that
-  // belongs in a name instead of in markup, and there is one line to read.
-  submitGateUnlockOnEnter: function () {
-    if (window.netSanctumEvent.key === 'Enter') submitGateUnlock();
-  },
-  submitWorkspaceOnEnter: function () {
-    if (window.netSanctumEvent.key === 'Enter') submitWorkspace();
-  },
-  submitUnlockOnEnter: function () {
-    if (window.netSanctumEvent.key === 'Enter') submitUnlock();
-  },
-  submitLinkOnEnter: function () {
-    if (window.netSanctumEvent.key === 'Enter') submitLink();
-  },
-
-  // The tile openers. All four take the card out of the client-side cache, which
-  // is a property of the page rather than of the card, so it cannot be an argument
-  // in the attribute.
-  openCachedEditor: function (id) { openEditorView(window._vaultCache[id]); },
-  openCachedSheet: function (id) { openSheetView(window._vaultCache[id]); },
-  openCachedWhiteboard: function (id) { openWhiteboardView(window._vaultCache[id]); },
-  openCachedMedia: function (id) { openMediaView(window._vaultCache[id]); },
-
-  // The three that stop propagation first: the row itself opens the workspace, and
-  // a click meant for the lock button should not also switch spaces.
-  openUnlockModalFromRow: function (id, fingerprint) {
-    window.netSanctumEvent.stopPropagation();
-    openUnlockModal(id, this.closest('.ws-item').querySelector('[data-workspace-name]').textContent, fingerprint);
-  },
-  lockWorkspaceFromRow: function (id) {
-    window.netSanctumEvent.stopPropagation();
-    lockWorkspace(id);
-  },
-  openMoveMenuFromRow: function (id) {
-    window.netSanctumEvent.stopPropagation();
-    openMoveMenu(window.netSanctumEvent, id, this);
-  },
-  openMoveCardMenuFromTile: function (id) {
-    window.netSanctumEvent.stopPropagation();
-    openMoveCardMenu(window.netSanctumEvent, id, this);
-  },
-  // The page closes the menu on any click it sees, so this one must not reach it.
-  openMoveSelectedMenu: function () {
-    window.netSanctumEvent.stopPropagation();
-    openMoveSelectedMenu();
-  },
-});
-
 // Boot on every visit: htmx navigation does not re-fire DOMContentLoaded,
 // so when the document is already ready the dashboard must start immediately.
 function __vaultBoot() {
@@ -5960,7 +5623,6 @@ function __vaultBoot() {
   __vaultBindReorder();
   __vaultBindFolderDrop();
   __vaultBindReadingOrder();
-  syncEdgeStrips();
   syncFolderOption();
   if (!window.__vaultHashBound) {
     window.__vaultHashBound = true;
@@ -5982,9 +5644,7 @@ function __vaultBoot() {
 // mean the next tile in that same order rather than the next id. Everything here
 // works off `currentItems`, which is the page as displayed.
 //
-// On a phone there are no arrow keys, so the same two moves are bound to
-// invisible strips down the sides. They are real buttons with labels: a touch
-// target nobody can see is still announced, focusable and keyboard reachable.
+// Arrow keys page between the cards of the open view.
 
 function vaultReadingList() {
   return currentItems.filter(item => !item.parent_id && !item.is_locked);
@@ -6015,6 +5675,12 @@ function vaultActiveItemId() {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+// The ‹ › buttons in an open card's header: shown only when there is somewhere to go.
+function vaultSyncPager() {
+  const usable = vaultReadingList().length > 1;
+  document.querySelectorAll('.vault-pager').forEach(el => el.classList.toggle('hidden', !usable));
+}
+
 function vaultGoNeighbour(step) {
   const from = vaultActiveItemId();
   if (!from) return;
@@ -6037,11 +5703,6 @@ function __vaultBindReadingOrder() {
     else if (e.key === 'Escape') { closeActiveView(); }
   });
 
-  const strips = document.getElementById('vault-edge-strips');
-  if (!strips) return;
-  strips.querySelectorAll('[data-vault-edge]').forEach(button => {
-    button.addEventListener('click', () => vaultGoNeighbour(Number(button.dataset.vaultEdge)));
-  });
 }
 
 /* "+ Папка" only means something inside a space: at the top level it would be
@@ -6051,17 +5712,6 @@ function syncFolderOption() {
   const option = document.getElementById('vault-create-folder-option');
   if (!option) return;
   option.classList.toggle('hidden', currentCollectionId === null || currentCollectionId === undefined);
-}
-
-function syncEdgeStrips() {
-  const strips = document.getElementById('vault-edge-strips');
-  if (!strips) return;
-  // Only over a card being read, and only when there is somewhere to go: a strip
-  // that swallows a tap and does nothing is worse than no strip at all.
-  const reading = activeView !== 'tiles' && activeView !== 'locked';
-  const usable = reading && vaultReadingList().length > 1;
-  strips.classList.toggle('hidden', !usable);
-  strips.classList.toggle('vault-edges-touch', window.matchMedia('(pointer: coarse)').matches);
 }
 
 // ── MANUAL ORDER: DRAG A CARD WHERE IT BELONGS ────────────────────────────
@@ -6100,42 +5750,47 @@ function vaultClearDropMarker() {
 }
 
 function vaultDropSlotFromPointer(e) {
-  // Which gap in the grid the pointer is over, expressed as the ids on either
-  // side of it. The dragged tile itself is left out: it is the thing moving.
-  const tiles = vaultTopTiles();
-  const list = vaultReadingList().map(item => Number(item.id));
-  let index = tiles.length;
-  for (let i = 0; i < tiles.length; i++) {
-    const rect = tiles[i].getBoundingClientRect();
-    if (e.clientY < rect.top + rect.height / 2) { index = i; break; }
-  }
-  const visible = tiles.map(tile => Number(tile.dataset.tileId))
-    .filter(id => id !== vaultReorder.fromId && list.includes(id));
-  const beforeId = index > 0 ? (visible[index - 1] ?? null) : null;
-  const afterId = visible[index] ?? null;
+  // The grid is columns, so "between which two cards" cannot be read off the
+  // pointer's height. The card under the pointer is the anchor: the upper half
+  // of it drops the card in front of it, the lower half right behind it. Both are
+  // expressed as the ids on either side in DOM order, the dragged tile left out.
+  const movable = new Set(vaultReadingList().map(item => Number(item.id)));
+  const visible = vaultTopTiles().filter(tile => {
+    const id = Number(tile.dataset.tileId);
+    return id !== vaultReorder.fromId && movable.has(id);
+  });
+  const anchor = visible.find(tile => {
+    const rect = tile.getBoundingClientRect();
+    return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  });
+  if (!anchor) return null;
+  const rect = anchor.getBoundingClientRect();
+  const index = visible.indexOf(anchor) + (e.clientY < rect.top + rect.height / 2 ? 0 : 1);
+  const beforeId = index > 0 ? Number(visible[index - 1].dataset.tileId) : null;
+  const afterId = index < visible.length ? Number(visible[index].dataset.tileId) : null;
   return { beforeId, afterId };
 }
 
 function vaultShowDropMarker(e) {
-  const tiles = vaultTopTiles();
   const slot = vaultDropSlotFromPointer(e);
+  // Between two cards nothing is known: keep the last answer instead of
+  // flickering, a drop there still lands where the line was drawn.
+  if (!slot) return;
   vaultReorder.beforeId = slot.beforeId;
   vaultReorder.afterId = slot.afterId;
   document.querySelectorAll('.vault-drop-before').forEach(el => el.classList.remove('vault-drop-before'));
+  if (vaultReorder.marker) vaultReorder.marker.remove();
 
-  const neighbour = slot.beforeId !== null
-    ? tiles.find(tile => Number(tile.dataset.tileId) === slot.beforeId)
-    : null;
-  if (neighbour) {
-    if (!vaultReorder.marker) {
-      vaultReorder.marker = document.createElement('div');
-      vaultReorder.marker.className = 'vault-drop-line';
-    }
-    if (vaultReorder.marker.parentNode !== neighbour.parentNode) neighbour.before(vaultReorder.marker);
-    neighbour.classList.add('vault-drop-before');
-  } else {
-    vaultClearDropMarker();
-  }
+  // The line stands on the leading edge of the card the drop goes in front of,
+  // or on the trailing edge of the last card when it goes to the end.
+  const tiles = vaultTopTiles();
+  const anchorId = slot.afterId !== null ? slot.afterId : slot.beforeId;
+  const anchor = tiles.find(tile => Number(tile.dataset.tileId) === anchorId);
+  if (!anchor) { vaultClearDropMarker(); return; }
+  vaultReorder.marker = document.createElement('div');
+  vaultReorder.marker.className = 'vault-drop-line' + (slot.afterId === null ? ' vault-drop-end' : '');
+  anchor.append(vaultReorder.marker);
+  anchor.classList.add('vault-drop-before');
 }
 
 async function vaultCommitReorder() {
