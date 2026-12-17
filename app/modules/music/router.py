@@ -5,10 +5,11 @@ Music module router.
 import json
 import logging
 import re
+import uuid
 
 import anyio
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from markupsafe import escape
 from sqlalchemy import select
@@ -24,9 +25,10 @@ from app.core.templates import templates
 from app.modules.music.models import Playlist, PlaylistSong, Song
 
 redis_client = aioredis.Redis.from_url(get_settings().REDIS_URL, decode_responses=True)
+from app.modules.music import uploads
 from app.modules.music.schemas import DownloadRequest
 from app.modules.music.security import validate_music_url
-from app.modules.music.tasks import process_youtube_url_task
+from app.modules.music.tasks import import_uploaded_audio_task, process_youtube_url_task
 from app.modules.system.settings import service as settings_service
 
 
@@ -399,6 +401,83 @@ async def api_download(
     return {"status": "dispatched", "url": req.url, "use_ai": req.use_ai}
 
 
+async def _accept_upload(file: UploadFile, playlist_id: int | None) -> dict:
+    """Park one uploaded file in storage and queue its import; report a refusal instead of raising."""
+    filename = uploads.display_name(file.filename) or "upload"
+    try:
+        try:
+            extension = uploads.upload_extension(filename)
+        except uploads.UploadRejectedError as exc:
+            return {"filename": filename, "status_code": 415, "error": str(exc)}
+        if file.size is not None and file.size > uploads.MAX_UPLOAD_BYTES:
+            limit = uploads.MAX_UPLOAD_BYTES // (1024 * 1024)
+            return {"filename": filename, "status_code": 413, "error": f"The file is larger than {limit} MiB"}
+        if file.size == 0:
+            return {"filename": filename, "status_code": 400, "error": "The file is empty"}
+
+        storage = get_storage()
+        incoming_path = f"{uploads.INCOMING_PREFIX}{uuid.uuid4().hex}{extension}"
+        try:
+            await anyio.to_thread.run_sync(storage.save_stream, file.file, incoming_path)
+        except Exception as exc:
+            logger.warning("Could not store uploaded music file %s: %s", filename, exc)
+            await anyio.to_thread.run_sync(_delete_storage_file, storage, incoming_path)
+            return {"filename": filename, "status_code": 500, "error": "Could not store the file"}
+    finally:
+        await file.close()
+
+    try:
+        task = await dispatch_tracked_async(
+            import_uploaded_audio_task,
+            redis_client,
+            "music_convert",
+            {
+                "source_id": "upload",
+                "title": filename,
+                "status": "Queued",
+                "state": "queued",
+                "progress": "0%",
+                "progress_percent": 0,
+            },
+            kwargs={"incoming_path": incoming_path, "filename": filename, "playlist_id": playlist_id},
+        )
+    except Exception:
+        await anyio.to_thread.run_sync(_delete_storage_file, storage, incoming_path)
+        raise
+    return {"filename": filename, "task_id": task.id, "status_url": f"/music/api/conversions/{task.id}"}
+
+
+async def _store_uploads(files: list[UploadFile], playlist_id: int | None, db: AsyncSession) -> list[dict]:
+    if not files:
+        raise HTTPException(status_code=400, detail="No file was uploaded")
+    if len(files) > uploads.MAX_UPLOAD_FILES:
+        raise HTTPException(
+            status_code=400, detail=f"Upload at most {uploads.MAX_UPLOAD_FILES} files at a time"
+        )
+    if playlist_id is not None and await db.get(Playlist, playlist_id) is None:
+        raise HTTPException(status_code=404, detail="Playlist not found")
+    return [await _accept_upload(file, playlist_id) for file in files]
+
+
+@router.post("/api/upload")
+async def api_upload(
+    files: list[UploadFile] = File(...),
+    playlist_id: int | None = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """API: Import audio files from the owner's device into the library."""
+    results = await _store_uploads(files, playlist_id, db)
+    if not any("task_id" in result for result in results):
+        raise HTTPException(status_code=results[0]["status_code"], detail=results[0]["error"])
+    return {
+        "status": "dispatched",
+        "uploads": [
+            {key: value for key, value in result.items() if key != "status_code"} for result in results
+        ],
+    }
+
+
 @router.get("", response_class=RedirectResponse, include_in_schema=False)
 async def redirect_to_music():
     return RedirectResponse(url="/music/dashboard", status_code=303)
@@ -446,6 +525,7 @@ async def music_player_ui(
             "songs": songs,
             "lang": lang,
             "search": search or "",
+            "music_upload_extensions": ",".join(sorted(uploads.UPLOAD_EXTENSIONS)),
             "package_mode": bool(package_id),
             "package_scope": package_scope,
         },
@@ -770,6 +850,76 @@ async def start_download(
     </div>
     """
     return HTMLResponse(html)
+
+
+def _upload_row(task_id: str | None, title: str, payload: dict | None, error: str | None = None) -> str:
+    """One line of upload feedback; it polls its own status until the import ends."""
+    if error is not None:
+        state, status, progress = "failed", error, ""
+    elif payload is None:
+        state, status, progress = "failed", "Status is no longer available", ""
+    else:
+        state = "completed" if str(payload.get("state")) == "completed" else "running"
+        if is_terminal_task_payload(payload) and state != "completed":
+            state = "failed"
+        status = str(payload.get("status") or "")
+        progress = str(payload.get("progress") or "") if state == "running" else ""
+        title = str(payload.get("title") or title)
+    colour = {"completed": "text-emerald-400", "failed": "text-red-500"}.get(state, "text-zinc-500")
+    poll = (
+        f' hx-get="/music/ui/conversions/{escape(task_id)}" hx-trigger="every 2s" hx-swap="outerHTML"'
+        if state == "running" and task_id
+        else ""
+    )
+    return f"""
+    <div class="border border-zinc-800 bg-zinc-950 p-2 flex flex-col gap-1"{poll}>
+        <span class="text-ui-10 font-mono text-zinc-200 truncate" title="{escape(title)}">{escape(title)}</span>
+        <div class="flex justify-between items-center gap-2 text-ui-9 font-mono {colour}">
+            <span class="truncate" title="{escape(status)}">{escape(status)}</span>
+            <span>{escape(progress)}</span>
+        </div>
+    </div>
+    """
+
+
+@router.post("/ui/upload", response_class=HTMLResponse, include_in_schema=False)
+async def upload_ui(
+    files: list[UploadFile] = File(...),
+    playlist_id: int | None = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    """HTMX endpoint: queue uploaded files and show a self-polling row for each."""
+    try:
+        results = await _store_uploads(files, playlist_id, db)
+    except HTTPException as exc:
+        return HTMLResponse(
+            f'<div class="text-red-500 font-mono text-xs border border-red-500 p-2">{escape(exc.detail)}</div>'
+        )
+    rows = []
+    for result in results:
+        if "task_id" in result:
+            payload = {"title": result["filename"], "status": "Queued", "state": "queued", "progress": "0%"}
+            rows.append(_upload_row(result["task_id"], result["filename"], payload))
+        else:
+            rows.append(_upload_row(None, result["filename"], None, error=result["error"]))
+    return HTMLResponse('<div class="space-y-2">' + "".join(rows) + "</div>")
+
+
+@router.get("/ui/conversions/{task_id}", response_class=HTMLResponse, include_in_schema=False)
+async def conversion_status_ui(task_id: str, user=Depends(get_current_user)):
+    """HTMX partial: the current state of one upload; a finished import reloads the song grid."""
+    if not TASK_ID_PATTERN.fullmatch(task_id):
+        raise HTTPException(status_code=404, detail="Conversion task not found")
+    raw = await redis_client.get(f"music_convert:{task_id}")
+    try:
+        payload = json.loads(raw) if raw else None
+    except json.JSONDecodeError:
+        payload = None
+    response = HTMLResponse(_upload_row(task_id, "Upload", payload))
+    if payload and str(payload.get("state")) == "completed":
+        response.headers["HX-Trigger"] = "reloadSongLibrary"
+    return response
 
 
 @router.get("/ui/downloads_active", response_class=HTMLResponse, include_in_schema=False)

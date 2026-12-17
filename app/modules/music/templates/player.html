@@ -46,6 +46,27 @@
             <button onclick="toggleDownloadDrawer()" class="text-zinc-500 hover:text-white font-mono text-lg leading-none">&times;</button>
         </div>
         <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-4">
+            <form hx-post="/music/ui/upload"
+                  hx-encoding="multipart/form-data"
+                  hx-target="#upload-feedback"
+                  hx-swap="afterbegin"
+                  hx-on::before-request="this.querySelector('progress').classList.remove('hidden')"
+                  hx-on::xhr:progress="if (event.detail.total) this.querySelector('progress').value = event.detail.loaded / event.detail.total * 100"
+                  hx-on::after-request="const bar = this.querySelector('progress'); bar.classList.add('hidden'); bar.value = 0; if (event.detail.successful) this.reset()"
+                  class="flex flex-col gap-2">
+                <label class="block text-ui-10 font-mono text-zinc-400">{{ _('music', 'upload_file') }}</label>
+                <input type="file" name="files" multiple required
+                       accept="audio/*,video/*,{{ music_upload_extensions }}"
+                       class="w-full text-ui-10 font-mono text-zinc-400 file:mr-3 file:border file:border-zinc-800 file:bg-zinc-900 file:px-3 file:py-1.5 file:text-ui-10 file:font-mono file:text-zinc-200 file:rounded-none hover:file:border-teal-400 file:cursor-pointer cursor-pointer">
+                <p class="text-ui-9 font-mono text-zinc-500">{{ _('music', 'upload_hint') }}</p>
+                <progress max="100" value="0" class="hidden w-full h-1 accent-emerald-400"></progress>
+                <button type="submit"
+                        class="bg-emerald-500/10 text-emerald-400 font-mono font-bold text-ui-11 uppercase tracking-wider py-2.5 px-6 rounded-none border border-emerald-500/50 hover:bg-emerald-500 hover:text-black transition-all cursor-pointer">
+                    {{ _('music', 'btn_upload') }}
+                </button>
+            </form>
+            <div id="upload-feedback" class="space-y-2 border-b border-zinc-900 pb-4"></div>
+
             <form hx-post="/music/ui/download"
                   hx-target="#download-feedback"
                   hx-swap="innerHTML"
@@ -113,6 +134,11 @@
         </div>
     </div>
 
+    <div id="songs-library"
+         {% if not package_mode %}hx-get="/music/ui/player{% if search %}?search={{ search|urlencode }}{% endif %}"
+         hx-select="#songs-library"
+         hx-trigger="reloadSongLibrary from:body"
+         hx-swap="outerHTML"{% endif %}>
     {% if songs and songs|length > 0 %}
     <div id="songs-list-container" class="songs-grid">
         {% for song in songs %}
@@ -191,6 +217,7 @@
         {{ _('music', 'no_songs') }}
     </div>
     {% endif %}
+    </div>
 </div>
 
 <!-- Cover Reposition Modal -->

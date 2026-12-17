@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import redis
 import requests
 from openai import OpenAI
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.browser_snapshots import browser_snapshot_store
 from app.core.config import get_settings
@@ -93,6 +93,16 @@ def _set_conversion_status(
         logger.warning("Could not update conversion status for %s: %s", task_id, exc)
 
 
+def _materialize_stored_file(storage_path: str, destination_path: Path) -> None:
+    """Copy a stored object to a local path, so FFmpeg can seek in it."""
+    source = get_storage().get_file_stream(storage_path)
+    try:
+        with destination_path.open("wb") as destination:
+            shutil.copyfileobj(source, destination, length=1024 * 1024)
+    finally:
+        source.close()
+
+
 def _extract_archived_audio(
     storage_path: str,
     output_path: Path,
@@ -100,16 +110,19 @@ def _extract_archived_audio(
     progress_callback: Callable[[int], None],
 ) -> None:
     """Materialize a stored video and extract a predictable MP3 with FFmpeg."""
-    storage = get_storage()
     input_suffix = Path(storage_path).suffix or ".video"
     input_path = output_path.with_name(f"source{input_suffix}")
-    source = storage.get_file_stream(storage_path)
-    try:
-        with input_path.open("wb") as destination:
-            shutil.copyfileobj(source, destination, length=1024 * 1024)
-    finally:
-        source.close()
+    _materialize_stored_file(storage_path, input_path)
+    _transcode_to_mp3(input_path, output_path, float(duration), progress_callback)
 
+
+def _transcode_to_mp3(
+    input_path: Path,
+    output_path: Path,
+    duration: float,
+    progress_callback: Callable[[int], None],
+) -> None:
+    """Encode the first audio stream of a local media file as a 192 kbit/s MP3."""
     media_duration = float(duration)
     if media_duration <= 0:
         probe = subprocess.run(
@@ -282,6 +295,171 @@ def convert_archived_video_task(
         logger.error("Failed to convert archived video %s: %s", source_id, message)
         update("failed", f"Conversion failed: {message}", 0, error=message)
         return f"Error converting archived video: {message}"
+
+
+def _extract_cover(input_path: Path, stream_index: int, output_path: Path) -> bool:
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(input_path),
+            "-map",
+            f"0:{stream_index}",
+            "-frames:v",
+            "1",
+            str(output_path),
+        ],
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    return result.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 0
+
+
+def _link_song_to_playlist(session, song_id: int, playlist_id: int) -> None:
+    if session.get(Playlist, playlist_id) is None:
+        return
+    linked = session.scalar(
+        select(PlaylistSong).where(PlaylistSong.playlist_id == playlist_id, PlaylistSong.song_id == song_id)
+    )
+    if linked:
+        return
+    last = session.scalar(
+        select(func.coalesce(func.max(PlaylistSong.position), -1)).where(
+            PlaylistSong.playlist_id == playlist_id
+        )
+    )
+    session.add(PlaylistSong(playlist_id=playlist_id, song_id=song_id, position=int(last) + 1))
+    session.flush()
+    _regenerate_playlist_cover(session, playlist_id)
+
+
+@celery_app.task(bind=True)
+def import_uploaded_audio_task(
+    self,
+    incoming_path: str,
+    filename: str,
+    playlist_id: int | None = None,
+) -> str:
+    """Turn an uploaded file parked under ``music/incoming/`` into a library song."""
+    from app.core.staging import staging_workdir
+    from app.modules.music import uploads
+
+    task_id = self.request.id
+    title = uploads.display_name(filename) or "Uploaded file"
+    audio_file_id = None
+    cover_file_id = None
+
+    def update(state: str, status: str, progress: int, **result) -> None:
+        _set_conversion_status(
+            task_id,
+            source_id="upload",
+            title=title,
+            state=state,
+            status=status,
+            progress=progress,
+            **result,
+        )
+
+    storage = get_storage()
+    workdir = None
+    try:
+        if not incoming_path.startswith(uploads.INCOMING_PREFIX) or ".." in incoming_path:
+            raise uploads.UploadRejectedError("Not an uploaded file")
+        if not storage.file_exists(incoming_path):
+            raise FileNotFoundError("The uploaded file is no longer available")
+
+        update("running", "Reading file", 3)
+        workdir = staging_workdir("netsanctum_music_upload_")
+        extension = Path(incoming_path).suffix.lower()
+        source_path = workdir / f"source{extension}"
+        _materialize_stored_file(incoming_path, source_path)
+
+        probe = uploads.probe_media(source_path)
+        uploads.audio_stream(probe)
+        song_title, author = uploads.song_metadata(probe, filename)
+        title = song_title
+
+        if uploads.plays_in_browser(extension, probe):
+            audio_path = source_path
+        else:
+            audio_path = workdir / "audio.mp3"
+            update("running", "Converting to MP3", 10)
+            _transcode_to_mp3(
+                source_path,
+                audio_path,
+                uploads.media_duration(probe),
+                lambda progress: update("running", "Converting to MP3", progress),
+            )
+
+        file_size, sha256 = file_size_sha256(audio_path)
+        with SyncSessionLocal() as session:
+            existing = session.scalar(select(Song).where(Song.audio_sha256 == sha256).limit(1))
+            if existing and storage.file_exists(existing.audio_file_id):
+                if playlist_id:
+                    _link_song_to_playlist(session, existing.id, playlist_id)
+                    session.commit()
+                update(
+                    "completed",
+                    "Already available",
+                    100,
+                    song_id=existing.id,
+                    audio_url=f"/music/audio/{existing.id}",
+                )
+                return f"Already available: {existing.title}"
+
+        update("running", "Saving audio", 94)
+        audio_file_id = storage.save_file_from_path(
+            audio_path, f"music/audio/upload-{task_id}{audio_path.suffix.lower()}"
+        )
+
+        cover_index = uploads.cover_stream_index(probe)
+        cover_path = workdir / "cover.jpg"
+        if cover_index is not None and _extract_cover(source_path, cover_index, cover_path):
+            cover_file_id = storage.save_file_from_path(cover_path, f"music/covers/upload-{task_id}.jpg")
+
+        update("running", "Adding to Music library", 98)
+        with SyncSessionLocal() as session:
+            song = Song(
+                title=song_title,
+                author=author,
+                original_artist=None,
+                cover_file_id=cover_file_id,
+                audio_file_id=audio_file_id,
+                audio_file_size=file_size,
+                audio_sha256=sha256,
+                youtube_url=None,
+            )
+            session.add(song)
+            session.flush()
+            song_id = song.id
+            if playlist_id:
+                _link_song_to_playlist(session, song_id, playlist_id)
+            session.commit()
+
+        update("completed", "Added to library", 100, song_id=song_id, audio_url=f"/music/audio/{song_id}")
+        return f"Imported upload: {song_title}"
+    except Exception as exc:
+        for path in (audio_file_id, cover_file_id):
+            if path:
+                storage.delete_file(path)
+        message = str(exc) or exc.__class__.__name__
+        logger.error("Failed to import uploaded audio %s: %s", filename, message)
+        update("failed", f"Failed: {message}", 0, error=message)
+        return f"Error importing upload: {message}"
+    finally:
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
+        if incoming_path.startswith(uploads.INCOMING_PREFIX):
+            try:
+                storage.delete_file(incoming_path)
+            except Exception as exc:
+                logger.warning("Could not delete uploaded file %s: %s", incoming_path, exc)
 
 
 def _get_api_keys() -> tuple[str, str]:

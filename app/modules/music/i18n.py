@@ -56,6 +56,9 @@ TRANSLATIONS = {
         "update_new_tracks": "Update New Tracks",
         "playlist_track_count": "tracks",
         "delete_playlist": "Delete Playlist",
+        "upload_file": "Upload from Device",
+        "upload_hint": "MP3, M4A, FLAC, OGG, Opus and WAV are stored as they are; other audio and video files are converted to MP3. Title, artist and cover come from the file's tags.",
+        "btn_upload": "Upload",
     },
     "ru": {
         "module_title": "Музыкальная Библиотека",
@@ -110,5 +113,8 @@ TRANSLATIONS = {
         "update_new_tracks": "Обновить новые треки",
         "playlist_track_count": "треков",
         "delete_playlist": "Удалить плейлист",
+        "upload_file": "Загрузить с устройства",
+        "upload_hint": "MP3, M4A, FLAC, OGG, Opus и WAV сохраняются как есть; остальные аудио- и видеофайлы конвертируются в MP3. Название, исполнитель и обложка берутся из тегов файла.",
+        "btn_upload": "Загрузить",
     },
 }
