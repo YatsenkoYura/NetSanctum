@@ -92,6 +92,103 @@ class InstalledModulesTests(unittest.TestCase):
         self.assertEqual("", old["commit"])
 
 
+def pkt(text: str) -> bytes:
+    data = text.encode()
+    return f"{len(data) + 4:04x}".encode() + data
+
+
+HEAD = "a" * 40
+MAIN = HEAD
+DEV = "b" * 40
+TAG = "c" * 40
+PEELED = "d" * 40
+ADVERTISEMENT = (
+    pkt("# service=git-upload-pack\n")
+    + b"0000"
+    + pkt(f"{HEAD} HEAD\0multi_ack symref=HEAD:refs/heads/main agent=git/x\n")
+    + pkt(f"{DEV} refs/heads/dev\n")
+    + pkt(f"{MAIN} refs/heads/main\n")
+    + pkt(f"{TAG} refs/tags/v1\n")
+    + pkt(f"{PEELED} refs/tags/v1^{{}}\n")
+    + pkt(f"{DEV} refs/tags/dev-only-tag\n")
+    + b"0000"
+)
+
+
+class UpdateCheckTests(unittest.TestCase):
+    def test_refs_resolve_the_way_a_fetch_would(self):
+        refs = builder._advertised_refs(ADVERTISEMENT)
+
+        self.assertEqual(HEAD, builder._resolve(refs, ""))
+        self.assertEqual(DEV, builder._resolve(refs, "dev"))
+        self.assertEqual(PEELED, builder._resolve(refs, "v1"))
+        self.assertIsNone(builder._resolve(refs, "missing"))
+        self.assertEqual({}, builder._advertised_refs(b"<html>not git</html>"))
+
+    def test_latest_commit_asks_the_repository_and_refuses_what_is_not_git(self):
+        with patch(
+            "app.core.remote_fetch.fetch_bytes_checked", return_value=(ADVERTISEMENT, "", "")
+        ) as fetch:
+            self.assertEqual(DEV, builder.latest_commit("https://example.com/me/mod.git", "dev"))
+        self.assertEqual(
+            "https://example.com/me/mod.git/info/refs?service=git-upload-pack", fetch.call_args.args[0]
+        )
+        self.assertEqual((builder.GIT_ADVERTISEMENT,), fetch.call_args.kwargs["allowed_content_prefixes"])
+
+        with patch("app.core.remote_fetch.fetch_bytes_checked") as fetch:
+            self.assertEqual(TAG, builder.latest_commit("https://example.com/me/mod.git", TAG))
+        fetch.assert_not_called()
+
+        with (
+            patch("app.core.remote_fetch.fetch_bytes_checked", return_value=(ADVERTISEMENT, "", "")),
+            self.assertRaises(builder.BuilderError) as missing,
+        ):
+            builder.latest_commit("https://example.com/me/mod.git", "gone")
+        self.assertEqual(("check", "gone"), (missing.exception.code, missing.exception.detail))
+
+        for url in ("http://example.com/a/b", "https://user@example.com/a/b"):
+            with self.subTest(url=url), self.assertRaises(builder.BuilderError):
+                builder.latest_commit(url)
+
+    def test_each_module_is_compared_with_the_commit_it_was_built_from(self):
+        from app.core.remote_fetch import RemoteFetchError
+
+        modules = [
+            {"id": "current", "url": "https://h.example/o/current", "ref": "", "commit": HEAD},
+            {"id": "behind", "url": "https://h.example/o/behind", "ref": "dev", "commit": HEAD},
+            {"id": "old_image", "url": "https://h.example/o/old", "ref": "", "commit": ""},
+            {"id": "pinned", "url": "https://h.example/o/pinned", "ref": TAG, "commit": TAG},
+            {"id": "offline", "url": "https://h.example/o/offline", "ref": "", "commit": HEAD},
+        ]
+
+        def fetch(url, **kwargs):
+            if "offline" in url:
+                raise RemoteFetchError("Remote request failed: timeout")
+            return ADVERTISEMENT, "", ""
+
+        with (
+            patch.object(builder, "installed", return_value=modules),
+            patch("app.core.remote_fetch.fetch_bytes_checked", side_effect=fetch) as fetched,
+        ):
+            updates = builder.check_updates()
+
+        self.assertEqual(
+            {
+                "current": "current",
+                "behind": "available",
+                "old_image": "available",
+                "pinned": "pinned",
+                "offline": "unknown",
+            },
+            {module_id: update["state"] for module_id, update in updates.items()},
+        )
+        self.assertEqual(DEV, updates["behind"]["latest"])
+        self.assertIn("timeout", updates["offline"]["error"])
+        self.assertEqual(4, fetched.call_count)
+        with patch.object(builder, "installed", return_value=[]):
+            self.assertEqual({}, builder.check_updates())
+
+
 @unittest.skipUnless(shutil.which("awk") and shutil.which("paste"), "runs the builder script")
 class BuilderScriptTests(unittest.TestCase):
     def setUp(self):

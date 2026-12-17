@@ -21,6 +21,8 @@ MARKER = ".external"
 HEARTBEAT_TIMEOUT = 20
 LOG_LINES = 40
 MODULES_DIR = Path(__file__).resolve().parents[1] / "modules"
+COMMIT = re.compile(r"[0-9a-f]{40}")
+GIT_ADVERTISEMENT = "application/x-git-upload-pack-advertisement"
 
 
 class BuilderError(Exception):
@@ -74,6 +76,88 @@ def repository(url: str, ref: str = "") -> str:
 
 def current() -> list[str]:
     return [repository(module["url"], module["ref"]) for module in installed()]
+
+
+def _advertised_refs(payload: bytes) -> dict[str, str]:
+    """``ref -> commit`` from a git smart-HTTP advertisement (pkt-lines, protocol v0)."""
+    refs: dict[str, str] = {}
+    position = 0
+    while position + 4 <= len(payload):
+        try:
+            length = int(payload[position : position + 4], 16)
+        except ValueError:
+            break
+        if length == 0:
+            position += 4
+            continue
+        if length < 4:
+            break
+        line = payload[position + 4 : position + length].split(b"\0", 1)[0]
+        position += length
+        commit, _, name = line.decode("ascii", "replace").strip().partition(" ")
+        if COMMIT.fullmatch(commit) and name:
+            refs.setdefault(name, commit)
+    return refs
+
+
+def _resolve(refs: dict[str, str], ref: str) -> str | None:
+    """The commit a fetch of ``ref`` takes, by git's own order: a tag before a branch."""
+    if not ref:
+        return refs.get("HEAD")
+    for name in (f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", f"refs/heads/{ref}", ref):
+        if name in refs:
+            return refs[name]
+    return None
+
+
+def latest_commit(url: str, ref: str = "") -> str:
+    """The commit a rebuild would fetch for this repository now, without fetching it."""
+    from app.core.remote_fetch import RemoteFetchError, fetch_bytes_checked
+
+    if COMMIT.fullmatch(ref):
+        return ref
+    try:
+        payload, _, _ = fetch_bytes_checked(
+            f"{repository(url).removesuffix('/')}/info/refs?service=git-upload-pack",
+            # Some hosts answer a client that does not look like git with the dumb protocol.
+            headers={"User-Agent": "git/2.47.0"},
+            allowed_content_prefixes=(GIT_ADVERTISEMENT,),
+            max_bytes=4 * 1024 * 1024,
+            connect_timeout=5,
+            read_timeout=10,
+            request_attempts=1,
+        )
+    except RemoteFetchError as exc:
+        raise BuilderError("check", str(exc)) from exc
+    commit = _resolve(_advertised_refs(payload), ref)
+    if not commit:
+        raise BuilderError("check", ref or "HEAD")
+    return commit
+
+
+def _check(module: dict[str, str]) -> dict[str, str]:
+    if COMMIT.fullmatch(module["ref"]):
+        return {"state": "pinned", "latest": module["ref"]}
+    try:
+        latest = latest_commit(module["url"], module["ref"])
+    except BuilderError as exc:
+        return {"state": "unknown", "latest": "", "error": exc.detail}
+    return {"state": "current" if latest == module["commit"] else "available", "latest": latest}
+
+
+def check_updates() -> dict[str, dict[str, str]]:
+    """For each installed module: ``state`` (current, available, pinned or unknown) and ``latest``.
+
+    A module pinned to a commit never changes; any other takes its branch's newest
+    commit on every rebuild, so ``available`` is what the next rebuild brings in.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    modules = installed()
+    if not modules:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(modules))) as pool:
+        return dict(zip((module["id"] for module in modules), pool.map(_check, modules), strict=True))
 
 
 def status() -> dict[str, str]:

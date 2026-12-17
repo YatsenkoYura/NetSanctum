@@ -18,6 +18,7 @@ Endpoints:
 All endpoints are JWT-protected. Superuser required for global/module writes.
 """
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
@@ -480,6 +481,13 @@ async def ui_add_module_repository(
 async def ui_rebuild(request: Request, user=Depends(get_current_user)):
     """Build again with the same repositories, taking their newest commits."""
     return _rebuild(request, builder.current())
+
+
+@router.post("/ui/modules/git/check", include_in_schema=False)
+async def ui_check_module_updates(request: Request, user=Depends(get_current_user)):
+    """Ask each module's repository which commit a rebuild would take now."""
+    updates = await asyncio.to_thread(builder.check_updates)
+    return _modules_page(request, updates=updates)
 
 
 @router.delete("/ui/modules/git/{module_id}", include_in_schema=False)

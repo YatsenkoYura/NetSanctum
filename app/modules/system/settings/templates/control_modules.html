@@ -80,11 +80,25 @@
                 <h3 class="font-mono text-sm font-black uppercase tracking-wider text-white">{{ _('settings', 'git_title') }}</h3>
                 <p class="mt-1 font-mono text-ui-10 text-zinc-600">{{ _('settings', 'git_hint') }}</p>
             </div>
-            {% if builder_available and not building %}
-            <button type="button" hx-post="/settings/ui/modules/git/rebuild" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="this" hx-confirm="{{ _('settings', 'build_confirm') }}"
-                    class="border border-zinc-700 bg-black px-3 py-1 font-mono text-ui-10 font-bold uppercase text-zinc-300">{{ _('settings', 'build_btn') }}</button>
-            {% endif %}
+            {% set pending = (updates or {}).values()|selectattr('state', 'equalto', 'available')|list %}
+            <div class="flex flex-wrap gap-2">
+                {% if module_state.external_modules %}
+                <button type="button" hx-post="/settings/ui/modules/git/check" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="this"
+                        class="border border-zinc-700 bg-black px-3 py-1 font-mono text-ui-10 font-bold uppercase text-zinc-300 disabled:opacity-30">
+                    {{ _('settings', 'update_check') }}<span class="htmx-indicator">…</span>
+                </button>
+                {% endif %}
+                {% if builder_available and not building %}
+                <button type="button" hx-post="/settings/ui/modules/git/rebuild" hx-target="#module-control" hx-swap="outerHTML" hx-disabled-elt="this" hx-confirm="{{ _('settings', 'build_confirm') }}"
+                        class="border px-3 py-1 font-mono text-ui-10 font-bold uppercase {% if pending %}border-teal-400 bg-teal-400 text-black{% else %}border-zinc-700 bg-black text-zinc-300{% endif %}">{% if pending %}{{ _('settings', 'update_btn') }} ({{ pending|length }}){% else %}{{ _('settings', 'build_btn') }}{% endif %}</button>
+                {% endif %}
+            </div>
         </div>
+        {% if updates is defined and updates is not none %}
+        <div class="border p-3 font-mono text-ui-10 {% if pending %}border-teal-900 bg-teal-950/20 text-teal-400{% else %}border-zinc-800 bg-black text-zinc-500{% endif %}">
+            {% if pending %}{{ _('settings', 'update_summary_available') }}{% if not builder_available %} {{ _('settings', 'build_unavailable') }}{% endif %}{% else %}{{ _('settings', 'update_summary_current') }}{% endif %}
+        </div>
+        {% endif %}
 
         {% if not builder_available %}
         <div class="border border-zinc-800 bg-black p-3 font-mono text-ui-10 text-zinc-500">{{ _('settings', 'build_unavailable') }}</div>
@@ -123,6 +137,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono text-xs font-black uppercase text-zinc-200">{{ mod.id }}</span>
                     <span class="font-mono text-ui-9 uppercase {% if mod.status == 'active' %}text-emerald-400{% elif mod.status == 'failed' %}text-red-400{% else %}text-amber-400{% endif %}">{{ mod.status }}</span>
+                    {% set update = (updates or {}).get(mod.id) %}
+                    {% if update %}
+                    <span class="border px-1.5 font-mono text-ui-9 uppercase {% if update.state == 'available' %}border-teal-800 text-teal-400{% elif update.state == 'unknown' %}border-red-900 text-red-400{% else %}border-zinc-800 text-zinc-500{% endif %}"
+                          {% if update.error %}title="{{ update.error }}"{% endif %}>{{ _('settings', 'update_' ~ update.state) }}{% if update.state == 'available' %}: {{ (mod.commit or '?')[:7] }} → {{ update.latest[:7] }}{% endif %}</span>
+                    {% endif %}
                 </div>
                 <p class="mt-2 break-words font-mono text-ui-9 text-zinc-600">v{{ mod.version }}{% if mod.ref %} / {{ mod.ref }}{% endif %}{% if mod.commit %} / <span title="{{ mod.commit }}">{{ mod.commit[:10] }}</span>{% endif %} / {{ mod.url }}</p>
                 {% if mod.error %}<p class="mt-2 break-words font-mono text-ui-9 text-red-400">{{ mod.error }}</p>{% endif %}

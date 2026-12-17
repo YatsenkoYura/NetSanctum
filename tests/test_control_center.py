@@ -234,6 +234,34 @@ class ControlCenterContractTests(unittest.TestCase):
             with self.subTest(template=name):
                 self.assertIsNotNone(templates.env.get_template(name))
 
+    def test_update_check_marks_each_external_module_and_offers_the_update(self):
+        from starlette.requests import Request
+
+        from app.core import builder
+        from app.modules.system.settings import router as settings_router
+
+        installed = [
+            {"id": "fresh", "url": "https://h.example/o/fresh", "ref": "", "commit": "a" * 40},
+            {"id": "stale", "url": "https://h.example/o/stale", "ref": "", "commit": "a" * 40},
+        ]
+        updates = {
+            "fresh": {"state": "current", "latest": "a" * 40},
+            "stale": {"state": "available", "latest": "b" * 40},
+        }
+        request = Request({"type": "http", "method": "POST", "path": "/", "headers": [], "query_string": b""})
+        with (
+            patch.object(builder, "installed", return_value=installed),
+            patch.object(builder, "check_updates", return_value=updates),
+            patch.object(builder, "available", return_value=True),
+            patch.object(builder, "busy", return_value=False),
+        ):
+            html = asyncio.run(settings_router.ui_check_module_updates(request, user=None)).body.decode()
+
+        self.assertIn("aaaaaaa → bbbbbbb", html)
+        self.assertIn('hx-post="/settings/ui/modules/git/rebuild"', html)
+        self.assertIn("(1)", html)
+        self.assertIn('hx-post="/settings/ui/modules/git/check"', html)
+
     @requires_modules("video_archiver")
     def test_module_cancel_endpoints_do_not_purge_shared_queue(self):
         root = Path("app/modules")
